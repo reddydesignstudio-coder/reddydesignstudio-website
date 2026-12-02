@@ -15,6 +15,7 @@ export default {
       },
       fontFamily: {
         display: ['"Jost Variable"', 'Futura', 'system-ui', 'sans-serif'],
+        brand: ['"Tenor Sans"', '"Jost Variable"', 'system-ui', 'sans-serif'],
         sans: ['"Montserrat Variable"', 'system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'sans-serif'],
       },
       letterSpacing: { label: '0.22em' },

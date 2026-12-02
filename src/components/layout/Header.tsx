@@ -18,13 +18,15 @@ export function Wordmark({ light = false }: { light?: boolean }) {
         className="h-10 w-10 shrink-0 sm:h-11 sm:w-11"
         decoding="async"
       />
-      <span className="flex flex-col leading-none">
-        <span className="whitespace-nowrap font-display text-[0.98rem] font-medium uppercase tracking-[0.03em] sm:text-[1.22rem]">
+      <span className="flex flex-col font-brand font-normal uppercase leading-[1.05] tracking-[0.04em] [--brand:0.9rem] sm:[--brand:1.22rem]">
+        <span className="whitespace-nowrap text-[length:var(--brand)]">
           {first}
         </span>
-        <span className="mt-1.5 whitespace-nowrap text-[0.55rem] font-normal uppercase tracking-[0.5em] opacity-90 sm:text-[0.6rem] sm:tracking-[0.52em]">
-          {rest.length ? "Design Studio" : ""}
-        </span>
+        {rest.length > 0 && (
+          <span className="mt-[3px] whitespace-nowrap text-[length:calc(var(--brand)-2px)]">
+            Design Studio
+          </span>
+        )}
       </span>
     </span>
   );
