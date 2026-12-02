@@ -27,6 +27,7 @@ import {
   DEFAULT_SOCIAL,
   DEFAULT_TEAM_PAGE,
 } from '../lib/defaults'
+import * as V1 from './starterV1'
 
 function db() {
   const d = getDb()
@@ -135,6 +136,52 @@ export async function installStarterContent(): Promise<number> {
   if (written) await batch.commit()
   clearPublicCache()
   return written
+}
+
+const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null)
+const blank = (v: unknown) => v === undefined || v === null || v === '' || (Array.isArray(v) && v.length === 0)
+
+/**
+ * Brings in newer starter text, but only into fields the studio has not edited:
+ * a field is replaced only when it is empty or still exactly the original starter text.
+ * Photos, page switches and anything the studio has written are never touched.
+ */
+export async function updateStarterText(): Promise<{ fields: number; docs: number }> {
+  const d = db()
+  const pairs: [string, string, object, object][] = [
+    ['settings', 'site', { shortIntro: DEFAULT_SITE.shortIntro }, { shortIntro: V1.DEFAULT_SITE.shortIntro }],
+    ['content', 'home', DEFAULT_HOME, V1.DEFAULT_HOME],
+    ['content', 'about', DEFAULT_ABOUT, V1.DEFAULT_ABOUT],
+    ['content', 'furniture', DEFAULT_FURNITURE, V1.DEFAULT_FURNITURE],
+    ['content', 'team', DEFAULT_TEAM_PAGE, V1.DEFAULT_TEAM_PAGE],
+    ['content', 'contact', DEFAULT_CONTACT_PAGE, V1.DEFAULT_CONTACT_PAGE],
+    ['content', 'privacy', DEFAULT_PRIVACY, V1.DEFAULT_PRIVACY],
+    ...DEFAULT_SERVICES.map((s) => ['services', s.id, s, V1.DEFAULT_SERVICES.find((o) => o.id === s.id) ?? {}] as [string, string, object, object]),
+  ]
+  let fields = 0
+  let docs = 0
+  const batch = writeBatch(d)
+  for (const [col, id, next, prev] of pairs) {
+    const snap = await getDoc(doc(d, col, id))
+    if (!snap.exists()) continue
+    const current = snap.data()
+    const changes: Record<string, unknown> = {}
+    for (const [key, value] of Object.entries(next)) {
+      if (['id', 'image', 'images', 'heroImage', 'introImage', 'visible', 'order', 'carouselAutoplay'].includes(key)) continue
+      const old = (prev as Record<string, unknown>)[key]
+      if (same(value, old)) continue
+      if (blank(current[key]) || same(current[key], old)) changes[key] = value
+    }
+    const n = Object.keys(changes).length
+    if (n) {
+      batch.update(doc(d, col, id), { ...clean(changes), updatedAt: serverTimestamp() })
+      fields += n
+      docs++
+    }
+  }
+  if (docs) await batch.commit()
+  clearPublicCache()
+  return { fields, docs }
 }
 
 const BACKUP_COLLECTIONS = ['settings', 'content', 'projects', 'services', 'team', 'testimonials', 'locations', 'enquiries']

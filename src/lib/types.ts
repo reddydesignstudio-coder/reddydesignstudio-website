@@ -10,6 +10,11 @@ export interface ImageAsset {
   height?: number
   /** Gallery images only: hide one image without deleting it. */
   visible?: boolean
+  /** The part of the photo to keep in view when it is cropped to fit a shape, in % from the left and top. Default 50/50 (centre). */
+  focusX?: number
+  focusY?: number
+  /** 'contain' shows the whole photo with plain margins instead of cropping it. */
+  fit?: 'cover' | 'contain'
 }
 
 export type ProjectCategory = 'residential' | 'commercial'

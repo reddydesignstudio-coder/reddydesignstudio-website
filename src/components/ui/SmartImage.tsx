@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { imageSrcSet, imageUrl } from '../../lib/images'
+import { focusPosition, imageSrcSet, imageUrl } from '../../lib/images'
 import type { ImageAsset } from '../../lib/types'
 import { Placeholder } from './Placeholder'
 
@@ -30,6 +30,7 @@ export function SmartImage({
 }: Props) {
   const [failed, setFailed] = useState(false)
   const [loaded, setLoaded] = useState(false)
+  const mode = image?.fit === 'contain' ? 'contain' : fit
   if (!image?.src || failed) {
     return (
       <div className={className}>
@@ -51,7 +52,8 @@ export function SmartImage({
         fetchPriority={priority ? 'high' : 'auto'}
         onError={() => setFailed(true)}
         onLoad={() => setLoaded(true)}
-        className={`h-full w-full ${fit === 'cover' ? 'object-cover' : 'object-contain'} transition-opacity duration-700 ${loaded ? 'opacity-100' : 'opacity-0'} ${imgClassName}`}
+        style={{ objectPosition: focusPosition(image) }}
+        className={`h-full w-full ${mode === 'cover' ? 'object-cover' : 'object-contain'} transition-opacity duration-700 ${loaded ? 'opacity-100' : 'opacity-0'} ${imgClassName}`}
       />
     </div>
   )

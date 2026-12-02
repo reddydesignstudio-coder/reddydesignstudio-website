@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { exists, installStarterContent, listAll } from '../api'
+import { exists, installStarterContent, listAll, updateStarterText } from '../api'
 import { uploadsConfigured } from '../../lib/images'
 import type { ContactLocation, Enquiry, Project } from '../../lib/types'
 import { Card, PageTitle, Spinner, errorText, useToast } from '../components/ui'
@@ -99,6 +99,32 @@ export default function Overview() {
           </button>
         )}
       </Card>
+
+      {stats.setUp && (
+        <Card
+          title="Fuller starter text"
+          help="Adds the newer, fuller starter text to Home, About, Services, Imported Furniture, Team and Contact. Only fields you have not edited are changed. Your own text, photos and page switches are never touched."
+        >
+          <button
+            type="button"
+            className="a-btn"
+            disabled={busy}
+            onClick={async () => {
+              setBusy(true)
+              try {
+                const r = await updateStarterText()
+                toast(r.fields ? `Updated ${r.fields} text fields on ${r.docs} pages.` : 'Everything is already up to date, or you have written your own text.')
+              } catch (e) {
+                toast(errorText(e), 'error')
+              } finally {
+                setBusy(false)
+              }
+            }}
+          >
+            {busy ? 'Updating…' : 'Update starter text'}
+          </button>
+        </Card>
+      )}
 
       <Card title="Good to know">
         <ul className="list-disc space-y-2 pl-5 text-sm text-stone">

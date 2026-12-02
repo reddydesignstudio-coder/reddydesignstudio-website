@@ -23,6 +23,11 @@ export function imageSrcSet(src: string): string | undefined {
   return WIDTHS.map((w) => `${imageUrl(src, w)} ${w}w`).join(', ')
 }
 
+/** CSS object-position for an image's chosen focus point (the part kept in view when cropped). */
+export function focusPosition(image: Pick<ImageAsset, 'focusX' | 'focusY'> | null | undefined): string {
+  return `${image?.focusX ?? 50}% ${image?.focusY ?? 50}%`
+}
+
 export function newId(): string {
   return Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4)
 }

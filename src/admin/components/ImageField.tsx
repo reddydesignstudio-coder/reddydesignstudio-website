@@ -1,11 +1,16 @@
 import { useRef, useState } from 'react'
 import type { ImageAsset } from '../../lib/types'
-import { emptyImage, imageUrl, uploadImage, uploadsConfigured } from '../../lib/images'
+import { emptyImage, focusPosition, imageUrl, uploadImage, uploadsConfigured } from '../../lib/images'
 import { errorText, MoveButtons, move, useToast } from './ui'
 
-function Thumb({ src, className = '' }: { src: string; className?: string }) {
+function Thumb({ src, className = '', image }: { src: string; className?: string; image?: ImageAsset }) {
   return src ? (
-    <img src={imageUrl(src, 400)} alt="" className={`h-full w-full object-cover ${className}`} />
+    <img
+      src={imageUrl(src, 400)}
+      alt=""
+      style={{ objectPosition: focusPosition(image) }}
+      className={`h-full w-full ${image?.fit === 'contain' ? 'bg-neutral-100 object-contain' : 'object-cover'} ${className}`}
+    />
   ) : (
     <div className={`flex h-full w-full items-center justify-center bg-neutral-100 text-xs text-neutral-500 ${className}`}>No image</div>
   )
@@ -42,6 +47,7 @@ function ImageDetails({ image, onChange, idPrefix }: { image: ImageAsset; onChan
         <label htmlFor={`${idPrefix}-cap`} className="block text-xs font-medium">Caption <span className="font-normal text-stone">(optional, shown under the photo)</span></label>
         <input id={`${idPrefix}-cap`} className="a-input mt-1" value={image.caption ?? ''} onChange={(e) => onChange({ ...image, caption: e.target.value })} />
       </div>
+      {image.src && <CropControl image={image} onChange={onChange} />}
       <details className="text-xs">
         <summary className="cursor-pointer text-stone">Use an image address instead of uploading</summary>
         <input
@@ -56,6 +62,74 @@ function ImageDetails({ image, onChange, idPrefix }: { image: ImageAsset; onChan
   )
 }
 
+const SHAPES = [
+  { label: 'Wide (home carousel)', aspect: 'aspect-[16/9]' },
+  { label: 'Landscape card', aspect: 'aspect-[4/3]' },
+  { label: 'Portrait card', aspect: 'aspect-[4/5]' },
+]
+
+/** Lets the admin click the important part of a photo, so crops on the website keep it in view. */
+function CropControl({ image, onChange }: { image: ImageAsset; onChange: (i: ImageAsset) => void }) {
+  const x = image.focusX ?? 50
+  const y = image.focusY ?? 50
+  const whole = image.fit === 'contain'
+  const changed = image.focusX !== undefined || image.focusY !== undefined || whole
+  return (
+    <details className="rounded border border-black/10 p-3 text-xs" open={changed || undefined}>
+      <summary className="cursor-pointer font-medium">Adjust cropping{changed ? ' (adjusted)' : ''}</summary>
+      <p className="mt-2 text-stone">
+        The website fits photos into set shapes, so edges can be trimmed. Click the most important part of the photo and the crops below will keep it in view.
+      </p>
+      <div className="mt-3 grid gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+        <button
+          type="button"
+          className="relative block w-full cursor-crosshair overflow-hidden rounded bg-neutral-100"
+          aria-label="Click to set the focus point of this photo"
+          onClick={(e) => {
+            const r = e.currentTarget.getBoundingClientRect()
+            const fx = Math.round(Math.min(100, Math.max(0, ((e.clientX - r.left) / r.width) * 100)))
+            const fy = Math.round(Math.min(100, Math.max(0, ((e.clientY - r.top) / r.height) * 100)))
+            onChange({ ...image, focusX: fx, focusY: fy })
+          }}
+        >
+          <img src={imageUrl(image.src, 800)} alt="" className="block h-auto w-full" draggable={false} />
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute h-5 w-5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-ink/60 shadow"
+            style={{ left: `${x}%`, top: `${y}%` }}
+          />
+        </button>
+        <div className="grid grid-cols-3 content-start gap-2">
+          {SHAPES.map((sh) => (
+            <figure key={sh.label}>
+              <div className={`${sh.aspect} overflow-hidden rounded bg-neutral-100`}>
+                <img
+                  src={imageUrl(image.src, 400)}
+                  alt=""
+                  style={{ objectPosition: `${x}% ${y}%` }}
+                  className={`h-full w-full ${whole ? 'object-contain' : 'object-cover'}`}
+                />
+              </div>
+              <figcaption className="mt-1 text-[0.65rem] leading-tight text-stone">{sh.label}</figcaption>
+            </figure>
+          ))}
+        </div>
+      </div>
+      <div className="mt-3 flex flex-wrap items-center gap-4">
+        <label className="inline-flex items-center gap-2">
+          <input type="checkbox" checked={whole} onChange={(e) => onChange({ ...image, fit: e.target.checked ? 'contain' : undefined })} />
+          Show the whole photo, never crop it (adds plain margins)
+        </label>
+        {changed && (
+          <button type="button" className="underline" onClick={() => onChange({ ...image, focusX: undefined, focusY: undefined, fit: undefined })}>
+            Reset to centre
+          </button>
+        )}
+      </div>
+    </details>
+  )
+}
+
 /** A single image (cover, hero, portrait…) with upload, alt text and caption. */
 export function ImageField({ id, value, onChange }: { id: string; value: ImageAsset | null; onChange: (v: ImageAsset | null) => void }) {
   const input = useRef<HTMLInputElement>(null)
@@ -64,7 +138,7 @@ export function ImageField({ id, value, onChange }: { id: string; value: ImageAs
   return (
     <div className="flex flex-col gap-4 rounded-md border border-black/10 p-3 sm:flex-row">
       <div className="aspect-[4/3] w-full shrink-0 overflow-hidden rounded sm:w-44">
-        <Thumb src={image.src} />
+        <Thumb src={image.src} image={image} />
       </div>
       <div className="flex flex-1 flex-col gap-3">
         <div className="flex flex-wrap gap-2">
@@ -167,7 +241,7 @@ export function ImageListField({
               />
             </div>
             <div className="aspect-[4/3] w-full shrink-0 overflow-hidden rounded sm:w-40">
-              <Thumb src={img.src} className={img.visible === false ? 'opacity-40' : ''} />
+              <Thumb src={img.src} image={img} className={img.visible === false ? 'opacity-40' : ''} />
             </div>
             <div className="flex flex-1 flex-col gap-3">
               <ImageDetails image={img} idPrefix={`${id}-${img.id}`} onChange={(n) => onChange(list.map((x) => (x.id === img.id ? n : x)))} />
