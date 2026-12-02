@@ -1,0 +1,52 @@
+import { lazy, Suspense } from 'react'
+import { BrowserRouter, Route, Routes } from 'react-router-dom'
+import { AuthProvider } from './context/AuthContext'
+import { SiteProvider } from './context/SiteContext'
+import { Layout } from './components/layout/Layout'
+import { Loading } from './components/ui/Bits'
+import { PageGate } from './pages/PageGate'
+import Home from './pages/Home'
+import NotFound from './pages/NotFound'
+
+// Each page downloads only when it is visited, keeping the first load fast.
+const Projects = lazy(() => import('./pages/Projects'))
+const ProjectDetail = lazy(() => import('./pages/ProjectDetail'))
+const Services = lazy(() => import('./pages/Services'))
+const ServiceDetail = lazy(() => import('./pages/ServiceDetail'))
+const About = lazy(() => import('./pages/About'))
+const Team = lazy(() => import('./pages/Team'))
+const Furniture = lazy(() => import('./pages/Furniture'))
+const TestimonialsPage = lazy(() => import('./pages/TestimonialsPage'))
+const Contact = lazy(() => import('./pages/Contact'))
+const Privacy = lazy(() => import('./pages/Privacy'))
+const AdminApp = lazy(() => import('./admin/AdminApp'))
+
+export default function App() {
+  return (
+    <BrowserRouter basename={import.meta.env.BASE_URL}>
+      <AuthProvider>
+        <SiteProvider>
+          <Suspense fallback={<Loading />}>
+            <Routes>
+              <Route path="/admin/*" element={<AdminApp />} />
+              <Route element={<Layout />}>
+                <Route index element={<Home />} />
+                <Route path="projects" element={<PageGate page="projects"><Projects /></PageGate>} />
+                <Route path="projects/:slug" element={<PageGate page="projects"><ProjectDetail /></PageGate>} />
+                <Route path="services" element={<PageGate page="services"><Services /></PageGate>} />
+                <Route path="services/:slug" element={<PageGate page="services"><ServiceDetail /></PageGate>} />
+                <Route path="about" element={<PageGate page="about"><About /></PageGate>} />
+                <Route path="team" element={<PageGate page="team"><Team /></PageGate>} />
+                <Route path="imported-furniture" element={<PageGate page="furniture"><Furniture /></PageGate>} />
+                <Route path="testimonials" element={<PageGate page="testimonials"><TestimonialsPage /></PageGate>} />
+                <Route path="contact" element={<PageGate page="contact"><Contact /></PageGate>} />
+                <Route path="privacy" element={<PageGate page="privacy"><Privacy /></PageGate>} />
+                <Route path="*" element={<NotFound />} />
+              </Route>
+            </Routes>
+          </Suspense>
+        </SiteProvider>
+      </AuthProvider>
+    </BrowserRouter>
+  )
+}

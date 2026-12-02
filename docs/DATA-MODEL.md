@@ -1,0 +1,51 @@
+# Data model and security
+
+All content lives in Cloud Firestore. Photos are stored in Cloudinary; Firestore only stores their addresses. Every document also has `createdAt` and `updatedAt` timestamps set by the server.
+
+| Collection | Purpose | Who can read | Who can write |
+|---|---|---|---|
+| `admins/{uid}` | Accounts allowed into the dashboard. Fields: `email` (string). | The account itself; admins can list | Nobody from the website (Firebase console only) |
+| `settings/site` | Studio name, tagline, short intro, footer line, share image, SEO titles and descriptions per page (`seo` map). | Everyone | Admins |
+| `settings/pages` | `visible`: map of page → true/false (projects, services, about, team, furniture, testimonials, contact, privacy). Home is always On. | Everyone | Admins |
+| `settings/social` | `platforms`: list of `{id, label, url, enabled}`. Add more platforms freely. | Everyone | Admins |
+| `content/{page}` | Editable text for `home`, `about`, `furniture`, `team`, `contact`, `privacy`. | Everyone, if the page is On (home always) | Admins |
+| `projects/{slug}` | One project. The document id is its web address. | Everyone, if `status == "published"` and the Projects page is On | Admins |
+| `services/{slug}` | One service. | Everyone, if `visible` and the Services page is On | Admins |
+| `team/{id}` | One team member. | Everyone, if `visible` and the Team page is On | Admins |
+| `testimonials/{id}` | One testimonial. | Everyone, if `visible` | Admins |
+| `locations/location-1`, `location-2` | The two contact locations. | Everyone, if `visible` and the Contact page is On | Admins |
+| `enquiries/{id}` | Contact form submissions. | Admins only | Anyone may **create** one that passes validation; only admins can update or delete |
+
+## Field details
+
+**projects** — `title` (string, required), `category` ("residential" or "commercial"), `status` ("draft" or "published"), `showInPortfolio` (bool), `featured` (bool), `featuredOrder` (number), `order` (number), `summary`, `story` (strings), `location` (string) + `showLocation` (bool), `builtUpAreaSqft` (number or null), `plotAreaSqyd` (number or null), `interiorAreaSqft` (number or null), `cost` (string) + `showCost` (bool), `services` (list of strings), `year`, `projectStatus` (strings), `cover` (image or null), `gallery` (list of images), `seoTitle`, `seoDescription` (strings).
+
+**image** — `{ id, src, alt, caption, width, height, visible }`.
+
+**services** — `title`, `summary`, `body`, `highlights` (list), `image`, `visible`, `order`, `seoTitle`, `seoDescription`.
+
+**team** — `name` (required), `role`, `bio`, `image`, `links` (list of `{label, url}`), `order`, `visible`.
+
+**testimonials** — `name`, `text` (both required), `projectId`, `projectTitle`, `date`, `image`, `visible`, `featured`, `order`.
+
+**locations** — `label`, `address`, `phone`, `email`, `mapUrl`, `lat`, `lng` (numbers or null), `visible`, `order`.
+
+**enquiries** — required: `fullName` (2–120 chars), `email` (valid format), `phone` (6–30 chars), `projectType` (Residential / Commercial / Other), `services` (1–6 of the listed services), `message` (10–4000 chars), `consent` (must be true), `status` ("new" on creation), `createdAt` (server time). Optional strings with length limits: `preferredContact`, `location`, `propertyStage`, `area`, `areaUnit`, `budget`, `timeline`. Admin-only: `adminNotes`. Any other field is rejected.
+
+## How drafts and hidden pages stay private
+
+The rules in `firestore.rules` check every read on the server. Hiding something in the website is never relied on alone: a visitor's browser cannot download a draft project, a hidden team member, an Off page's text, or any enquiry, even by calling the database directly. The website only asks for published, visible items, so its queries pass the rules.
+
+The rules are tested automatically: `npm run test:rules` runs 11 checks against a local copy of Firestore (visitors, signed-in strangers and admins).
+
+## Security checklist before launch
+
+- [ ] Firestore rules from `firestore.rules` are published (Firestore → Rules).
+- [ ] Only Google sign-in is enabled in Authentication. No email/password or anonymous sign-in.
+- [ ] Only the studio's own accounts are in the `admins` collection.
+- [ ] Authorized domains list only reddydesignstudio.com, www.reddydesignstudio.com, and the Firebase defaults.
+- [ ] The Firebase project is on the Spark (free) plan. No billing account linked.
+- [ ] The Cloudinary preset is limited to images in the `prds-website` folder.
+- [ ] No passwords, private keys or service-account files are in the GitHub repository.
+- [ ] HTTPS is enforced in GitHub Pages.
+- [ ] Test: in a private window, draft projects, Off pages and /admin data are not visible.

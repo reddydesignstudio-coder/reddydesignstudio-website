@@ -1,0 +1,106 @@
+rules_version = '2';
+
+// Security rules for the Prashanth Reddy Design Studio website.
+// Summary:
+//  - Visitors can only read published, visible content of pages that are switched On.
+//  - Visitors can create an enquiry (checked field by field) but can never read one.
+//  - Only accounts listed in the "admins" collection can read drafts or change anything.
+//  - Nobody can add an admin from the website; admins are added in the Firebase console.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return signedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    // A page counts as On unless the studio has switched it Off in Page visibility.
+    function pageOn(key) {
+      let path = /databases/$(database)/documents/settings/pages;
+      return !exists(path) || get(path).data.get('visible', {}).get(key, true) == true;
+    }
+
+    function str(v, min, max) {
+      return v is string && v.size() >= min && v.size() <= max;
+    }
+
+    function validEnquiry(d) {
+      return d.keys().hasOnly(['fullName', 'email', 'phone', 'preferredContact', 'projectType', 'services',
+                               'location', 'propertyStage', 'area', 'areaUnit', 'budget', 'timeline',
+                               'message', 'consent', 'status', 'createdAt'])
+        && d.keys().hasAll(['fullName', 'email', 'phone', 'projectType', 'services', 'message', 'consent', 'status', 'createdAt'])
+        && str(d.fullName, 2, 120)
+        && str(d.email, 5, 200)
+        && d.email.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$')
+        && str(d.phone, 6, 30)
+        && d.projectType in ['Residential', 'Commercial', 'Other']
+        && d.services is list && d.services.size() >= 1 && d.services.size() <= 6
+        && d.services.hasOnly(['Architectural Design', 'Interior Design', 'Turnkey Construction', 'Landscaping', 'Imported Furniture', 'Other'])
+        && str(d.message, 10, 4000)
+        && d.consent == true
+        && d.status == 'new'
+        && d.createdAt == request.time
+        && str(d.get('preferredContact', ''), 0, 40)
+        && str(d.get('location', ''), 0, 200)
+        && str(d.get('propertyStage', ''), 0, 80)
+        && str(d.get('area', ''), 0, 20)
+        && str(d.get('areaUnit', ''), 0, 10)
+        && str(d.get('budget', ''), 0, 120)
+        && str(d.get('timeline', ''), 0, 60);
+    }
+
+    match /admins/{uid} {
+      allow get: if signedIn() && request.auth.uid == uid;
+      allow list: if isAdmin();
+      allow write: if false;
+    }
+
+    match /settings/{docId} {
+      allow read: if docId in ['site', 'pages', 'social'] || isAdmin();
+      allow write: if isAdmin();
+    }
+
+    match /content/{page} {
+      allow read: if isAdmin() || page == 'home' || pageOn(page);
+      allow write: if isAdmin();
+    }
+
+    match /projects/{id} {
+      allow read: if isAdmin() || (resource.data.status == 'published' && pageOn('projects'));
+      allow write: if isAdmin();
+    }
+
+    match /services/{id} {
+      allow read: if isAdmin() || (resource.data.visible == true && pageOn('services'));
+      allow write: if isAdmin();
+    }
+
+    match /team/{id} {
+      allow read: if isAdmin() || (resource.data.visible == true && pageOn('team'));
+      allow write: if isAdmin();
+    }
+
+    match /testimonials/{id} {
+      allow read: if isAdmin() || resource.data.visible == true;
+      allow write: if isAdmin();
+    }
+
+    match /locations/{id} {
+      allow read: if isAdmin() || (resource.data.visible == true && pageOn('contact'));
+      allow write: if isAdmin();
+    }
+
+    match /enquiries/{id} {
+      allow create: if validEnquiry(request.resource.data);
+      allow read, update, delete: if isAdmin();
+    }
+
+    // Anything else is closed.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
