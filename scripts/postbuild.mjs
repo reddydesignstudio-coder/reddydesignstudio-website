@@ -116,7 +116,7 @@ async function main() {
   }
 
   const seo = site?.seo || {}
-  const shareImage = site?.defaultShareImage || ''
+  const shareImage = site?.defaultShareImage || '/images/share-image.jpg'
   const urls = [{ path: '/', priority: '1.0' }]
 
   if (seo.home) await writeFile(join(DIST, 'index.html'), withMeta(template, { title: seo.home.title, description: seo.home.description, path: '/', image: shareImage }))

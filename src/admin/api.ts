@@ -28,6 +28,7 @@ import {
   DEFAULT_TEAM_PAGE,
 } from '../lib/defaults'
 import * as V1 from './starterV1'
+import * as V2 from './starterV2'
 
 function db() {
   const d = getDb()
@@ -140,37 +141,68 @@ export async function installStarterContent(): Promise<number> {
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null)
 const blank = (v: unknown) => v === undefined || v === null || v === '' || (Array.isArray(v) && v.length === 0)
+const IMAGE_KEYS = ['image', 'images', 'heroImage', 'introImage', 'defaultShareImage']
+const NEVER = ['id', 'visible', 'order', 'carouselAutoplay', 'seo']
+
+type Obj = Record<string, unknown>
+const svc = (v: { DEFAULT_SERVICES: { id: string }[] }, id: string): Obj => (v.DEFAULT_SERVICES.find((o) => o.id === id) ?? {}) as Obj
+
+/** Starter text the studio has fields for, with every earlier version of it. */
+function starterPairs(): [string, string, Obj, Obj[]][] {
+  const site = (v: { DEFAULT_SITE: Obj }) => ({ shortIntro: v.DEFAULT_SITE.shortIntro, footerNote: v.DEFAULT_SITE.footerNote, defaultShareImage: v.DEFAULT_SITE.defaultShareImage })
+  return [
+    ['settings', 'site', site({ DEFAULT_SITE } as never), [site(V1 as never), site(V2 as never)]],
+    ['content', 'home', DEFAULT_HOME as unknown as Obj, [V1.DEFAULT_HOME, V2.DEFAULT_HOME]],
+    ['content', 'about', DEFAULT_ABOUT as unknown as Obj, [V1.DEFAULT_ABOUT, V2.DEFAULT_ABOUT]],
+    ['content', 'furniture', DEFAULT_FURNITURE as unknown as Obj, [V1.DEFAULT_FURNITURE, V2.DEFAULT_FURNITURE]],
+    ['content', 'team', DEFAULT_TEAM_PAGE as unknown as Obj, [V1.DEFAULT_TEAM_PAGE, V2.DEFAULT_TEAM_PAGE]],
+    ['content', 'contact', DEFAULT_CONTACT_PAGE as unknown as Obj, [V1.DEFAULT_CONTACT_PAGE, V2.DEFAULT_CONTACT_PAGE]],
+    ['content', 'privacy', DEFAULT_PRIVACY as unknown as Obj, [V1.DEFAULT_PRIVACY, V2.DEFAULT_PRIVACY]],
+    ...DEFAULT_SERVICES.map((s) => ['services', s.id, s as unknown as Obj, [svc(V1, s.id), svc(V2, s.id)]] as [string, string, Obj, Obj[]]),
+  ]
+}
+
+/** Studio details from the 2025 company profile, used to fill the first, still-empty contact location. */
+const STUDIO_LOCATION = {
+  label: 'Studio',
+  address: 'Madhapur, Hyderabad, Telangana, India',
+  phone: '+91 88860 23222',
+  email: 'reddydesignstudio@gmail.com',
+  visible: true,
+}
+
+/** Client words from the 2025 company profile. Names can be added in admin. */
+const PROFILE_TESTIMONIALS = [
+  'Working with Prashanth Reddy Design Studio was an absolute pleasure. They took the time to understand what we wanted and turned it into something far beyond our imagination. Every detail was handled with care, and their creative touches made our space truly special.',
+  'From start to finish, Prashanth and team showed exceptional professionalism and creativity. They understood our requirements perfectly and came up with ideas that added so much value to the project. The final result went well beyond what we had hoped for.',
+  'Prashanth Reddy Design Studio brought our vision to life. Their designs are beautiful, functional and perfectly tailored to our lifestyle. We couldn’t be happier.',
+  'We started with only a rough idea, but Prashanth Reddy helped shape it into a design we absolutely love. The team was patient, open to suggestions, and always came back with smart solutions. Our home now truly feels like it belongs to us.',
+  'Choosing Prashanth Reddy Design Studio was the best decision for our project. They didn’t just design spaces, they created a home filled with warmth, personality and timeless style. We’ll always be thankful for their dedication and vision.',
+]
 
 /**
- * Brings in newer starter text, but only into fields the studio has not edited:
- * a field is replaced only when it is empty or still exactly the original starter text.
- * Photos, page switches and anything the studio has written are never touched.
+ * Brings in newer starter content, but only where the studio has not made changes:
+ * a text field is replaced only when it is empty or still exactly an earlier starter text,
+ * and a photo box is filled only when it is empty. Page switches are never touched.
  */
 export async function updateStarterText(): Promise<{ fields: number; docs: number }> {
   const d = db()
-  const pairs: [string, string, object, object][] = [
-    ['settings', 'site', { shortIntro: DEFAULT_SITE.shortIntro }, { shortIntro: V1.DEFAULT_SITE.shortIntro }],
-    ['content', 'home', DEFAULT_HOME, V1.DEFAULT_HOME],
-    ['content', 'about', DEFAULT_ABOUT, V1.DEFAULT_ABOUT],
-    ['content', 'furniture', DEFAULT_FURNITURE, V1.DEFAULT_FURNITURE],
-    ['content', 'team', DEFAULT_TEAM_PAGE, V1.DEFAULT_TEAM_PAGE],
-    ['content', 'contact', DEFAULT_CONTACT_PAGE, V1.DEFAULT_CONTACT_PAGE],
-    ['content', 'privacy', DEFAULT_PRIVACY, V1.DEFAULT_PRIVACY],
-    ...DEFAULT_SERVICES.map((s) => ['services', s.id, s, V1.DEFAULT_SERVICES.find((o) => o.id === s.id) ?? {}] as [string, string, object, object]),
-  ]
   let fields = 0
   let docs = 0
   const batch = writeBatch(d)
-  for (const [col, id, next, prev] of pairs) {
+  for (const [col, id, next, prevs] of starterPairs()) {
     const snap = await getDoc(doc(d, col, id))
     if (!snap.exists()) continue
     const current = snap.data()
-    const changes: Record<string, unknown> = {}
+    const changes: Obj = {}
     for (const [key, value] of Object.entries(next)) {
-      if (['id', 'image', 'images', 'heroImage', 'introImage', 'visible', 'order', 'carouselAutoplay'].includes(key)) continue
-      const old = (prev as Record<string, unknown>)[key]
-      if (same(value, old)) continue
-      if (blank(current[key]) || same(current[key], old)) changes[key] = value
+      if (NEVER.includes(key)) continue
+      if (IMAGE_KEYS.includes(key)) {
+        if (blank(current[key]) && !blank(value)) changes[key] = value
+        continue
+      }
+      if (same(current[key], value)) continue
+      if (blank(current[key]) || prevs.some((p) => same(current[key], p[key]))) changes[key] = value
     }
     const n = Object.keys(changes).length
     if (n) {
@@ -178,6 +210,34 @@ export async function updateStarterText(): Promise<{ fields: number; docs: numbe
       fields += n
       docs++
     }
+  }
+  // The first contact location, if it still holds its placeholder.
+  const loc = await getDoc(doc(d, 'locations', 'location-1'))
+  if (loc.exists() && loc.data().label === 'Location 1 (add name)' && !loc.data().address) {
+    batch.update(doc(d, 'locations', 'location-1'), { ...STUDIO_LOCATION, updatedAt: serverTimestamp() })
+    fields += 5
+    docs++
+  }
+  // Client words, only if no testimonials exist yet.
+  const existing = await getDocs(collection(d, 'testimonials'))
+  if (existing.empty) {
+    PROFILE_TESTIMONIALS.forEach((text, i) => {
+      batch.set(doc(d, 'testimonials', `client-${i + 1}`), {
+        name: 'Client',
+        text,
+        projectId: '',
+        projectTitle: '',
+        date: '',
+        image: null,
+        visible: true,
+        featured: i < 3,
+        order: i + 1,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      })
+    })
+    fields += PROFILE_TESTIMONIALS.length
+    docs += PROFILE_TESTIMONIALS.length
   }
   if (docs) await batch.commit()
   clearPublicCache()

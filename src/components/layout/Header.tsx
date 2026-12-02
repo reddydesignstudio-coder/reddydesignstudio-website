@@ -19,7 +19,7 @@ export function Wordmark({ light = false }: { light?: boolean }) {
         decoding="async"
       />
       <span className="flex flex-col leading-none">
-        <span className="font-display text-[1.08rem] font-bold uppercase tracking-[0.03em] sm:text-[1.22rem]">
+        <span className="font-display text-[1.08rem] font-medium uppercase tracking-[0.03em] sm:text-[1.22rem]">
           {first}
         </span>
         <span className="mt-1.5 text-[0.6rem] font-normal uppercase tracking-[0.52em] opacity-90">

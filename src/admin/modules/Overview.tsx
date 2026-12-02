@@ -102,8 +102,8 @@ export default function Overview() {
 
       {stats.setUp && (
         <Card
-          title="Fuller starter text"
-          help="Adds the newer, fuller starter text to Home, About, Services, Imported Furniture, Team and Contact. Only fields you have not edited are changed. Your own text, photos and page switches are never touched."
+          title="Studio profile content"
+          help="Brings in the text from your company profile (who we are, history, virtues, team, services, process), the starter photos, your studio contact details and the client words. Only empty fields and fields still holding earlier starter text are changed. Anything you have written or uploaded yourself is never touched."
         >
           <button
             type="button"
@@ -113,7 +113,7 @@ export default function Overview() {
               setBusy(true)
               try {
                 const r = await updateStarterText()
-                toast(r.fields ? `Updated ${r.fields} text fields on ${r.docs} pages.` : 'Everything is already up to date, or you have written your own text.')
+                toast(r.fields ? `Updated ${r.fields} fields in ${r.docs} places.` : 'Everything is already up to date, or you have written your own content.')
               } catch (e) {
                 toast(errorText(e), 'error')
               } finally {
@@ -121,7 +121,7 @@ export default function Overview() {
               }
             }}
           >
-            {busy ? 'Updating…' : 'Update starter text'}
+            {busy ? 'Updating…' : 'Update starter content'}
           </button>
         </Card>
       )}

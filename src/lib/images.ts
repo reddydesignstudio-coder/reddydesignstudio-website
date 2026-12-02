@@ -18,7 +18,11 @@ export function imageUrl(src: string, width: number): string {
 
 const WIDTHS = [480, 768, 1080, 1440, 1920, 2560]
 
-export function imageSrcSet(src: string): string | undefined {
+export function imageSrcSet(src: string, width?: number): string | undefined {
+  // Photos that ship with the website have an 800px copy beside them (name-800.jpg).
+  if (src && /^\/images\/[\w-]+\.jpg$/.test(src) && width && width > 800) {
+    return `${src.replace(/\.jpg$/, '-800.jpg')} 800w, ${src} ${width}w`
+  }
   if (!src || !isCloudinary(src)) return undefined
   return WIDTHS.map((w) => `${imageUrl(src, w)} ${w}w`).join(', ')
 }

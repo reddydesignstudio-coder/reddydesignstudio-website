@@ -73,6 +73,15 @@ const PAGES: Record<string, PageDef> = {
         ],
       },
       {
+        title: 'Quote and belief',
+        help: 'Shown in its own section near the top of the home page.',
+        fields: [
+          { key: 'quote', label: 'Quote', type: 'textarea', rows: 3 },
+          { key: 'quoteAuthor', label: 'Quote by', type: 'text' },
+          { key: 'belief', label: 'What the studio believes', type: 'textarea', rows: 3 },
+        ],
+      },
+      {
         title: 'Testimonials and closing invitation',
         fields: [
           { key: 'testimonialsHeading', label: 'Testimonials heading', type: 'text', help: 'The section only appears once a testimonial is featured.' },
@@ -84,13 +93,16 @@ const PAGES: Record<string, PageDef> = {
   },
   about: {
     title: 'About page',
-    intro: 'Do not add facts that have not been confirmed, such as years in practice or awards.',
+    intro: 'Facts here come from the studio’s company profile. Only add facts the studio has confirmed.',
     path: '/about',
     defaults: DEFAULT_ABOUT,
     sections: [
       { title: 'Introduction', fields: [{ key: 'heading', label: 'Page heading', type: 'text' }, { key: 'intro', label: 'Introduction', type: 'textarea', rows: 3 }, { key: 'images', label: 'Studio photographs (first two are shown)', type: 'images' }] },
+      { title: 'Company overview figures', help: 'Each item: the big figure as the title, the short label as the description.', fields: [{ key: 'statsHeading', label: 'Heading', type: 'text' }, { key: 'stats', label: 'Figures', type: 'stages' }] },
+      { title: 'Company history', help: 'Each item: the year and name as the title, e.g. “2012 · The beginning”.', fields: [{ key: 'historyHeading', label: 'Heading', type: 'text' }, { key: 'history', label: 'Milestones', type: 'stages' }] },
       { title: 'Philosophy and approach', fields: [{ key: 'philosophyHeading', label: 'Philosophy heading', type: 'text' }, { key: 'philosophy', label: 'Design philosophy', type: 'textarea', rows: 5 }, { key: 'approachHeading', label: 'Approach heading', type: 'text' }, { key: 'approach', label: 'Approach to client requirements', type: 'textarea', rows: 5 }] },
       { title: 'Values', fields: [{ key: 'valuesHeading', label: 'Heading', type: 'text' }, { key: 'values', label: 'Values', type: 'stages' }] },
+      { title: 'Our team', fields: [{ key: 'teamHeading', label: 'Heading', type: 'text' }, { key: 'teamBody', label: 'Text', type: 'textarea', rows: 5 }] },
       { title: 'Founder (optional)', help: 'Hidden until text is added. Add only details you are happy to publish.', fields: [{ key: 'founderHeading', label: 'Heading', type: 'text' }, { key: 'founderBio', label: 'Biography', type: 'textarea', rows: 6 }] },
       { title: 'Workflow', help: 'The stages themselves are edited on the Home page form.', fields: [{ key: 'workflowHeading', label: 'Heading', type: 'text' }, { key: 'workflowIntro', label: 'Introduction', type: 'textarea', rows: 2 }] },
     ],

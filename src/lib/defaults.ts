@@ -1,8 +1,9 @@
 // Starter content. It is shown until the studio saves its own text in the admin dashboard,
 // and the admin "Install starter content" button copies it into Firestore.
-// It describes services in general terms only. It contains no addresses, phone numbers,
-// people, clients, awards, statistics or project facts.
+// Studio facts (history, recognition, figures, contact details) come from the studio's own
+// company profile (2025) supplied by Prashanth Reddy. Do not add facts from anywhere else.
 import type {
+  ImageAsset,
   AboutContent,
   FurnitureContent,
   HomeContent,
@@ -13,6 +14,37 @@ import type {
   SiteSettings,
   SocialLink,
 } from './types'
+
+/** A photo that ships with the website (public/images). An 800px copy sits beside each one for phones. */
+const img = (name: string, alt: string, width: number, height: number): ImageAsset => ({
+  id: `starter-${name}`,
+  src: `/images/${name}.jpg`,
+  alt,
+  width,
+  height,
+  visible: true,
+})
+
+export const STARTER_IMAGES = {
+  hero: img('home-hero', 'Contemporary villa with a reflecting pool at dusk', 1672, 940),
+  intro: img('home-intro', 'Calm living room corner with a linen sofa and a terracotta vase', 1024, 1280),
+  about: [
+    img('about-1', 'Architectural drawings, a card model of a house and material samples on a desk', 1448, 1086),
+    img('about-2', 'Material palette of stone, teak, linen, cane, terracotta and brass', 1024, 1365),
+  ],
+  furniture: [
+    img('furniture-1', 'Lounge armchair in cognac leather with a walnut frame', 1024, 1365),
+    img('furniture-2', 'Curved sage velvet sofa on a walnut base', 1086, 1448),
+    img('furniture-3', 'Round travertine dining table with two upholstered chairs and a paper pendant', 1086, 1448),
+  ],
+  services: {
+    'architectural-design': img('service-architectural-design', 'Front facade of a modern home with a terracotta jaali screen', 1672, 940),
+    'interior-design': img('service-interior-design', 'Living and dining room with a walnut table, cane chairs and a brass pendant', 1672, 940),
+    'turnkey-construction': img('service-turnkey-construction', 'Contemporary house under construction with stone and timber stacked on site', 1672, 940),
+    landscaping: img('service-landscaping', 'Courtyard garden with a water channel, frangipani tree and stepping stones', 1672, 940),
+    'imported-furniture': img('service-imported-furniture', 'Living room with a cream sofa, leather armchairs and a marble coffee table', 1672, 940),
+  } as Record<string, ImageAsset>,
+}
 
 export const STUDIO_NAME = 'Prashanth Reddy Design Studio'
 export const TAGLINE = 'YOUR PERSONALITY! YOUR SPACE! OUR INSPIRATION!'
@@ -46,9 +78,9 @@ export const DEFAULT_SITE: SiteSettings = {
   studioName: STUDIO_NAME,
   tagline: TAGLINE,
   shortIntro:
-    'An architecture and interior design studio in Hyderabad, creating homes, workplaces, landscapes and interiors shaped around the people who use them.',
-  defaultShareImage: '',
-  footerNote: '',
+    'A Hyderabad-based architecture, interior design and construction firm, crafting spaces that blend comfort, individuality and functionality.',
+  defaultShareImage: '/images/share-image.jpg',
+  footerNote: 'Madhapur, Hyderabad, India',
   seo: {
     home: {
       title: 'Prashanth Reddy Design Studio | Architecture and Interior Design, Hyderabad',
@@ -99,52 +131,49 @@ export const DEFAULT_SOCIAL: SocialLink[] = [
 
 export const DEFAULT_PROCESS = [
   {
-    title: 'Initial Consultation',
-    description:
-      'We begin by listening. How you live or work, the spaces you love, what this project must achieve, and the budget and timeline you have in mind.',
+    title: 'You Approach Us',
+    description: 'It starts with a call, a message or a visit. Tell us about your plot, your home or your workplace, and what you hope it could become.',
   },
   {
-    title: 'Site Visit and Brief',
-    description:
-      'We walk the site or the existing space with you, studying orientation, light, views and constraints, and then agree a clear written brief.',
+    title: 'Initial Discussion and Needs Assessment',
+    description: 'We meet to understand how you live or work, your taste, your must-haves, and the budget and timeline in mind, and we visit the site.',
   },
   {
-    title: 'Concept and Design Direction',
-    description:
-      'Sketches, plans, references and early material ideas set out the character of the project, so you can see and shape the direction before it is developed.',
+    title: 'Proposal and Agreement',
+    description: 'We set out the scope, deliverables, fees and schedule in a clear written proposal, so everyone agrees before design begins.',
   },
   {
-    title: 'Design Development',
-    description:
-      'The chosen direction is refined into resolved plans, elevations, materials, lighting and furniture, reviewed with you at each step.',
+    title: 'Concept Development',
+    description: 'The first ideas take shape: zoning, planning and the overall character of the space, developed around your brief.',
   },
   {
-    title: 'Detailed Drawings and Coordination',
-    description:
-      'Working drawings, specifications and finish schedules are prepared and coordinated with consultants and vendors, so the design is clear to build.',
+    title: 'Mood Drawings and Boards',
+    description: 'Sketches, references, materials and colours bring the mood of the design to life, so you can see and shape its direction.',
   },
   {
-    title: 'Execution and Site Coordination',
-    description:
-      'Where the scope includes it, we stay closely involved on site, reviewing work and resolving details so the finished space stays true to the design.',
+    title: '2D Drawings and Floor Plans',
+    description: 'Detailed floor plans, elevations and sections fix every dimension, opening and detail, ready for approvals and construction.',
   },
   {
-    title: 'Final Review and Handover',
-    description:
-      'A final walkthrough together, a careful review of finishes and details, and the handover of a space that is ready to be lived in or worked in.',
+    title: '3D Renderings',
+    description: 'Realistic 3D views let you walk through your future space and finalise finishes, furniture and lighting before work begins.',
+  },
+  {
+    title: 'Execution and Implementation',
+    description: 'From foundation to finishing touches, our team builds and coordinates on site with precision, so the finished space matches the design.',
   },
 ]
 
 export const DEFAULT_HOME: HomeContent = {
   heroIntro:
     'Architecture and interiors in Hyderabad, designed around the personality of the people who live and work in them.',
-  heroImage: null,
+  heroImage: STARTER_IMAGES.hero,
   primaryCta: 'Explore Projects',
   secondaryCta: 'Start a Project',
-  introHeading: 'Spaces that begin with you',
+  introHeading: 'Who we are',
   introBody:
-    'Every project starts with a conversation about the people who will use the space: their routines, their taste and their ambitions. A home should feel like the family it shelters. A workplace should express the character of the business it houses.\n\nFrom that understanding we shape architecture and interiors that feel considered, calm and personal. We work across residential and commercial projects, from new buildings to complete interiors, landscapes and furniture, and stay closely involved from the first sketch to the final detail.',
-  introImage: null,
+    'Prashanth Reddy Design Studio is a Hyderabad-based architecture, interior design and construction firm, dedicated to crafting spaces that blend comfort, individuality and functionality. Guided by our philosophy, Your Personality! Your Space! Our Inspiration!, we create designs that reflect your unique identity.\n\nRecognised among the Top 10 Most Promising Architects in Hyderabad in 2025, we bring creativity, innovation and a personalised approach to every project. From concept to construction, our mission is to turn your vision into a space you will love to live, work and thrive in.',
+  introImage: STARTER_IMAGES.intro,
   servicesHeading: 'What we do',
   servicesIntro:
     'Architecture, interiors, landscape, construction and furniture, brought together under one roof so that every part of a project speaks the same design language.',
@@ -152,37 +181,56 @@ export const DEFAULT_HOME: HomeContent = {
   projectsIntro: 'Homes and workplaces shaped around the people who use them.',
   processHeading: 'How a project unfolds',
   processIntro:
-    'A clear, collaborative process from the first meeting to handover. You always know what happens next, and the stages each project includes depend on its scope.',
+    'A clear, collaborative process from the first conversation to the finished space. You always know what happens next, and the stages each project includes depend on its scope.',
   processStages: DEFAULT_PROCESS,
+  quote: 'As an architect, you design for the present, with an awareness of the past, for a future which is essentially unknown.',
+  quoteAuthor: 'Norman Foster',
+  belief:
+    'This idea guides every project we take on. We also believe a space is not only about how it looks. How it works matters just as much, so we give equal care to both.',
   testimonialsHeading: 'In our clients’ words',
-  ctaHeading: 'Have a space in mind?',
+  ctaHeading: 'Let’s create your dream property',
   ctaBody:
     'Whether it is a new home, a workplace, an interior or a garden, tell us about it. We will get back to you to talk through your ideas and how we can help.',
   carouselAutoplay: true,
 }
 
 export const DEFAULT_ABOUT: AboutContent = {
-  heading: 'About the studio',
+  heading: 'Who we are',
   intro:
-    'Prashanth Reddy Design Studio is an architecture and interior design studio in Hyderabad, India. We design homes, workplaces and the spaces around them, guided by one simple belief: your personality, your space, our inspiration.',
-  philosophyHeading: 'Design philosophy',
+    'Prashanth Reddy Design Studio is a Hyderabad-based architecture, interior design and construction firm, dedicated to crafting spaces that blend comfort, individuality and functionality.',
+  statsHeading: 'Company overview',
+  stats: [
+    { title: 'Since 2012', description: 'Experience in architecture, interior design and construction' },
+    { title: '240+', description: 'Featured projects' },
+    { title: 'Top 10', description: 'Most Promising Architects in Hyderabad, 2025' },
+    { title: 'Citywide', description: 'Projects across Hyderabad and beyond' },
+  ],
+  historyHeading: 'Company history',
+  history: [
+    { title: '2012 · The beginning', description: 'We began our journey as Vivid Design Studio India Pvt. Ltd., earning recognition for our innovative designs and meticulous attention to detail.' },
+    { title: '2021 · A new identity', description: 'We rebranded as Prashanth Reddy Design Studio to embody our founder’s personal design philosophy and the highly customised, signature approach that now defines our work.' },
+    { title: '2025 · Recognition of excellence', description: 'We were honoured among the Top 10 Most Promising Architects in Hyderabad, a testament to our creativity, innovation and client-focused approach.' },
+  ],
+  philosophyHeading: 'Our philosophy',
   philosophy:
-    'We believe a space should reflect the person it is made for. Good design is not a style applied from outside. It grows from how people live, what they value and the place they are building in.\n\nOur work favours clarity of plan, honest materials, natural light and carefully considered detail over passing trends. We look for proportion, calm and craft, so that spaces feel right on the first day and keep feeling right for years.',
+    'Your Personality! Your Space! Our Inspiration! Every home and workplace we design starts with the people who will use it. We create designs that reflect your unique identity, turning personal stories into timeless spaces.\n\nWe are driven by the passion to craft spaces that are beautiful, functional and deeply personal, in harmony with their environment and context. Our vision is architecture and interiors that inspire today and remain timeless in form, function and quality for generations to come.',
   approachHeading: 'Our approach to your requirements',
   approach:
-    'We start by understanding how you use a space and what matters most to you. Requirements, budget and timeline are discussed openly from the first meeting, so that design decisions are grounded in what is practical as well as what is beautiful.\n\nYou are involved at every stage. Drawings, materials and samples are reviewed together, and nothing moves forward without your approval. Architecture, interiors, landscape and furniture can all be handled by one studio, which keeps the design consistent and the conversation simple.',
-  workflowHeading: 'How we work',
-  workflowIntro: 'The stages below are a guide. The exact scope of each project is agreed with the client before work begins.',
-  valuesHeading: 'What we value',
+    'We start by understanding how you use a space and what matters most to you. Requirements, budget and timeline are discussed openly from the first meeting, so design decisions are grounded in what is practical as well as what is beautiful.\n\nYou are involved at every stage. Mood boards, drawings and 3D views are reviewed together, and nothing moves forward without your approval. Because architecture, interiors and construction are handled by one studio, the design stays consistent and the conversation stays simple.',
+  workflowHeading: 'Our process',
+  workflowIntro: 'From the first conversation to the finished space. The exact scope of each project is agreed with the client before work begins.',
+  valuesHeading: 'Company virtues',
   values: [
-    { title: 'Personal', description: 'Design that responds to the individual and the family, never a template repeated from one project to the next.' },
-    { title: 'Considered', description: 'Every material, junction, light fitting and piece of furniture chosen with intent.' },
-    { title: 'Collaborative', description: 'Open, regular communication with clients, consultants, vendors and craftspeople.' },
-    { title: 'Enduring', description: 'Spaces designed to age gracefully, stay useful and be enjoyed for years.' },
+    { title: 'Personalised Design', description: 'Every project reflects the client’s individuality, turning personal stories into timeless spaces.' },
+    { title: 'Creative Excellence', description: 'We merge innovation, aesthetics and functionality to craft inspiring environments.' },
+    { title: 'Integrity and Commitment', description: 'From concept to completion, we work with honesty, precision and an unwavering dedication to quality.' },
   ],
+  teamHeading: 'Our team',
+  teamBody:
+    'Our team brings together young, creative architects, experienced structural designers and skilled contractors, so every project is both visionary and structurally sound.\n\nFrom concept to execution, we work seamlessly to design and deliver spaces that inspire and endure. United by passion and precision, we transform ideas into remarkable realities.',
   founderHeading: 'Founder',
   founderBio: '',
-  images: [],
+  images: STARTER_IMAGES.about,
 }
 
 export const DEFAULT_FURNITURE: FurnitureContent = {
@@ -205,12 +253,12 @@ export const DEFAULT_FURNITURE: FurnitureContent = {
     { title: 'Procurement', description: 'Orders are coordinated with suppliers through to delivery. Terms are agreed for each project.' },
   ],
   note: 'Availability, lead times and costs vary by supplier and are confirmed for each project.',
-  images: [],
+  images: STARTER_IMAGES.furniture,
 }
 
 export const DEFAULT_TEAM_PAGE: SimplePageContent = {
   heading: 'The team',
-  intro: 'The architects, designers and coordinators behind the studio’s work.',
+  intro: 'Young, creative architects, experienced structural designers and skilled contractors, united by passion and precision.',
   body: '',
 }
 
@@ -234,14 +282,14 @@ export const DEFAULT_SERVICES: Service[] = [
     title: 'Architectural Design',
     summary: 'Buildings planned around their site, their users and the way light and space move through them.',
     body:
-      'Architectural design begins with the site and the brief. We study orientation, climate, access, regulations and context, then develop a plan that responds to how you want to live or work: where the morning light falls, how rooms connect, where privacy matters and where the house should open up.\n\nThe design is developed from concept through detailed drawings, with structure, services and materials coordinated along the way, so the building is clear to build, comfortable in the Hyderabad climate and a pleasure to use for years.\n\nWe design independent homes and villas, apartments, and commercial and workplace buildings, and can carry the same design thinking through into the interiors and landscape.',
+      'We are driven by the passion to craft spaces that are beautiful, functional and deeply personal, in harmony with their environment and context. Our vision is architecture that inspires in the present and remains timeless in form, function and quality for generations to come.\n\nArchitectural design begins with the site and the brief. We study orientation, climate, access, regulations and context, then develop a plan that responds to how you want to live or work: where the morning light falls, how rooms connect, where privacy matters and where the house should open up.\n\nThe design is developed from concept through detailed drawings, with structure, services and materials coordinated along the way, so the building is clear to build, comfortable in the Hyderabad climate and a pleasure to use for years.\n\nWe design independent homes and villas, apartments, and commercial and workplace buildings, and can carry the same design thinking through into the interiors and landscape.',
     highlights: [
       'Site study and space planning',
       'Concept design and design development',
       'Elevations, sections and material strategy',
       'Working drawings and consultant coordination',
     ],
-    image: null,
+    image: STARTER_IMAGES.services['architectural-design'],
     visible: true,
     order: 1,
     seoTitle: '',
@@ -252,14 +300,14 @@ export const DEFAULT_SERVICES: Service[] = [
     title: 'Interior Design',
     summary: 'Cohesive interiors where layout, materials, light and furniture work together.',
     body:
-      'Interior design shapes how a space feels day to day. We plan layouts around your routines, then bring together materials, finishes, lighting, joinery and furniture into one cohesive whole that reflects your personality rather than a passing trend.\n\nFrom living rooms, kitchens and bedrooms to offices, showrooms and hospitality spaces, every surface and detail is considered: how it looks, how it feels to the touch and how it will wear over time.\n\nDrawings, finish schedules and specifications make the design clear for everyone involved in building it, and where needed we source furniture internationally through our imported furniture service.',
+      'We craft captivating interiors that combine style, comfort and practicality. Through innovative design and thoughtfully curated furniture, we transform ordinary spaces into extraordinary environments that inspire daily living, elevate lifestyles and enrich the experience of everyone who steps inside.\n\nInterior design shapes how a space feels day to day. We plan layouts around your routines, then bring together materials, finishes, lighting, joinery and furniture into one cohesive whole that reflects your personality rather than a passing trend.\n\nFrom living rooms, kitchens and bedrooms to offices, showrooms and hospitality spaces, every surface and detail is considered: how it looks, how it feels to the touch and how it will wear over time.\n\nDrawings, finish schedules and specifications make the design clear for everyone involved in building it, and where needed we source furniture internationally through our imported furniture service.',
     highlights: [
       'Interior planning and furniture layouts',
       'Materials, finishes and colour',
       'Lighting design',
       'Custom joinery and furniture selection',
     ],
-    image: null,
+    image: STARTER_IMAGES.services['interior-design'],
     visible: true,
     order: 2,
     seoTitle: '',
@@ -270,14 +318,14 @@ export const DEFAULT_SERVICES: Service[] = [
     title: 'Turnkey Construction',
     summary: 'Design and execution brought together, with a scope defined for each project.',
     body:
-      'For clients who want design and execution handled together, the studio can take a project from design through to completion. One team, one point of contact and one shared vision help keep decisions quick, quality consistent and the finished space true to the design.\n\nWe coordinate the trades, vendors and suppliers involved, review work on site and keep you informed as the project progresses, through to a final walkthrough and handover.\n\nThe exact scope of turnkey work depends on the project and is agreed in writing with each client before work begins.',
+      'We deliver construction with precision, quality and attention to detail at every stage. From foundation to finishing touches, our skilled team makes sure each project is built to last, combining structural integrity with flawless execution to bring architectural visions to life.\n\nFor clients who want design and execution handled together, the studio can take a project from design through to completion. One team, one point of contact and one shared vision help keep decisions quick, quality consistent and the finished space true to the design.\n\nWe coordinate the trades, vendors and suppliers involved, review work on site and keep you informed as the project progresses, through to a final walkthrough and handover.\n\nThe exact scope of turnkey work depends on the project and is agreed in writing with each client before work begins.',
     highlights: [
       'Scope agreed per project',
       'Coordination of design and execution',
       'Site coordination and quality reviews',
       'Handover of the completed space',
     ],
-    image: null,
+    image: STARTER_IMAGES.services['turnkey-construction'],
     visible: true,
     order: 3,
     seoTitle: '',
@@ -290,7 +338,7 @@ export const DEFAULT_SERVICES: Service[] = [
     body:
       'Landscape design connects a building to its surroundings. We plan gardens, courtyards, terraces, balconies and approaches that extend the living space outdoors and respond to the climate and to how the space will be used, morning and evening.\n\nPlanting, paving, water, lighting and shade are considered together with the architecture and interiors, so indoors and outdoors read as one continuous place. We favour planting suited to the local climate, which looks better for longer and is easier to maintain.',
     highlights: ['Landscape planning', 'Courtyards, terraces and gardens', 'Hardscape and planting concepts', 'Outdoor lighting'],
-    image: null,
+    image: STARTER_IMAGES.services['landscaping'],
     visible: true,
     order: 4,
     seoTitle: '',
@@ -302,7 +350,7 @@ export const DEFAULT_SERVICES: Service[] = [
     summary: 'Luxury furniture sourced and procured from international suppliers, including China, Italy and Turkey.',
     body: DEFAULT_FURNITURE.body,
     highlights: ['Design-led selection', 'International suppliers', 'Specification and procurement', 'Not an online store'],
-    image: null,
+    image: STARTER_IMAGES.services['imported-furniture'],
     visible: true,
     order: 5,
     seoTitle: '',

@@ -226,3 +226,24 @@
     @apply inline-flex h-9 w-9 items-center justify-center rounded-md border border-black/15 bg-white text-sm hover:bg-neutral-50 disabled:opacity-30;
   }
 }
+
+/* Opening curtain on the home page */
+@keyframes intro-word {
+  from { opacity: 0; transform: translateY(0.6em); clip-path: inset(0 0 100% 0); }
+  to { opacity: 1; transform: none; clip-path: inset(0 0 0 0); }
+}
+@keyframes intro-line-in {
+  from { opacity: 0; }
+  to { opacity: 0.9; }
+}
+@keyframes intro-leave {
+  from { clip-path: inset(0 0 0 0); }
+  to { clip-path: inset(0 0 0 100%); }
+}
+.intro-word { opacity: 0; animation: intro-word 0.9s cubic-bezier(0.16, 1, 0.3, 1) both; }
+.intro-line { opacity: 0; animation: intro-line-in 1.2s ease 0.1s both; }
+.intro-leave { animation: intro-leave 1s cubic-bezier(0.65, 0, 0.35, 1) forwards; }
+.intro-fade { animation: fade-in 0.4s ease reverse forwards; }
+@media (prefers-reduced-motion: reduce) {
+  .intro-word, .intro-line { animation: none; opacity: 1; }
+}

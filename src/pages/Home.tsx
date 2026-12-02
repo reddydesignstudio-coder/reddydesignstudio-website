@@ -13,6 +13,8 @@ import { SelectedProjects } from '../components/home/SelectedProjects'
 import { ProcessSection } from '../components/home/ProcessSection'
 import { TestimonialsSection } from '../components/home/TestimonialsSection'
 import { EnquiryCta } from '../components/home/EnquiryCta'
+import { IntroCurtain } from '../components/home/IntroCurtain'
+import { QuoteSection } from '../components/home/QuoteSection'
 
 export default function Home() {
   const { site, pages, isSetUp, loading } = useSite()
@@ -31,7 +33,9 @@ export default function Home() {
 
   return (
     <>
+      <IntroCurtain />
       <Hero content={home} fallbackImage={firstCover} />
+      <QuoteSection quote={home.quote} author={home.quoteAuthor} belief={home.belief} />
       {!loading && !projects.loading && (featured.length ? <RippleCarousel projects={featured} autoplay={home.carouselAutoplay} /> : <FeaturedEmpty />)}
       <StudioIntro content={home} />
       {pages.services && <ServicesPreview content={home} services={services.data ?? []} />}

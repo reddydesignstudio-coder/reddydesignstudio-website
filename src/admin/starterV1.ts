@@ -4,22 +4,11 @@
 // and the admin "Install starter content" button copies it into Firestore.
 // It describes services in general terms only. It contains no addresses, phone numbers,
 // people, clients, awards, statistics or project facts.
-import type {
-  AboutContent,
-  FurnitureContent,
-  HomeContent,
-  PageKey,
-  PageVisibility,
-  Service,
-  SimplePageContent,
-  SiteSettings,
-  SocialLink,
-} from '../lib/types'
 
 export const STUDIO_NAME = 'Prashanth Reddy Design Studio'
 export const TAGLINE = 'YOUR PERSONALITY! YOUR SPACE! OUR INSPIRATION!'
 
-export const PAGE_LABELS: Record<PageKey, { label: string; path: string }> = {
+export const PAGE_LABELS: Record<string, { label: string; path: string }> = {
   projects: { label: 'Projects', path: '/projects' },
   services: { label: 'Services', path: '/services' },
   about: { label: 'About', path: '/about' },
@@ -30,9 +19,9 @@ export const PAGE_LABELS: Record<PageKey, { label: string; path: string }> = {
   privacy: { label: 'Privacy Policy', path: '/privacy' },
 }
 
-export const NAV_ORDER: PageKey[] = ['projects', 'services', 'about', 'team', 'furniture', 'contact']
+export const NAV_ORDER: string[] = ['projects', 'services', 'about', 'team', 'furniture', 'contact']
 
-export const DEFAULT_PAGES: PageVisibility = {
+export const DEFAULT_PAGES = {
   projects: true,
   services: true,
   about: true,
@@ -44,7 +33,7 @@ export const DEFAULT_PAGES: PageVisibility = {
   privacy: true,
 }
 
-export const DEFAULT_SITE: SiteSettings = {
+export const DEFAULT_SITE = {
   studioName: STUDIO_NAME,
   tagline: TAGLINE,
   shortIntro:
@@ -91,7 +80,7 @@ export const DEFAULT_SITE: SiteSettings = {
   },
 }
 
-export const DEFAULT_SOCIAL: SocialLink[] = [
+export const DEFAULT_SOCIAL = [
   { id: 'instagram', label: 'Instagram', url: '', enabled: false },
   { id: 'facebook', label: 'Facebook', url: '', enabled: false },
   { id: 'linkedin', label: 'LinkedIn', url: '', enabled: false },
@@ -130,7 +119,7 @@ export const DEFAULT_PROCESS = [
   },
 ]
 
-export const DEFAULT_HOME: HomeContent = {
+export const DEFAULT_HOME = {
   heroIntro:
     'Architecture and interiors for homes and workplaces in Hyderabad, designed around the personality of the people who live and work in them.',
   heroImage: null,
@@ -154,7 +143,7 @@ export const DEFAULT_HOME: HomeContent = {
   carouselAutoplay: true,
 }
 
-export const DEFAULT_ABOUT: AboutContent = {
+export const DEFAULT_ABOUT = {
   heading: 'About the studio',
   intro:
     'Prashanth Reddy Design Studio is an architecture and interior design studio based in Hyderabad, India, working on residential and commercial projects.',
@@ -178,7 +167,7 @@ export const DEFAULT_ABOUT: AboutContent = {
   images: [],
 }
 
-export const DEFAULT_FURNITURE: FurnitureContent = {
+export const DEFAULT_FURNITURE = {
   heading: 'Imported Furniture',
   intro:
     'A design-led sourcing and procurement service for luxury furniture from international suppliers, including China, Italy and Turkey.',
@@ -201,26 +190,26 @@ export const DEFAULT_FURNITURE: FurnitureContent = {
   images: [],
 }
 
-export const DEFAULT_TEAM_PAGE: SimplePageContent = {
+export const DEFAULT_TEAM_PAGE = {
   heading: 'The team',
   intro: 'The people behind the studio’s work.',
   body: '',
 }
 
-export const DEFAULT_CONTACT_PAGE: SimplePageContent = {
+export const DEFAULT_CONTACT_PAGE = {
   heading: 'Start a project',
   intro: 'Tell us about your space and what you have in mind. Fields marked “Required” are needed so we can reply.',
   body: '',
 }
 
-export const DEFAULT_PRIVACY: SimplePageContent = {
+export const DEFAULT_PRIVACY = {
   heading: 'Privacy Policy',
   intro: 'How Prashanth Reddy Design Studio handles information you send through this website.',
   body:
     'What we collect\nWhen you send an enquiry, we receive the details you enter in the form, such as your name, email address, phone number and information about your project.\n\nHow we use it\nWe use these details only to respond to your enquiry and to discuss your project. We do not sell your information.\n\nWhere it is stored\nEnquiries are stored securely in Google Firebase (Cloud Firestore). Only authorised studio administrators can read them.\n\nCookies\nThis website does not use advertising or analytics cookies. Signing in to the admin area uses Google sign-in, which may store information in your browser.\n\nMaps\nThe Contact page may show maps from OpenStreetMap or Google Maps. Those services may collect information under their own privacy policies.\n\nYour choices\nYou can ask us to update or delete the information you sent by contacting the studio.\n\n[Placeholder: the studio should review this policy and add its contact details before launch.]',
 }
 
-export const DEFAULT_SERVICES: Service[] = [
+export const DEFAULT_SERVICES = [
   {
     id: 'architectural-design',
     title: 'Architectural Design',

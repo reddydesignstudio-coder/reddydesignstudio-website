@@ -46,10 +46,10 @@ export function Hero({ content, fallbackImage }: { content: HomeContent; fallbac
 /** The studio name set like the logo card: bold geometric capitals, then a widely spaced "Design Studio". */
 function BrandName({ name }: { name: string }) {
   const [first, ...rest] = name.split(' Design Studio')
-  if (!rest.length) return <span className="block font-display text-[2.6rem] font-bold uppercase leading-[0.95] sm:text-6xl lg:text-[5.6rem]">{name}</span>
+  if (!rest.length) return <span className="block font-display text-[2.6rem] font-medium uppercase leading-[0.95] sm:text-6xl lg:text-[5.6rem]">{name}</span>
   return (
     <>
-      <span className="block font-display text-[2.6rem] font-bold uppercase leading-[0.95] tracking-[0.01em] sm:text-6xl lg:text-[5.6rem]">{first}</span>
+      <span className="block font-display text-[2.6rem] font-medium uppercase leading-[0.95] tracking-[0.01em] sm:text-6xl lg:text-[5.6rem]">{first}</span>
       <span className="mt-3 block font-sans text-[1.05rem] font-normal uppercase tracking-[0.62em] sm:mt-4 sm:text-2xl lg:text-[2.1rem] lg:tracking-[0.68em]">
         Design Studio
       </span>

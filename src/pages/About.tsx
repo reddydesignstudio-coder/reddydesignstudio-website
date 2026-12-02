@@ -27,6 +27,55 @@ function TextBlock({ heading, body }: { heading: string; body: string }) {
   )
 }
 
+function StatsBand({ heading, stats }: { heading: string; stats: { title: string; description: string }[] }) {
+  if (!stats?.length) return null
+  return (
+    <section className="bg-ink text-bone">
+      <div className="wrap grid items-center gap-12 py-20 md:grid-cols-12 md:py-28">
+        <Reveal className="md:col-span-3">
+          <img src="/architect-line.png" alt="" width={187} height={204} loading="lazy" className="mx-auto h-48 w-auto opacity-90 md:mx-0 lg:h-64" />
+        </Reveal>
+        <div className="md:col-span-9">
+          <Reveal>
+            <h2 className="mb-12 text-3xl sm:text-4xl">{heading}</h2>
+          </Reveal>
+          <dl className="grid gap-x-10 gap-y-12 sm:grid-cols-2">
+            {stats.map((s, i) => (
+              <Reveal key={i} delay={i * 80} className="border-t border-bone/20 pt-6">
+                <dt className="font-display text-5xl font-light lg:text-6xl">{s.title}</dt>
+                <dd className="mt-3 max-w-xs text-sm uppercase leading-relaxed tracking-[0.14em] text-bone/70">{s.description}</dd>
+              </Reveal>
+            ))}
+          </dl>
+        </div>
+      </div>
+    </section>
+  )
+}
+
+function History({ heading, items }: { heading: string; items: { title: string; description: string }[] }) {
+  if (!items?.length) return null
+  return (
+    <section className="wrap border-t border-ink/10 py-16 md:py-24">
+      <Reveal>
+        <h2 className="mb-12 text-3xl sm:text-4xl">{heading}</h2>
+      </Reveal>
+      <ol className="relative grid gap-12 md:grid-cols-3 md:gap-10">
+        {items.map((h, i) => {
+          const [year, ...rest] = h.title.split(' · ')
+          return (
+            <Reveal as="li" key={i} delay={i * 100} className="relative border-t-2 border-ink pt-6">
+              <p className="font-display text-5xl font-light text-clay">{year}</p>
+              {rest.length > 0 && <h3 className="mt-3 text-xs font-semibold uppercase tracking-[0.2em]">{rest.join(' · ')}</h3>}
+              <p className="mt-3 leading-relaxed text-stone">{h.description}</p>
+            </Reveal>
+          )
+        })}
+      </ol>
+    </section>
+  )
+}
+
 export default function About() {
   const { site, isSetUp } = useSite()
   const { isAdmin } = useAuth()
@@ -49,14 +98,15 @@ export default function About() {
           ))}
         </div>
       )}
+      <StatsBand heading={c.statsHeading} stats={c.stats} />
+      <History heading={c.historyHeading} items={c.history} />
       <TextBlock heading={c.philosophyHeading} body={c.philosophy} />
-      <TextBlock heading={c.approachHeading} body={c.approach} />
       {c.values.length > 0 && (
         <section className="wrap border-t border-ink/10 py-16 md:py-24">
           <Reveal>
             <h2 className="mb-12 text-3xl sm:text-4xl">{c.valuesHeading}</h2>
           </Reveal>
-          <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-4">
+          <div className={`grid gap-10 sm:grid-cols-2 ${c.values.length === 3 ? 'lg:grid-cols-3' : 'lg:grid-cols-4'}`}>
             {c.values.map((v, i) => (
               <Reveal key={i} delay={i * 80}>
                 <p className="font-display text-5xl text-clay">{String(i + 1).padStart(2, '0')}</p>
@@ -67,6 +117,8 @@ export default function About() {
           </div>
         </section>
       )}
+      <TextBlock heading={c.teamHeading} body={c.teamBody} />
+      <TextBlock heading={c.approachHeading} body={c.approach} />
       {c.founderBio ? <TextBlock heading={c.founderHeading} body={c.founderBio} /> : null}
       <ProcessSection heading={c.workflowHeading} intro={c.workflowIntro} stages={(home.data ?? DEFAULT_HOME).processStages} dark={false} />
       <EnquiryCta heading="Let’s talk about your space" body="Share a few details about your project and we will be in touch." />

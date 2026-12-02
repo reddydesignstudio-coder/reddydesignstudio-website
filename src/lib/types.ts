@@ -182,6 +182,10 @@ export interface HomeContent {
   processHeading: string
   processIntro: string
   processStages: ProcessStage[]
+  /** A quote the studio lives by, its author, and the studio's own belief beneath it. */
+  quote: string
+  quoteAuthor: string
+  belief: string
   testimonialsHeading: string
   ctaHeading: string
   ctaBody: string
@@ -202,6 +206,14 @@ export interface AboutContent {
   founderHeading: string
   founderBio: string
   images: ImageAsset[]
+  /** Short headline figures, e.g. value "Since 2012" and label "Designing in Hyderabad". */
+  statsHeading: string
+  stats: ProcessStage[]
+  historyHeading: string
+  /** Milestones: title is the year and short name, description is the text. */
+  history: ProcessStage[]
+  teamHeading: string
+  teamBody: string
 }
 
 export interface FurnitureContent {

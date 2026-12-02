@@ -42,7 +42,7 @@ export function SmartImage({
     <div className={`overflow-hidden bg-sand ${className}`}>
       <img
         src={imageUrl(image.src, 1600)}
-        srcSet={imageSrcSet(image.src)}
+        srcSet={imageSrcSet(image.src, image.width)}
         sizes={sizes}
         alt={image.alt || ''}
         width={image.width}
