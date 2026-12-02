@@ -247,3 +247,18 @@
 @media (prefers-reduced-motion: reduce) {
   .intro-word, .intro-line { animation: none; opacity: 1; }
 }
+
+/* Home slider */
+@keyframes ring-fill {
+  from { stroke-dashoffset: var(--circ); }
+  to { stroke-dashoffset: 0; }
+}
+@keyframes all-works-spin {
+  to { transform: rotate(360deg); }
+}
+.all-works-spin { transform-origin: 50% 50%; animation: all-works-spin 14s linear infinite; }
+.all-works { transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1); }
+.all-works:hover { transform: translateX(-50%) scale(1.06); }
+@media (prefers-reduced-motion: reduce) {
+  .all-works-spin { animation: none; }
+}

@@ -81,6 +81,8 @@ export const DEFAULT_SITE: SiteSettings = {
     'A Hyderabad-based architecture, interior design and construction firm, crafting spaces that blend comfort, individuality and functionality.',
   defaultShareImage: '/images/share-image.jpg',
   footerNote: 'Madhapur, Hyderabad, India',
+  phone: '+91 88860 23222',
+  whatsapp: '917095292222',
   seo: {
     home: {
       title: 'Prashanth Reddy Design Studio | Architecture and Interior Design, Hyderabad',
@@ -122,11 +124,13 @@ export const DEFAULT_SITE: SiteSettings = {
 }
 
 export const DEFAULT_SOCIAL: SocialLink[] = [
-  { id: 'instagram', label: 'Instagram', url: '', enabled: false },
-  { id: 'facebook', label: 'Facebook', url: '', enabled: false },
-  { id: 'linkedin', label: 'LinkedIn', url: '', enabled: false },
+  { id: 'instagram', label: 'Instagram', url: 'https://www.instagram.com/reddydesignstudio/', enabled: true },
+  { id: 'facebook', label: 'Facebook', url: 'https://www.facebook.com/reddydesignstudio', enabled: true },
+  { id: 'pinterest', label: 'Pinterest', url: 'https://www.pinterest.com/reddydesignstudio', enabled: true },
+  { id: 'x', label: 'X (Twitter)', url: 'https://twitter.com/prdesignstudio', enabled: true },
+  { id: 'houzz', label: 'Houzz', url: 'https://www.houzz.com/pro/reddydesignstudio', enabled: true },
+  { id: 'linkedin', label: 'LinkedIn', url: 'https://www.linkedin.com/in/reddydesignstudio/', enabled: true },
   { id: 'youtube', label: 'YouTube', url: '', enabled: false },
-  { id: 'pinterest', label: 'Pinterest', url: '', enabled: false },
 ]
 
 export const DEFAULT_PROCESS = [

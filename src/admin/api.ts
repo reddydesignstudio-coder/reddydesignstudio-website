@@ -14,6 +14,7 @@ import {
   writeBatch,
 } from 'firebase/firestore/lite'
 import { getDb } from '../lib/firebase'
+import type { SocialLink } from '../lib/types'
 import { clearPublicCache, normalise } from '../lib/data'
 import {
   DEFAULT_ABOUT,
@@ -149,7 +150,7 @@ const svc = (v: { DEFAULT_SERVICES: { id: string }[] }, id: string): Obj => (v.D
 
 /** Starter text the studio has fields for, with every earlier version of it. */
 function starterPairs(): [string, string, Obj, Obj[]][] {
-  const site = (v: { DEFAULT_SITE: Obj }) => ({ shortIntro: v.DEFAULT_SITE.shortIntro, footerNote: v.DEFAULT_SITE.footerNote, defaultShareImage: v.DEFAULT_SITE.defaultShareImage })
+  const site = (v: { DEFAULT_SITE: Obj }) => ({ shortIntro: v.DEFAULT_SITE.shortIntro, footerNote: v.DEFAULT_SITE.footerNote, defaultShareImage: v.DEFAULT_SITE.defaultShareImage, phone: v.DEFAULT_SITE.phone, whatsapp: v.DEFAULT_SITE.whatsapp })
   return [
     ['settings', 'site', site({ DEFAULT_SITE } as never), [site(V1 as never), site(V2 as never)]],
     ['content', 'home', DEFAULT_HOME as unknown as Obj, [V1.DEFAULT_HOME, V2.DEFAULT_HOME]],
@@ -210,6 +211,14 @@ export async function updateStarterText(): Promise<{ fields: number; docs: numbe
       fields += n
       docs++
     }
+  }
+  // Social links, only if none has an address yet.
+  const social = await getDoc(doc(d, 'settings', 'social'))
+  const platforms = (social.data()?.platforms as SocialLink[] | undefined) ?? []
+  if (social.exists() && platforms.every((p) => !p.url)) {
+    batch.update(doc(d, 'settings', 'social'), { platforms: DEFAULT_SOCIAL, updatedAt: serverTimestamp() })
+    fields += 1
+    docs++
   }
   // The first contact location, if it still holds its placeholder.
   const loc = await getDoc(doc(d, 'locations', 'location-1'))

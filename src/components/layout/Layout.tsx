@@ -27,7 +27,7 @@ export function Layout() {
         Skip to content
       </a>
       <ScrollManager />
-      <Header />
+      {pathname !== '/' && <Header />}
       <main id="main" tabIndex={-1} className="outline-none">
         <div key={pathname} className="animate-[pagein_0.7s_cubic-bezier(0.16,1,0.3,1)]">
           <Suspense fallback={<Loading />}>

@@ -160,6 +160,10 @@ export interface SiteSettings {
   seo: Record<string, SeoEntry>
   /** Contact details shown in the footer, if supplied. */
   footerNote: string
+  /** Phone number shown in the home page header and menu, e.g. +91 88860 23222. */
+  phone: string
+  /** WhatsApp number with country code, digits only, e.g. 917095292222. */
+  whatsapp: string
 }
 
 export interface ProcessStage {

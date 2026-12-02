@@ -19,10 +19,10 @@ export function Wordmark({ light = false }: { light?: boolean }) {
         decoding="async"
       />
       <span className="flex flex-col leading-none">
-        <span className="font-display text-[1.08rem] font-medium uppercase tracking-[0.03em] sm:text-[1.22rem]">
+        <span className="whitespace-nowrap font-display text-[0.98rem] font-medium uppercase tracking-[0.03em] sm:text-[1.22rem]">
           {first}
         </span>
-        <span className="mt-1.5 text-[0.6rem] font-normal uppercase tracking-[0.52em] opacity-90">
+        <span className="mt-1.5 whitespace-nowrap text-[0.55rem] font-normal uppercase tracking-[0.5em] opacity-90 sm:text-[0.6rem] sm:tracking-[0.52em]">
           {rest.length ? "Design Studio" : ""}
         </span>
       </span>

@@ -21,6 +21,8 @@ export default function SiteSeo() {
         <FieldControl field={{ key: 'studioName', label: 'Studio name', type: 'text', help: 'Always use the full name: Prashanth Reddy Design Studio.' }} value={v.studioName} onChange={set('studioName')} />
         <FieldControl field={{ key: 'tagline', label: 'Tagline', type: 'text' }} value={v.tagline} onChange={set('tagline')} />
         <FieldControl field={{ key: 'shortIntro', label: 'One-line description', type: 'textarea', rows: 2 }} value={v.shortIntro} onChange={set('shortIntro')} />
+        <FieldControl field={{ key: 'phone', label: 'Phone number', type: 'text', help: 'Shown in the home page header and menu, e.g. +91 88860 23222.' }} value={v.phone} onChange={set('phone')} />
+        <FieldControl field={{ key: 'whatsapp', label: 'WhatsApp number', type: 'text', help: 'Country code and number, digits only, e.g. 917095292222. Used for the WhatsApp buttons. Leave empty to hide them.' }} value={v.whatsapp} onChange={set('whatsapp')} />
         <FieldControl field={{ key: 'footerNote', label: 'Footer contact line', type: 'text', help: 'Shown in the footer when no locations are switched On. Leave empty to show “Hyderabad, India”.' }} value={v.footerNote} onChange={set('footerNote')} />
         <FieldControl field={{ key: 'defaultShareImage', label: 'Default sharing image address', type: 'url', help: 'Shown when the site is shared on WhatsApp or social media. Paste the address of an uploaded photo (1200 × 630 works best).' }} value={v.defaultShareImage} onChange={set('defaultShareImage')} />
       </Card>
