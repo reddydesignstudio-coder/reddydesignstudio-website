@@ -1,14 +1,15 @@
 import { useSite } from '../context/SiteContext'
 import { useAuth } from '../context/AuthContext'
 import { useAsync } from '../hooks/useAsync'
-import { fetchContent } from '../lib/data'
+import { fetchContent, fetchTestimonials } from '../lib/data'
 import { DEFAULT_ABOUT, DEFAULT_HOME } from '../lib/defaults'
 import { paragraphs } from '../lib/format'
 import { useSeo } from '../lib/seo'
 import { Loading, PageHeader } from '../components/ui/Bits'
 import { Reveal } from '../components/ui/Reveal'
 import { SmartImage } from '../components/ui/SmartImage'
-import { ProcessSection } from '../components/home/ProcessSection'
+import { CircularProcess } from '../components/about/CircularProcess'
+import { TestimonialsSection } from '../components/home/TestimonialsSection'
 import { EnquiryCta } from '../components/home/EnquiryCta'
 
 function TextBlock({ heading, body }: { heading: string; body: string }) {
@@ -77,10 +78,11 @@ function History({ heading, items }: { heading: string; items: { title: string; 
 }
 
 export default function About() {
-  const { site, isSetUp } = useSite()
+  const { site, pages, isSetUp } = useSite()
   const { isAdmin } = useAuth()
   const about = useAsync(() => fetchContent('about', DEFAULT_ABOUT, isSetUp), [isSetUp, isAdmin])
   const home = useAsync(() => fetchContent('home', DEFAULT_HOME, isSetUp), [isSetUp, isAdmin])
+  const testimonials = useAsync(fetchTestimonials, [isAdmin])
   useSeo({ title: site.seo.about?.title ?? 'About', description: site.seo.about?.description, path: '/about' })
   if (about.loading) return <Loading />
   const c = about.data ?? DEFAULT_ABOUT
@@ -90,9 +92,9 @@ export default function About() {
     <>
       <PageHeader eyebrow="About" title={c.heading} intro={c.intro} />
       {images.length > 0 && (
-        <div className="wrap grid gap-6 pb-10 sm:grid-cols-12">
+        <div className="wrap grid gap-6 pb-10 sm:grid-cols-12 sm:items-stretch">
           {images.slice(0, 2).map((img, i) => (
-            <Reveal key={img.id} image delay={i * 120} className={i === 0 ? 'aspect-[4/3] sm:col-span-8' : 'aspect-[3/4] sm:col-span-4 sm:mt-24'}>
+            <Reveal key={img.id} image delay={i * 120} className={i === 0 ? 'aspect-[4/3] sm:col-span-8' : 'aspect-[4/3] sm:col-span-4 sm:aspect-auto sm:h-full'}>
               <SmartImage image={img} className="h-full w-full" sizes={i === 0 ? '66vw' : '33vw'} priority={i === 0} />
             </Reveal>
           ))}
@@ -120,7 +122,8 @@ export default function About() {
       <TextBlock heading={c.teamHeading} body={c.teamBody} />
       <TextBlock heading={c.approachHeading} body={c.approach} />
       {c.founderBio ? <TextBlock heading={c.founderHeading} body={c.founderBio} /> : null}
-      <ProcessSection heading={c.workflowHeading} intro={c.workflowIntro} stages={(home.data ?? DEFAULT_HOME).processStages} dark={false} />
+      <CircularProcess heading={c.workflowHeading} intro={c.workflowIntro} stages={(home.data ?? DEFAULT_HOME).processStages} />
+      <TestimonialsSection heading={(home.data ?? DEFAULT_HOME).testimonialsHeading} items={(testimonials.data ?? []).filter((t) => t.featured)} showLink={pages.testimonials} />
       <EnquiryCta heading="Let’s talk about your space" body="Share a few details about your project and we will be in touch." />
     </>
   )

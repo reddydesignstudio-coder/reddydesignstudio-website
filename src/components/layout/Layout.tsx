@@ -35,7 +35,7 @@ export function Layout() {
           </Suspense>
         </div>
       </main>
-      <Footer />
+      {pathname !== "/" && <Footer />}
     </>
   )
 }

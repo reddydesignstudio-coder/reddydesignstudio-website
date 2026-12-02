@@ -4,6 +4,7 @@ import type { ImageAsset, SocialLink } from '../../lib/types'
 import { useReducedMotion } from '../../hooks/useReducedMotion'
 import { SmartImage } from '../ui/SmartImage'
 import { SocialIconRow } from '../ui/SocialIcons'
+import { handCircle } from '../../lib/handDrawn'
 
 export interface Slide {
   key: string
@@ -13,7 +14,9 @@ export interface Slide {
 }
 
 const INTERVAL = 6500
-const R = 49
+const HERO_RING = handCircle(50, 50, 48.5, 7, { overlap: 0.05, wobble: 0.012, drift: 0.03 })
+const WORKS_RING_1 = handCircle(50, 50, 44, 3, { overlap: 0.09, wobble: 0.025, drift: 0.06 })
+const WORKS_RING_2 = handCircle(51, 49, 40, 11, { overlap: 0.12, wobble: 0.03, drift: -0.07 })
 
 interface Transition {
   key: number
@@ -25,7 +28,7 @@ interface Transition {
  * name in the middle, an "All Works" button on the circle and a ring that fills as the slide plays.
  * Slides change with a ripple that opens from the centre.
  */
-export function HomeSlider({ slides, tagline, social, showAllWorks }: { slides: Slide[]; tagline: string; social: SocialLink[]; showAllWorks: boolean }) {
+export function HomeSlider({ slides, quote, quoteAuthor, social, showAllWorks }: { slides: Slide[]; quote: string; quoteAuthor: string; social: SocialLink[]; showAllWorks: boolean }) {
   const reduced = useReducedMotion()
   const [index, setIndex] = useState(0)
   const [t, setT] = useState<(Transition & { done: boolean }) | null>(null)
@@ -64,7 +67,6 @@ export function HomeSlider({ slides, tagline, social, showAllWorks }: { slides: 
   const current = slides[index]
   const animating = Boolean(t && !t.done)
   const previous = t && !t.done ? slides[t.from] : null
-  const circ = 2 * Math.PI * R
 
   const onPointerDown = (e: PointerEvent) => (start.current = { x: e.clientX, y: e.clientY })
   const onPointerUp = (e: PointerEvent) => {
@@ -108,23 +110,9 @@ export function HomeSlider({ slides, tagline, social, showAllWorks }: { slides: 
       {/* The circle, the title and the All Works button */}
       <div className="absolute inset-0 flex items-center justify-center">
         <div className="relative aspect-square w-[min(84vw,80svh)]">
-          <svg viewBox="0 0 100 100" className="absolute inset-0 h-full w-full -rotate-90" aria-hidden="true">
-            <circle cx="50" cy="50" r={R} fill="none" stroke="currentColor" strokeOpacity="0.45" strokeWidth="0.15" strokeDasharray="0.6 0.5" />
-            {count > 1 && (
-              <circle
-                key={`ring-${index}-${running}`}
-                cx="50"
-                cy="50"
-                r={R}
-                fill="none"
-                stroke="#C8705A"
-                strokeWidth="0.25"
-                strokeLinecap="round"
-                strokeDasharray={circ}
-                strokeDashoffset={running ? circ : 0}
-                style={running ? { animation: `ring-fill ${INTERVAL}ms linear forwards`, ['--circ' as string]: circ } : { opacity: 0.8 }}
-              />
-            )}
+          {/* One line, drawn by hand each time a new slide comes in */}
+          <svg viewBox="0 0 100 100" className="absolute inset-0 h-full w-full overflow-visible" aria-hidden="true">
+            <path key={`ring-${index}`} d={HERO_RING} pathLength={1} fill="none" stroke="currentColor" strokeOpacity="0.85" strokeWidth="0.28" strokeLinecap="round" className="hand-draw" style={{ ['--draw' as string]: '1.9s' }} />
           </svg>
           <div className="absolute inset-[14%] flex items-center justify-center text-center">
             <h2 key={`t-${index}`} className="caption-in font-sans text-[2rem] font-light uppercase leading-[1.08] tracking-[0.02em] sm:text-5xl lg:text-[4.2rem]" aria-live="polite">
@@ -139,9 +127,9 @@ export function HomeSlider({ slides, tagline, social, showAllWorks }: { slides: 
               className="all-works absolute left-[15%] top-[70%] flex h-[96px] w-[96px] -translate-x-1/2 items-center justify-center rounded-full text-[0.8rem] sm:left-[6%] sm:h-[118px] sm:w-[118px] sm:text-sm"
               {...stop}
             >
-              <svg viewBox="0 0 100 100" className="absolute inset-0 h-full w-full" aria-hidden="true">
-                <circle cx="50" cy="50" r="46" fill="none" stroke="#C8705A" strokeWidth="1.6" />
-                <circle cx="50" cy="50" r="40" fill="none" stroke="#C8705A" strokeWidth="1" strokeDasharray="190 80" className="all-works-spin" />
+              <svg viewBox="0 0 100 100" className="absolute inset-0 h-full w-full overflow-visible" aria-hidden="true">
+                <path d={WORKS_RING_1} pathLength={1} fill="none" stroke="#C8705A" strokeWidth="1.7" strokeLinecap="round" className="hand-draw" style={{ ['--draw' as string]: '1.1s', ['--delay' as string]: '0.6s' }} />
+                <path d={WORKS_RING_2} pathLength={1} fill="none" stroke="#C8705A" strokeWidth="1.1" strokeLinecap="round" className="hand-draw" style={{ ['--draw' as string]: '1s', ['--delay' as string]: '1.4s' }} />
               </svg>
               <span className="relative">All Works</span>
             </Link>
@@ -157,7 +145,7 @@ export function HomeSlider({ slides, tagline, social, showAllWorks }: { slides: 
           <button type="button" onClick={() => go(index + 1)} className="absolute right-3 top-1/2 -translate-y-1/2 p-3 opacity-80 hover:opacity-100 sm:right-6" aria-label="Next" {...stop}>
             <svg viewBox="0 0 12 20" className="h-5 w-3" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><path d="M2 2l8 8-8 8" /></svg>
           </button>
-          <div className="absolute bottom-28 left-6 flex flex-col gap-3 sm:left-10" role="group" aria-label="Choose a slide" {...stop}>
+          <div className="absolute bottom-[10.5rem] left-1/2 flex -translate-x-1/2 flex-row gap-3 md:bottom-28 md:left-10 md:translate-x-0 md:flex-col" role="group" aria-label="Choose a slide" {...stop}>
             {slides.map((s, i) => (
               <button
                 key={s.key}
@@ -172,7 +160,12 @@ export function HomeSlider({ slides, tagline, social, showAllWorks }: { slides: 
         </>
       )}
 
-      <p className="pointer-events-none absolute inset-x-0 bottom-7 hidden text-center text-[0.68rem] font-light uppercase tracking-[0.32em] text-bone/80 md:block">{tagline}</p>
+      {quote && (
+        <figure className="pointer-events-none absolute inset-x-0 bottom-[4.5rem] mx-auto max-w-[34rem] px-8 text-center md:bottom-6 md:max-w-[36rem] lg:max-w-[40rem]">
+          <blockquote className="text-[0.78rem] font-light italic leading-relaxed text-bone/85 sm:text-[0.85rem]">“{quote}”</blockquote>
+          {quoteAuthor && <figcaption className="mt-1.5 text-[0.62rem] uppercase tracking-[0.3em] text-bone/60">{quoteAuthor}</figcaption>}
+        </figure>
+      )}
       <div className="absolute bottom-5 right-5 sm:right-8" {...stop}>
         <SocialIconRow links={social} />
       </div>

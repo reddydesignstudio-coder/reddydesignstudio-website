@@ -162,7 +162,7 @@ export interface SiteSettings {
   footerNote: string
   /** Phone number shown in the home page header and menu, e.g. +91 88860 23222. */
   phone: string
-  /** WhatsApp number with country code, digits only, e.g. 917095292222. */
+  /** WhatsApp number with country code, digits only, e.g. 918886023222. */
   whatsapp: string
 }
 

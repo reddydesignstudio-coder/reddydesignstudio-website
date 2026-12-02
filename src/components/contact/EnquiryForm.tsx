@@ -48,6 +48,12 @@ const INITIAL: Values = {
 
 type Errors = Partial<Record<keyof Values, string>>
 
+const STEPS: { title: string; keys: (keyof Values)[] }[] = [
+  { title: 'About you', keys: ['fullName', 'email', 'phone', 'preferredContact'] },
+  { title: 'Your project', keys: ['projectType', 'services', 'location', 'propertyStage', 'area', 'budget', 'timeline'] },
+  { title: 'Your message', keys: ['message', 'consent'] },
+]
+
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
 
 function validate(v: Values): Errors {
@@ -81,6 +87,8 @@ export function EnquiryForm() {
   const [errors, setErrors] = useState<Errors>({})
   const [state, setState] = useState<'idle' | 'sending' | 'sent' | 'error'>('idle')
   const [serverError, setServerError] = useState('')
+  const [step, setStep] = useState(0)
+  const formRef = useRef<HTMLFormElement>(null)
   const startedAt = useRef(Date.now())
   const summaryRef = useRef<HTMLDivElement>(null)
   const doneRef = useRef<HTMLDivElement>(null)
@@ -94,10 +102,42 @@ export function EnquiryForm() {
     if (errors[k]) setErrors((p) => ({ ...p, [k]: undefined }))
   }
 
+  const stepErrors = (i: number) => {
+    const all = validate(v)
+    const e: Errors = {}
+    for (const k of STEPS[i].keys) if (all[k]) e[k] = all[k]
+    return e
+  }
+
+  const moveTo = (i: number) => {
+    setStep(i)
+    requestAnimationFrame(() => {
+      const top = formRef.current?.getBoundingClientRect().top ?? 0
+      if (top < 90) window.scrollBy({ top: top - 120, behavior: 'smooth' })
+      formRef.current?.querySelector<HTMLElement>('[data-step-start]')?.focus({ preventScroll: true })
+    })
+  }
+
+  const next = () => {
+    const e = stepErrors(step)
+    setErrors(e)
+    if (Object.keys(e).length) {
+      requestAnimationFrame(() => summaryRef.current?.focus())
+      return
+    }
+    moveTo(step + 1)
+  }
+
   const onSubmit = async (ev: FormEvent) => {
     ev.preventDefault()
     if (state === 'sending') return
+    if (step < STEPS.length - 1) {
+      next()
+      return
+    }
     const e = validate(v)
+    const firstBad = STEPS.findIndex((st) => st.keys.some((k) => e[k]))
+    if (firstBad >= 0 && firstBad < step) setStep(firstBad)
     setErrors(e)
     if (Object.keys(e).length) {
       requestAnimationFrame(() => summaryRef.current?.focus())
@@ -169,6 +209,7 @@ export function EnquiryForm() {
           className="link-line mt-8"
           onClick={() => {
             setV(INITIAL)
+            setStep(0)
             setState('idle')
             startedAt.current = Date.now()
           }}
@@ -182,9 +223,36 @@ export function EnquiryForm() {
   const errorList = Object.entries(errors).filter(([, m]) => m) as [keyof Values, string][]
 
   return (
-    <form onSubmit={onSubmit} noValidate className="space-y-10" aria-describedby="form-note">
+    <form ref={formRef} onSubmit={onSubmit} noValidate className="space-y-10" aria-describedby="form-note">
+      <ol className="grid grid-cols-3 gap-3" aria-label="Form steps">
+        {STEPS.map((st, i) => {
+          const done = i < step
+          const on = i === step
+          return (
+            <li key={st.title}>
+              <button
+                type="button"
+                disabled={i > step}
+                onClick={() => i < step && moveTo(i)}
+                className="group block w-full text-left disabled:cursor-default"
+                aria-current={on ? 'step' : undefined}
+              >
+                <span className="block h-[3px] w-full overflow-hidden bg-ink/10">
+                  <span className={`block h-full bg-clay transition-[width] duration-700 ease-out ${done || on ? 'w-full' : 'w-0'} ${on ? 'opacity-60' : ''}`} />
+                </span>
+                <span className={`mt-3 flex items-center gap-2 text-[0.7rem] font-semibold uppercase tracking-[0.16em] transition-colors ${on ? 'text-ink' : done ? 'text-clay group-hover:text-ink' : 'text-stone/70'}`}>
+                  <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border text-[0.6rem] ${on ? 'border-ink bg-ink text-bone' : done ? 'border-clay bg-clay text-bone' : 'border-stone/40'}`}>
+                    {done ? '✓' : i + 1}
+                  </span>
+                  <span className="hidden sm:inline">{st.title}</span>
+                </span>
+              </button>
+            </li>
+          )
+        })}
+      </ol>
       <p id="form-note" className="text-sm text-stone">
-        Fields marked <span className="font-semibold text-ink">Required</span> must be filled in. Everything else is optional.
+        Step {step + 1} of {STEPS.length}: <span className="font-semibold text-ink">{STEPS[step].title}</span>. Fields marked <span className="font-semibold text-ink">Required</span> must be filled in.
       </p>
 
       {errorList.length > 0 && (
@@ -200,6 +268,8 @@ export function EnquiryForm() {
         </div>
       )}
 
+      {step === 0 && (
+      <div key="s0" className="process-in">
       <Group title="About you">
         <Field id="fullName" label="Full name" required error={errors.fullName}>
           <input id="f-fullName" className="field" autoComplete="name" value={v.fullName} onChange={(e) => set('fullName', e.target.value)} {...aria('fullName', errors)} maxLength={120} />
@@ -216,14 +286,23 @@ export function EnquiryForm() {
             <input id="f-phone" type="tel" inputMode="tel" className="field min-w-0 flex-1" autoComplete="tel-national" value={v.phone} onChange={(e) => set('phone', e.target.value)} {...aria('phone', errors)} maxLength={20} />
           </div>
         </Field>
-        <Field id="preferredContact" label="Preferred contact method">
-          <select id="f-preferredContact" className="field" value={v.preferredContact} onChange={(e) => set('preferredContact', e.target.value)}>
-            <option value="">No preference</option>
-            {CONTACT_METHODS.map((c) => <option key={c}>{c}</option>)}
-          </select>
-        </Field>
+        <fieldset className="sm:col-span-2">
+          <legend className="label">How should we reach you? <span className="ml-1 font-normal normal-case tracking-normal text-stone">(optional)</span></legend>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {CONTACT_METHODS.map((c, i) => (
+              <label key={c} className={`chip ${v.preferredContact === c ? 'chip-on' : ''}`}>
+                <input id={i === 0 ? 'f-preferredContact' : undefined} type="radio" name="preferredContact" className="sr-only" checked={v.preferredContact === c} onChange={() => set('preferredContact', c)} onClick={() => v.preferredContact === c && set('preferredContact', '')} />
+                {c}
+              </label>
+            ))}
+          </div>
+        </fieldset>
       </Group>
+      </div>
+      )}
 
+      {step === 1 && (
+      <div key="s1" className="process-in">
       <Group title="Your project">
         <fieldset className="sm:col-span-2" aria-describedby={errors.projectType ? 'e-projectType' : undefined}>
           <legend className="label">Project type <Req /></legend>
@@ -283,18 +362,30 @@ export function EnquiryForm() {
         <Field id="budget" label="Estimated budget or range">
           <input id="f-budget" className="field" value={v.budget} onChange={(e) => set('budget', e.target.value)} maxLength={120} placeholder="In your own words" />
         </Field>
-        <Field id="timeline" label="Expected start or timeline">
-          <select id="f-timeline" className="field" value={v.timeline} onChange={(e) => set('timeline', e.target.value)}>
-            <option value="">Select</option>
-            {TIMELINES.map((s) => <option key={s}>{s}</option>)}
-          </select>
-        </Field>
+        <fieldset className="sm:col-span-2">
+          <legend className="label">When would you like to start? <span className="ml-1 font-normal normal-case tracking-normal text-stone">(optional)</span></legend>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {TIMELINES.map((t, i) => (
+              <label key={t} className={`chip ${v.timeline === t ? 'chip-on' : ''}`}>
+                <input id={i === 0 ? 'f-timeline' : undefined} type="radio" name="timeline" className="sr-only" checked={v.timeline === t} onChange={() => set('timeline', t)} onClick={() => v.timeline === t && set('timeline', '')} />
+                {t}
+              </label>
+            ))}
+          </div>
+        </fieldset>
       </Group>
+      </div>
+      )}
 
+      {step === 2 && (
+      <div key="s2" className="process-in space-y-10">
       <div>
-        <Field id="message" label="Message or project requirements" required error={errors.message}>
+        <Field id="message" label="Message or project requirements" required error={errors.message} hint="Tell us what you have in mind: rooms, style, anything you love or want to avoid.">
           <textarea id="f-message" rows={6} className="field resize-y" value={v.message} onChange={(e) => set('message', e.target.value)} {...aria('message', errors)} maxLength={4000} />
         </Field>
+        <p className={`mt-2 text-right text-xs tabular-nums ${v.message.trim().length < 10 ? 'text-stone' : 'text-clay'}`} aria-live="polite">
+          {v.message.trim().length < 10 ? `${10 - v.message.trim().length} more characters needed` : `${v.message.length} / 4000`}
+        </p>
       </div>
 
       {/* Spam trap: hidden from people and screen readers. */}
@@ -319,12 +410,23 @@ export function EnquiryForm() {
         </label>
         {errors.consent && <p id="e-consent" className="err">{errors.consent}</p>}
       </div>
+      </div>
+      )}
 
       {serverError && <p role="alert" className="border-l-2 border-red-700 bg-red-50 p-4 text-sm text-red-900">{serverError}</p>}
 
-      <button type="submit" className="btn-dark w-full sm:w-auto" disabled={state === 'sending'} aria-busy={state === 'sending'}>
-        {state === 'sending' ? 'Sending…' : 'Send enquiry'}
-      </button>
+      <div className="flex flex-col-reverse items-stretch gap-4 sm:flex-row sm:items-center sm:justify-between">
+        {step > 0 ? (
+          <button type="button" className="link-line self-start" onClick={() => moveTo(step - 1)}>
+            ← Back
+          </button>
+        ) : (
+          <span />
+        )}
+        <button type="submit" className="btn-dark w-full sm:w-auto" disabled={state === 'sending'} aria-busy={state === 'sending'}>
+          {step < STEPS.length - 1 ? `Next: ${STEPS[step + 1].title}` : state === 'sending' ? 'Sending…' : 'Send enquiry'}
+        </button>
+      </div>
     </form>
   )
 }
@@ -340,7 +442,7 @@ function Req() {
 function Group({ title, children }: { title: string; children: ReactNode }) {
   return (
     <fieldset>
-      <legend className="mb-6 font-display text-2xl">{title}</legend>
+      <legend data-step-start tabIndex={-1} className="mb-6 font-display text-2xl outline-none">{title}</legend>
       <div className="grid gap-x-6 gap-y-7 sm:grid-cols-2">{children}</div>
     </fieldset>
   )

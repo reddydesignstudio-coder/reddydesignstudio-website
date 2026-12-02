@@ -82,7 +82,7 @@ export const DEFAULT_SITE: SiteSettings = {
   defaultShareImage: '/images/share-image.jpg',
   footerNote: 'Madhapur, Hyderabad, India',
   phone: '+91 88860 23222',
-  whatsapp: '917095292222',
+  whatsapp: '918886023222',
   seo: {
     home: {
       title: 'Prashanth Reddy Design Studio | Architecture and Interior Design, Hyderabad',

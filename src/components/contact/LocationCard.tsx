@@ -46,7 +46,8 @@ export function LocationCard({ location, index }: { location: ContactLocation; i
                 aria-hidden="true"
               />
             </div>
-            <span className="pointer-events-none absolute inset-[-10px] rounded-full border border-ink/15" aria-hidden="true" />
+            <span className="pointer-events-none absolute inset-0 rounded-full border-2 border-ink/80" aria-hidden="true" />
+            <span className="pointer-events-none absolute inset-[-10px] rounded-full border border-ink/45" aria-hidden="true" />
           </div>
         </Reveal>
       )}

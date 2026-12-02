@@ -152,7 +152,7 @@ const svc = (v: { DEFAULT_SERVICES: { id: string }[] }, id: string): Obj => (v.D
 function starterPairs(): [string, string, Obj, Obj[]][] {
   const site = (v: { DEFAULT_SITE: Obj }) => ({ shortIntro: v.DEFAULT_SITE.shortIntro, footerNote: v.DEFAULT_SITE.footerNote, defaultShareImage: v.DEFAULT_SITE.defaultShareImage, phone: v.DEFAULT_SITE.phone, whatsapp: v.DEFAULT_SITE.whatsapp })
   return [
-    ['settings', 'site', site({ DEFAULT_SITE } as never), [site(V1 as never), site(V2 as never)]],
+    ['settings', 'site', site({ DEFAULT_SITE } as never), [site(V1 as never), site(V2 as never), { whatsapp: '917095292222' }]],
     ['content', 'home', DEFAULT_HOME as unknown as Obj, [V1.DEFAULT_HOME, V2.DEFAULT_HOME]],
     ['content', 'about', DEFAULT_ABOUT as unknown as Obj, [V1.DEFAULT_ABOUT, V2.DEFAULT_ABOUT]],
     ['content', 'furniture', DEFAULT_FURNITURE as unknown as Obj, [V1.DEFAULT_FURNITURE, V2.DEFAULT_FURNITURE]],
