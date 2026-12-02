@@ -14,8 +14,8 @@ export default {
         moss: '#5E6650',
       },
       fontFamily: {
-        display: ['"Cormorant Garamond"', 'Georgia', 'serif'],
-        sans: ['"Manrope Variable"', 'system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'sans-serif'],
+        display: ['"Jost Variable"', 'Futura', 'system-ui', 'sans-serif'],
+        sans: ['"Montserrat Variable"', 'system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'sans-serif'],
       },
       letterSpacing: { label: '0.22em' },
       maxWidth: { site: '88rem' },

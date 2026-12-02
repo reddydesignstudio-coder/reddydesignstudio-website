@@ -18,7 +18,7 @@ export function Footer() {
       <div className="wrap grid gap-14 py-20 md:grid-cols-12 md:py-28">
         <div className="md:col-span-5">
           <Wordmark light />
-          <p className="mt-8 max-w-sm font-display text-2xl italic leading-snug text-bone/85">{site.tagline}</p>
+          <p className="mt-8 max-w-sm text-sm font-light uppercase leading-relaxed tracking-[0.2em] text-bone/85">{site.tagline}</p>
           <SocialIcons links={social} className="mt-8 text-bone" />
         </div>
 

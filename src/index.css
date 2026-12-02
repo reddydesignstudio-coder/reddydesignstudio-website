@@ -9,11 +9,10 @@
   }
   body {
     @apply bg-bone font-sans text-ink;
-    font-feature-settings: 'ss01', 'cv11';
   }
   h1, h2, h3, h4 {
-    @apply font-display font-medium;
-    letter-spacing: -0.01em;
+    @apply font-display font-normal;
+    letter-spacing: -0.005em;
     text-wrap: balance;
   }
   p {

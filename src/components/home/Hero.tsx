@@ -17,10 +17,10 @@ export function Hero({ content, fallbackImage }: { content: HomeContent; fallbac
         <p className="eyebrow mb-6 animate-[rise_1s_0.2s_cubic-bezier(0.16,1,0.3,1)_both] text-bone/75">
           Architecture · Interiors · Hyderabad
         </p>
-        <h1 className="max-w-5xl animate-[rise_1.1s_0.3s_cubic-bezier(0.16,1,0.3,1)_both] text-[3.1rem] leading-[0.95] sm:text-7xl lg:text-[6.6rem]">
-          {site.studioName}
+        <h1 className="max-w-5xl animate-[rise_1.1s_0.3s_cubic-bezier(0.16,1,0.3,1)_both]">
+          <BrandName name={site.studioName} />
         </h1>
-        <p className="mt-6 animate-[rise_1.1s_0.45s_cubic-bezier(0.16,1,0.3,1)_both] font-display text-xl italic tracking-wide text-bone/90 sm:text-2xl">
+        <p className="mt-7 animate-[rise_1.1s_0.45s_cubic-bezier(0.16,1,0.3,1)_both] font-sans text-sm font-light uppercase tracking-[0.22em] text-bone/90 sm:text-base">
           {site.tagline}
         </p>
         <div className="mt-10 grid animate-[rise_1.1s_0.6s_cubic-bezier(0.16,1,0.3,1)_both] gap-10 md:grid-cols-12 md:items-end">
@@ -40,5 +40,19 @@ export function Hero({ content, fallbackImage }: { content: HomeContent; fallbac
         </div>
       </div>
     </section>
+  )
+}
+
+/** The studio name set like the logo card: bold geometric capitals, then a widely spaced "Design Studio". */
+function BrandName({ name }: { name: string }) {
+  const [first, ...rest] = name.split(' Design Studio')
+  if (!rest.length) return <span className="block font-display text-[2.6rem] font-bold uppercase leading-[0.95] sm:text-6xl lg:text-[5.6rem]">{name}</span>
+  return (
+    <>
+      <span className="block font-display text-[2.6rem] font-bold uppercase leading-[0.95] tracking-[0.01em] sm:text-6xl lg:text-[5.6rem]">{first}</span>
+      <span className="mt-3 block font-sans text-[1.05rem] font-normal uppercase tracking-[0.62em] sm:mt-4 sm:text-2xl lg:text-[2.1rem] lg:tracking-[0.68em]">
+        Design Studio
+      </span>
+    </>
   )
 }
