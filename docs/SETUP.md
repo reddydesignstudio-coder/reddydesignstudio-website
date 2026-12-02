@@ -93,7 +93,7 @@ About this preset: it lets the admin dashboard upload photos without a password.
    | AAAA | @ | 2606:50c0:8001::153 |
    | AAAA | @ | 2606:50c0:8002::153 |
    | AAAA | @ | 2606:50c0:8003::153 |
-   | CNAME | www | yourname.github.io (your GitHub username followed by .github.io) |
+   | CNAME | www | reddydesignstudio-coder.github.io (the GitHub account that owns the repository, followed by .github.io) |
 
 5. **Wait.** DNS changes usually take under an hour but can take up to 48 hours. GitHub shows a green "DNS check successful" message when it is ready.
 6. **Turn on HTTPS.** Once the DNS check succeeds, tick **Enforce HTTPS** in GitHub Settings → Pages. GitHub creates the free security certificate itself; this can take up to an hour after the DNS check passes.
