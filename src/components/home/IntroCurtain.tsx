@@ -51,7 +51,7 @@ export function IntroCurtain() {
             </span>
           </div>
           <p className="intro-word mt-5 text-[0.62rem] uppercase tracking-[0.22em] text-bone/70 sm:mt-6 sm:text-[0.78rem] sm:tracking-[0.3em]" style={{ animationDelay: '650ms' }}>
-            Architect | Interior Design | Turnkey<span className="hidden sm:inline"> - </span>
+            Architect | Interior Designing | Turnkey<span className="hidden sm:inline"> - </span>
             <br className="sm:hidden" />
             Hyderabad
           </p>

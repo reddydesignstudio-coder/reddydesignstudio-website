@@ -28,7 +28,7 @@ interface Transition {
  * name in the middle, an "All Works" button on the circle and a ring that fills as the slide plays.
  * Slides change with a ripple that opens from the centre.
  */
-export function HomeSlider({ slides, quote, quoteAuthor, social, showAllWorks }: { slides: Slide[]; quote: string; quoteAuthor: string; social: SocialLink[]; showAllWorks: boolean }) {
+export function HomeSlider({ slides, tagline, quote, quoteAuthor, social, showAllWorks }: { slides: Slide[]; tagline: string; quote: string; quoteAuthor: string; social: SocialLink[]; showAllWorks: boolean }) {
   const reduced = useReducedMotion()
   const [index, setIndex] = useState(0)
   const [t, setT] = useState<(Transition & { done: boolean }) | null>(null)
@@ -107,9 +107,19 @@ export function HomeSlider({ slides, quote, quoteAuthor, social, showAllWorks }:
         <div className="absolute inset-0 bg-black/45" />
       </div>
 
+      {/* What the studio does and the tagline, just below the logo */}
+      <div className="pointer-events-none absolute inset-x-0 top-[70px] px-4 text-center lg:top-[84px]">
+        <p className="text-[0.6rem] uppercase tracking-[0.22em] text-bone/90 sm:text-[0.7rem] sm:tracking-[0.3em]">
+          Architect | Interior Designing | Turnkey<span className="hidden sm:inline"> - </span>
+          <br className="sm:hidden" />
+          Hyderabad
+        </p>
+        <p className="mt-1.5 text-[0.55rem] uppercase tracking-[0.24em] text-bone/80 sm:text-[0.62rem] sm:tracking-[0.32em]">{tagline}</p>
+      </div>
+
       {/* The circle, the title and the All Works button */}
-      <div className="absolute inset-0 flex items-center justify-center">
-        <div className="relative aspect-square w-[min(84vw,80svh)]">
+      <div className="absolute inset-0 flex items-center justify-center pt-[7svh]">
+        <div className="relative aspect-square w-[min(84vw,68svh)]">
           {/* One line, drawn by hand each time a new slide comes in */}
           <svg viewBox="0 0 100 100" className="absolute inset-0 h-full w-full overflow-visible" aria-hidden="true">
             <path key={`ring-${index}`} d={HERO_RING} pathLength={1} fill="none" stroke="currentColor" strokeOpacity="0.85" strokeWidth="0.28" strokeLinecap="round" className="hand-draw" style={{ ['--draw' as string]: '1.9s' }} />

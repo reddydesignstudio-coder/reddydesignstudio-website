@@ -33,7 +33,7 @@ export default function Home() {
       <IntroCurtain />
       <HomeHeader />
       {!loading && !projects.loading && !services.loading && !content.loading ? (
-        <HomeSlider slides={slides} quote={home.quote} quoteAuthor={home.quoteAuthor} social={social} showAllWorks={pages.projects} />
+        <HomeSlider slides={slides} tagline={site.tagline} quote={home.quote} quoteAuthor={home.quoteAuthor} social={social} showAllWorks={pages.projects} />
       ) : (
         <div className="h-[100svh] bg-ink" />
       )}
