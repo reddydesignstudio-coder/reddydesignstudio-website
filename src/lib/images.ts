@@ -1,4 +1,4 @@
-import type { ImageAsset } from './types'
+import type { ImageAsset, Watermark } from './types'
 
 const CLOUD = import.meta.env.VITE_CLOUDINARY_CLOUD_NAME
 const PRESET = import.meta.env.VITE_CLOUDINARY_UPLOAD_PRESET
@@ -7,24 +7,40 @@ export const uploadsConfigured = Boolean(CLOUD && PRESET)
 
 const isCloudinary = (src: string) => /res\.cloudinary\.com\/.+\/image\/upload\//.test(src)
 
+const WM_SIZE = { small: 0.18, medium: 0.24, large: 0.3 }
+
+/** The Cloudinary steps that place the studio watermark in the bottom-right corner, sized to the photo. */
+function watermarkStep(wm?: Watermark | null): string {
+  if (!wm?.enabled || !wm.overlayId) return ''
+  const id = wm.overlayId.replace(/\//g, ':')
+  const w = WM_SIZE[wm.size ?? 'medium']
+  return `/l_${id}/c_scale,fl_relative,w_${w}/o_85/fl_layer_apply,g_south_east,x_0.02,y_0.03`
+}
+
 /** Returns an optimised URL. Cloudinary images are resized and converted to WebP/AVIF on the fly. */
-export function imageUrl(src: string, width: number): string {
+export function imageUrl(src: string, width: number, wm?: Watermark | null): string {
   if (!src) return ''
   if (isCloudinary(src)) {
-    return src.replace('/image/upload/', `/image/upload/f_auto,q_auto,c_limit,w_${width}/`)
+    return src.replace('/image/upload/', `/image/upload/c_limit,w_${width}${watermarkStep(wm)}/f_auto,q_auto/`)
   }
   return src
 }
 
+/** The Cloudinary id of an uploaded image, from its address. */
+export function cloudinaryId(src: string): string {
+  const m = src.match(/\/image\/upload\/(?:[^/]*,[^/]*\/|v\d+\/)*(.+?)(\.\w+)?$/)
+  return m ? m[1] : ''
+}
+
 const WIDTHS = [480, 768, 1080, 1440, 1920, 2560]
 
-export function imageSrcSet(src: string, width?: number): string | undefined {
+export function imageSrcSet(src: string, width?: number, wm?: Watermark | null): string | undefined {
   // Photos that ship with the website have an 800px copy beside them (name-800.jpg).
   if (src && /^\/images\/[\w-]+\.jpg$/.test(src) && width && width > 800) {
     return `${src.replace(/\.jpg$/, '-800.jpg')} 800w, ${src} ${width}w`
   }
   if (!src || !isCloudinary(src)) return undefined
-  return WIDTHS.map((w) => `${imageUrl(src, w)} ${w}w`).join(', ')
+  return WIDTHS.map((w) => `${imageUrl(src, w, wm)} ${w}w`).join(', ')
 }
 
 /** CSS object-position for an image's chosen focus point (the part kept in view when cropped). */

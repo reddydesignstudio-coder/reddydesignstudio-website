@@ -169,6 +169,15 @@ export interface SiteSettings {
   phone: string
   /** WhatsApp number with country code, digits only, e.g. 918886023222. */
   whatsapp: string
+  /** Logo and phone watermark added to uploaded (Cloudinary) photos as they are shown. Originals stay clean. */
+  watermark?: Watermark
+}
+
+export interface Watermark {
+  enabled: boolean
+  /** Cloudinary id of the uploaded watermark image. */
+  overlayId: string
+  size?: 'small' | 'medium' | 'large'
 }
 
 export interface ProcessStage {

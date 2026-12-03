@@ -4,6 +4,7 @@ import { imageUrl } from '../../lib/images'
 import { SmartImage } from '../ui/SmartImage'
 import { Reveal } from '../ui/Reveal'
 import { Arrow } from '../ui/Bits'
+import { useSite } from '../../context/SiteContext'
 
 /** Mixed-orientation gallery (landscape, portrait, square) with a full-screen viewer. */
 export function Gallery({ images, title }: { images: ImageAsset[]; title: string }) {
@@ -35,6 +36,7 @@ export function Gallery({ images, title }: { images: ImageAsset[]; title: string
 }
 
 function Lightbox({ items, start, onClose, title }: { items: ImageAsset[]; start: number; onClose: () => void; title: string }) {
+  const { site } = useSite()
   const [i, setI] = useState(start)
   const ref = useRef<HTMLDivElement>(null)
   const touch = useRef<number | null>(null)
@@ -87,7 +89,7 @@ function Lightbox({ items, start, onClose, title }: { items: ImageAsset[]; start
       <div className="relative flex min-h-0 flex-1 items-center justify-center px-4 sm:px-20">
         <img
           key={img.id}
-          src={imageUrl(img.src, 2400)}
+          src={imageUrl(img.src, 2400, site.watermark)}
           alt={img.alt || ''}
           className="max-h-full max-w-full animate-[fade-in_0.4s_ease] object-contain"
         />
