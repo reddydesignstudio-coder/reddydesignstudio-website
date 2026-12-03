@@ -3,6 +3,7 @@ import { Link, NavLink } from 'react-router-dom'
 import { useSite } from '../../context/SiteContext'
 import { NAV_ORDER, PAGE_LABELS } from '../../lib/defaults'
 import { Wordmark } from '../layout/Header'
+import { MovingWords, SERVICE_WORDS, taglinePhrases } from './MovingWords'
 import { PHONE_PATH, SocialIconRow, WHATSAPP_PATH } from '../ui/SocialIcons'
 
 const telHref = (phone: string) => `tel:${phone.replace(/[^\d+]/g, '')}`
@@ -78,6 +79,19 @@ export function HomeHeader() {
           <Link to="/" className="absolute left-1/2 origin-center -translate-x-1/2 scale-[0.82] min-[400px]:scale-90 sm:scale-100" aria-label={`${site.studioName}, home`} onClick={() => setOpen(false)}>
             <Wordmark light />
           </Link>
+
+          {/* Wide screens: what the studio does on the logo's left, the tagline on its right */}
+          {!open && (
+            <>
+              <div className="pointer-events-none absolute right-[calc(50%+10.5rem)] top-1/2 hidden -translate-y-1/2 text-right text-[0.62rem] uppercase tracking-[0.2em] text-bone/90 min-[1440px]:block">
+                <MovingWords words={SERVICE_WORDS} />
+                <span className="absolute right-0 top-full mt-1 pr-[0.2em] text-bone/70">Hyderabad</span>
+              </div>
+              <div className="pointer-events-none absolute left-[calc(50%+10.5rem)] top-1/2 hidden -translate-y-1/2 text-[0.6rem] uppercase tracking-[0.2em] text-bone/80 min-[1440px]:block">
+                <MovingWords words={taglinePhrases(site.tagline)} first={SERVICE_WORDS.length} />
+              </div>
+            </>
+          )}
 
           <div className="relative z-[60] flex items-center gap-3 sm:gap-4">
             {site.whatsapp && (

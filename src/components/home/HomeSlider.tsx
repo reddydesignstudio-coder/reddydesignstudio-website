@@ -1,8 +1,10 @@
-import { useCallback, useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type PointerEvent } from 'react'
 import { Link } from 'react-router-dom'
 import type { ImageAsset, SocialLink } from '../../lib/types'
 import { useReducedMotion } from '../../hooks/useReducedMotion'
 import { SmartImage } from '../ui/SmartImage'
+import { WaterRipple } from './WaterRipple'
+import { MovingWords, SERVICE_WORDS, taglinePhrases } from './MovingWords'
 import { SocialIconRow } from '../ui/SocialIcons'
 import { handCircle } from '../../lib/handDrawn'
 
@@ -21,12 +23,14 @@ const WORKS_RING_2 = handCircle(51, 49, 40, 11, { overlap: 0.12, wobble: 0.03, d
 interface Transition {
   key: number
   from: number
+  /** 'ripple' draws a water ripple; 'fade' is the simple fallback. */
+  mode: 'ripple' | 'fade'
 }
 
 /**
  * Full-screen home slider: one photo at a time behind a large outlined circle, the project
  * name in the middle, an "All Works" button on the circle and a ring that fills as the slide plays.
- * Slides change with a ripple that opens from the centre.
+ * Slides change with a water ripple that spreads from the centre (a quick fade when motion is reduced).
  */
 export function HomeSlider({ slides, tagline, quote, quoteAuthor, social, showAllWorks }: { slides: Slide[]; tagline: string; quote: string; quoteAuthor: string; social: SocialLink[]; showAllWorks: boolean }) {
   const reduced = useReducedMotion()
@@ -45,10 +49,10 @@ export function HomeSlider({ slides, tagline, quote, quoteAuthor, social, showAl
       const target = (next + count) % count
       if (target === index) return
       keyRef.current += 1
-      setT({ key: keyRef.current, from: index, done: false })
+      setT({ key: keyRef.current, from: index, mode: reduced ? 'fade' : 'ripple', done: false })
       setIndex(target)
     },
-    [count, index],
+    [count, index, reduced],
   )
 
   useEffect(() => {
@@ -98,23 +102,33 @@ export function HomeSlider({ slides, tagline, quote, quoteAuthor, social, showAl
         {previous && <SmartImage image={previous.image} className="absolute inset-0" tone="dark" sizes="100vw" />}
         <div
           key={t?.key ?? 0}
-          className={`absolute inset-0 ${animating ? (reduced ? 'fade-layer' : 'ripple-layer') : ''}`}
-          style={{ '--rx': '50%', '--ry': '50%' } as CSSProperties}
+          className={`absolute inset-0 ${animating ? (t?.mode === 'fade' ? 'fade-layer' : 'opacity-0') : ''}`}
           onAnimationEnd={(e) => e.target === e.currentTarget && setT((p) => (p ? { ...p, done: true } : p))}
         >
           <SmartImage image={current.image} className="absolute inset-0" tone="dark" sizes="100vw" priority={index === 0} />
         </div>
+        {animating && t?.mode === 'ripple' && previous && (
+          <WaterRipple
+            key={`ripple-${t.key}`}
+            from={previous.image}
+            to={current.image}
+            onDone={() => setT((p) => (p && p.key === t.key ? { ...p, done: true } : p))}
+            onFail={() => setT((p) => (p && p.key === t.key ? { ...p, mode: 'fade' } : p))}
+          />
+        )}
         <div className="absolute inset-0 bg-black/45" />
       </div>
 
       {/* What the studio does and the tagline, just below the logo */}
-      <div className="pointer-events-none absolute inset-x-0 top-[70px] px-4 text-center lg:top-[84px]">
-        <p className="text-[0.6rem] uppercase tracking-[0.22em] text-bone/90 sm:text-[0.7rem] sm:tracking-[0.3em]">
-          Architect | Interior Designing | Turnkey
-          <br />
-          Hyderabad
+      {/* On wide screens these sit on the logo's line instead (see HomeHeader). */}
+      <div className="pointer-events-none absolute inset-x-0 top-[70px] px-4 text-center lg:top-[84px] min-[1440px]:hidden">
+        <p className="text-[0.6rem] uppercase tracking-[0.16em] text-bone/90 sm:text-[0.7rem] sm:tracking-[0.3em]">
+          <MovingWords words={SERVICE_WORDS} />
+          <span className="mt-1 block">Hyderabad</span>
         </p>
-        <p className="mt-1.5 text-[0.55rem] uppercase tracking-[0.24em] text-bone/80 sm:text-[0.62rem] sm:tracking-[0.32em]">{tagline}</p>
+        <p className="mt-1.5 text-[0.55rem] uppercase tracking-[0.12em] text-bone/80 sm:text-[0.62rem] sm:tracking-[0.32em]">
+          <MovingWords words={taglinePhrases(tagline)} first={SERVICE_WORDS.length} />
+        </p>
       </div>
 
       {/* The circle, the title and the All Works button */}
