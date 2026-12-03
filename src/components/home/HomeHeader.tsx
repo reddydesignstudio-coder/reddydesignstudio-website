@@ -85,8 +85,8 @@ export function HomeHeader() {
             <>
               <div className="pointer-events-none absolute right-[calc(50%+10.5rem)] top-1/2 hidden -translate-y-1/2 text-right text-[0.62rem] uppercase tracking-[0.2em] text-bone/90 min-[1440px]:block">
                 <MovingWords words={SERVICE_WORDS} />
-                <span className="absolute right-0 top-full mt-1 pr-[0.2em] text-bone/70">Hyderabad</span>
               </div>
+              <p className="pointer-events-none absolute left-1/2 top-[calc(50%+2.15rem)] hidden -translate-x-1/2 text-[0.62rem] uppercase tracking-[0.32em] text-bone/90 min-[1440px]:block">Hyderabad</p>
               <div className="pointer-events-none absolute left-[calc(50%+10.5rem)] top-1/2 hidden -translate-y-1/2 text-[0.6rem] uppercase tracking-[0.2em] text-bone/80 min-[1440px]:block">
                 <MovingWords words={taglinePhrases(site.tagline)} first={SERVICE_WORDS.length} />
               </div>

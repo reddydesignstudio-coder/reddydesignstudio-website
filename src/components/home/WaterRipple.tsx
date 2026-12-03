@@ -3,7 +3,7 @@ import type { ImageAsset } from '../../lib/types'
 import { imageUrl } from '../../lib/images'
 import { useSite } from '../../context/SiteContext'
 
-const DURATION = 1900
+const DURATION = 1600
 const LOAD_TIMEOUT = 1500
 
 const VERTEX = `attribute vec2 p;varying vec2 uv;void main(){uv=p*.5+.5;uv.y=1.-uv.y;gl_Position=vec4(p,0,1);}`

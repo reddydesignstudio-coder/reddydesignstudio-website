@@ -15,7 +15,7 @@ export interface Slide {
   to: string
 }
 
-const INTERVAL = 6500
+const INTERVAL = 3000
 const HERO_RING = handCircle(50, 50, 48.5, 7, { overlap: 0.05, wobble: 0.012, drift: 0.03 })
 const WORKS_RING_1 = handCircle(50, 50, 44, 3, { overlap: 0.09, wobble: 0.025, drift: 0.06 })
 const WORKS_RING_2 = handCircle(51, 49, 40, 11, { overlap: 0.12, wobble: 0.03, drift: -0.07 })
@@ -122,9 +122,9 @@ export function HomeSlider({ slides, tagline, quote, quoteAuthor, social, showAl
       {/* What the studio does and the tagline, just below the logo */}
       {/* On wide screens these sit on the logo's line instead (see HomeHeader). */}
       <div className="pointer-events-none absolute inset-x-0 top-[70px] px-4 text-center lg:top-[84px] min-[1440px]:hidden">
-        <p className="text-[0.6rem] uppercase tracking-[0.16em] text-bone/90 sm:text-[0.7rem] sm:tracking-[0.3em]">
+        <p className="text-[0.6rem] uppercase tracking-[0.3em] text-bone/75 sm:text-[0.65rem]">Hyderabad</p>
+        <p className="mt-2 text-[0.6rem] uppercase tracking-[0.16em] text-bone/90 sm:text-[0.7rem] sm:tracking-[0.3em]">
           <MovingWords words={SERVICE_WORDS} />
-          <span className="mt-1 block">Hyderabad</span>
         </p>
         <p className="mt-1.5 text-[0.55rem] uppercase tracking-[0.12em] text-bone/80 sm:text-[0.62rem] sm:tracking-[0.32em]">
           <MovingWords words={taglinePhrases(tagline)} first={SERVICE_WORDS.length} />
