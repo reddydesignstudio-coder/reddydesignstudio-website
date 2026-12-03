@@ -226,11 +226,12 @@
   to { clip-path: inset(0 0 0 100%); }
 }
 .intro-word { opacity: 0; animation: intro-word 0.9s cubic-bezier(0.16, 1, 0.3, 1) both; }
-.intro-line { opacity: 0; animation: intro-line-in 1.2s ease 0.1s both; }
+.drawing-labels { opacity: 0; animation: intro-line-in 1s ease 2s forwards; }
 .intro-leave { animation: intro-leave 1s cubic-bezier(0.65, 0, 0.35, 1) forwards; }
 .intro-fade { animation: fade-in 0.4s ease reverse forwards; }
 @media (prefers-reduced-motion: reduce) {
-  .intro-word, .intro-line { animation: none; opacity: 1; }
+  .intro-word { animation: none; opacity: 1; }
+  .drawing-labels { animation: none; opacity: 0.9; }
 }
 
 /* Home slider */

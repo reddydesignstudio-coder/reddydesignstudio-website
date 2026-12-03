@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useReducedMotion } from '../../hooks/useReducedMotion'
+import { ArchitecturalDrawing } from './ArchitecturalDrawing'
 
 const LINES = ['Your Personality!', 'Your Space!', 'Our Inspiration!']
 
@@ -7,7 +8,8 @@ const LINES = ['Your Personality!', 'Your Space!', 'Our Inspiration!']
 let playedThisLoad = false
 
 /**
- * The opening on the home page: the logo, the services line and the tagline appear one by one on black,
+ * The opening on the home page: an architectural drawing draws itself across the screen while the logo,
+ * the services line and the tagline appear one by one on black,
  * then the black panel slides away from left to right to reveal the page underneath.
  */
 export function IntroCurtain() {
@@ -19,8 +21,8 @@ export function IntroCurtain() {
     playedThisLoad = true
     const prev = document.body.style.overflow
     document.body.style.overflow = 'hidden'
-    const t1 = window.setTimeout(() => setPhase('leave'), reduced ? 1800 : 3500)
-    const t2 = window.setTimeout(() => setPhase('hidden'), reduced ? 2200 : 4500)
+    const t1 = window.setTimeout(() => setPhase('leave'), reduced ? 1800 : 4200)
+    const t2 = window.setTimeout(() => setPhase('hidden'), reduced ? 2200 : 5200)
     return () => {
       window.clearTimeout(t1)
       window.clearTimeout(t2)
@@ -34,14 +36,10 @@ export function IntroCurtain() {
       className={`intro-curtain fixed inset-0 z-[80] flex items-center bg-ink text-bone ${phase === 'leave' ? (reduced ? 'intro-fade' : 'intro-leave') : ''}`}
       role="presentation"
     >
-      <div className="wrap flex w-full flex-col items-center gap-6 text-center sm:gap-8">
-        <img
-          src="/architect-line.png"
-          alt=""
-          width={187}
-          height={204}
-          className="intro-line h-24 w-auto shrink-0 sm:h-32 lg:h-40"
-        />
+      <ArchitecturalDrawing className="absolute inset-0 h-full w-full text-bone/40" />
+      {/* A soft dark pool behind the words, so they read clearly over the drawing */}
+      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(29,27,25,0.85)_0%,rgba(29,27,25,0.55)_30%,rgba(29,27,25,0)_60%)]" />
+      <div className="wrap relative flex w-full flex-col items-center gap-6 text-center sm:gap-8">
         <div className="flex flex-col items-center">
           <div className="intro-word flex items-center gap-3 sm:gap-4" style={{ animationDelay: '150ms' }}>
             <img src="/logo-light.png" alt="" width={64} height={64} className="h-12 w-12 sm:h-16 sm:w-16" />
