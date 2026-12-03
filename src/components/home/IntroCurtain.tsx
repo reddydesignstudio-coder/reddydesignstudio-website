@@ -36,9 +36,10 @@ export function IntroCurtain() {
       className={`intro-curtain fixed inset-0 z-[80] flex items-center bg-ink text-bone ${phase === 'leave' ? (reduced ? 'intro-fade' : 'intro-leave') : ''}`}
       role="presentation"
     >
-      <ArchitecturalDrawing className="absolute inset-0 h-full w-full text-bone/40" />
+      <ArchitecturalDrawing className="absolute inset-0 hidden h-full w-full text-bone/60 sm:block" />
+      <ArchitecturalDrawing fit="bottom" className="absolute inset-x-0 bottom-14 h-[45%] w-full text-bone/60 sm:hidden" />
       {/* A soft dark pool behind the words, so they read clearly over the drawing */}
-      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(29,27,25,0.85)_0%,rgba(29,27,25,0.55)_30%,rgba(29,27,25,0)_60%)]" />
+      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(29,27,25,0.8)_0%,rgba(29,27,25,0.45)_28%,rgba(29,27,25,0)_55%)]" />
       <div className="wrap relative flex w-full flex-col items-center gap-6 text-center sm:gap-8">
         <div className="flex flex-col items-center">
           <div className="intro-word flex items-center gap-3 sm:gap-4" style={{ animationDelay: '150ms' }}>
