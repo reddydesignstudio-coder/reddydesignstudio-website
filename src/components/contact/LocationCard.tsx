@@ -54,11 +54,13 @@ export function RoundMap({ location, className = '', ringColor = '#C8705A', comp
   return (
     <div className={`relative aspect-square ${className}`}>
       <div className="absolute inset-0 overflow-hidden rounded-full bg-sand">
+        {/* The map is drawn much larger than the circle and centred, so only the middle of it shows.
+            The map's own labels and links in its corners (such as "Report a problem") stay out of sight. */}
         <iframe
           title={`Map showing ${location.label}`}
           src={src}
           loading="lazy"
-          className={`h-[130%] w-[130%] -translate-x-[11.5%] -translate-y-[11.5%] border-0 transition-[filter] duration-700 ${live ? '' : 'pointer-events-none [filter:grayscale(0.9)_contrast(1.05)_sepia(0.2)]'}`}
+          className={`absolute left-1/2 top-1/2 h-[max(170%,640px)] w-[max(170%,640px)] max-w-none -translate-x-1/2 -translate-y-1/2 border-0 transition-[filter] duration-700 ${live ? '' : 'pointer-events-none [filter:grayscale(0.9)_contrast(1.05)_sepia(0.2)]'}`}
           tabIndex={live ? 0 : -1}
         />
       </div>
