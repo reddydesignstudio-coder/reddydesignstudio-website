@@ -166,7 +166,7 @@ function StagesEditor({ id, value, onChange }: { id: string; value: ProcessStage
   return (
     <div className="space-y-3">
       {value.map((s, i) => (
-        <div key={i} className="flex gap-3 rounded-md border border-black/10 p-3">
+        <div key={i} className="flex gap-3 rounded-xl border border-black/10 p-3">
           <div className="flex flex-col items-center gap-2">
             <span className="text-xs font-medium text-stone">{i + 1}</span>
             <MoveButtons

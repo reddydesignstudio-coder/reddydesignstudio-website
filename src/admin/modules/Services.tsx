@@ -22,7 +22,7 @@ export function ServicesList() {
       {list.length === 0 ? (
         <Empty title="Services have not been set up">Go to Overview and click “Install starter content”.</Empty>
       ) : (
-        <ul className="divide-y divide-black/10 rounded-lg border border-black/10 bg-white">
+        <ul className="divide-y divide-black/10 rounded-xl border border-black/10 bg-white">
           {list.map((s) => (
             <li key={s.id} className="flex flex-wrap items-center gap-4 p-4">
               <div className="min-w-0 flex-1">

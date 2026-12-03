@@ -110,8 +110,8 @@ export function HomeSlider({ slides, tagline, quote, quoteAuthor, social, showAl
       {/* What the studio does and the tagline, just below the logo */}
       <div className="pointer-events-none absolute inset-x-0 top-[70px] px-4 text-center lg:top-[84px]">
         <p className="text-[0.6rem] uppercase tracking-[0.22em] text-bone/90 sm:text-[0.7rem] sm:tracking-[0.3em]">
-          Architect | Interior Designing | Turnkey<span className="hidden sm:inline"> - </span>
-          <br className="sm:hidden" />
+          Architect | Interior Designing | Turnkey
+          <br />
           Hyderabad
         </p>
         <p className="mt-1.5 text-[0.55rem] uppercase tracking-[0.24em] text-bone/80 sm:text-[0.62rem] sm:tracking-[0.32em]">{tagline}</p>

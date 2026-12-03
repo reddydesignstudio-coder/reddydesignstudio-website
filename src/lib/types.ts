@@ -48,6 +48,11 @@ export interface Project {
   gallery: ImageAsset[]
   seoTitle: string
   seoDescription: string
+  /** Notes used by the admin's description writer. Not shown on the website. */
+  rooms?: string
+  materials?: string
+  designStyle?: string
+  designNotes?: string
   createdAt?: number
   updatedAt?: number
 }

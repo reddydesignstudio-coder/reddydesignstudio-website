@@ -55,18 +55,18 @@ export function SectionHeading({
 
 export function PageHeader({ eyebrow, title, intro, children }: { eyebrow?: string; title: string; intro?: string; children?: ReactNode }) {
   return (
-    <header className="wrap pb-14 pt-36 sm:pt-44 md:pb-20">
+    <header className="wrap pb-12 pt-32 sm:pt-40 md:pb-16">
       {eyebrow && (
         <Reveal>
           <p className="eyebrow mb-5">{eyebrow}</p>
         </Reveal>
       )}
       <Reveal delay={80}>
-        <h1 className="max-w-5xl text-5xl leading-[0.98] sm:text-6xl lg:text-[5.5rem]">{title}</h1>
+        <h1 className="max-w-4xl text-[2.6rem] leading-[1.02] sm:text-5xl lg:text-[4rem]">{title}</h1>
       </Reveal>
       {intro && (
         <Reveal delay={160}>
-          <p className="mt-8 max-w-2xl text-lg leading-relaxed text-stone">{intro}</p>
+          <p className="mt-6 max-w-2xl text-[1.05rem] leading-relaxed text-stone">{intro}</p>
         </Reveal>
       )}
       {children}

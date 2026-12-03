@@ -20,7 +20,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           <div
             key={t.id}
             role={t.kind === 'error' ? 'alert' : 'status'}
-            className={`pointer-events-auto rounded-md px-4 py-3 text-sm shadow-lg ${t.kind === 'error' ? 'bg-red-800 text-white' : 'bg-ink text-bone'}`}
+            className={`pointer-events-auto rounded-xl px-4 py-3 text-sm shadow-lg ${t.kind === 'error' ? 'bg-red-800 text-white' : 'bg-ink text-bone'}`}
           >
             {t.text}
           </div>
@@ -70,7 +70,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
       {children}
       {opts && (
         <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
-          <div className="w-full max-w-md rounded-lg bg-white p-6 shadow-xl">
+          <div className="w-full max-w-md rounded-xl bg-white p-6 shadow-xl">
             <h2 id="confirm-title" className="font-sans text-lg font-semibold">{opts.title}</h2>
             {opts.body && <p className="mt-2 text-sm text-stone">{opts.body}</p>}
             <div className="mt-6 flex justify-end gap-2">
@@ -92,9 +92,9 @@ export const useConfirm = () => useContext(ConfirmCtx)
 
 export function PageTitle({ title, intro, actions }: { title: string; intro?: ReactNode; actions?: ReactNode }) {
   return (
-    <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+    <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
       <div>
-        <h1 className="font-sans text-2xl font-semibold tracking-tight">{title}</h1>
+        <h1 className="font-display text-3xl font-normal tracking-tight sm:text-[2.1rem]">{title}</h1>
         {intro && <div className="mt-1 max-w-2xl text-sm text-stone">{intro}</div>}
       </div>
       {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
@@ -104,8 +104,8 @@ export function PageTitle({ title, intro, actions }: { title: string; intro?: Re
 
 export function Card({ title, help, children }: { title?: string; help?: ReactNode; children: ReactNode }) {
   return (
-    <section className="mb-6 rounded-lg border border-black/10 bg-white p-5 sm:p-6">
-      {title && <h2 className="font-sans text-base font-semibold">{title}</h2>}
+    <section className="mb-6 rounded-2xl border border-black/[0.06] bg-white p-5 shadow-[0_1px_3px_rgba(0,0,0,0.04)] sm:p-7">
+      {title && <h2 className="font-sans text-[1.05rem] font-semibold">{title}</h2>}
       {help && <div className="mt-1 text-sm text-stone">{help}</div>}
       <div className={title || help ? 'mt-5 space-y-5' : 'space-y-5'}>{children}</div>
     </section>
@@ -114,7 +114,7 @@ export function Card({ title, help, children }: { title?: string; help?: ReactNo
 
 export function Empty({ title, children }: { title: string; children?: ReactNode }) {
   return (
-    <div className="rounded-lg border border-dashed border-black/20 bg-white px-6 py-14 text-center">
+    <div className="rounded-2xl border border-dashed border-black/20 bg-white px-6 py-14 text-center">
       <p className="font-semibold">{title}</p>
       {children && <div className="mt-2 text-sm text-stone">{children}</div>}
     </div>

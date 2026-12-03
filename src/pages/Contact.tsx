@@ -23,10 +23,15 @@ export default function Contact() {
       <PageHeader eyebrow="Contact" title={c.heading} intro={c.intro} />
 
       {locs.length > 0 ? (
-        <section aria-label="Studio locations" className="wrap grid gap-20 pb-24 md:gap-24">
-          {locs.map((l, i) => (
-            <LocationCard key={l.id} location={l} index={i} />
-          ))}
+        <section aria-label="Studio locations" className="wrap pb-20">
+          <div className={`grid gap-6 ${locs.length > 1 ? 'lg:grid-cols-2' : ''}`}>
+            {locs.map((l, i) => (
+              <LocationCard key={l.id} location={l} index={i} wide={locs.length === 1} />
+            ))}
+          </div>
+          <p className="mt-6 text-center text-sm text-stone">
+            Prefer to meet in person? <a href="#enquiry" className="font-semibold text-ink underline underline-offset-4 hover:text-clay">Tell us when suits you</a> and we will arrange a visit.
+          </p>
         </section>
       ) : (
         isAdmin && (

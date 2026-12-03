@@ -32,15 +32,15 @@ export default function ServiceDetail() {
     <>
       <PageHeader eyebrow="Service" title={service.title} intro={service.summary} />
       <div className="wrap">
-        <Reveal image className="aspect-[16/8] w-full">
+        <Reveal image className="aspect-[16/9] max-h-[26rem] w-full sm:aspect-[21/9]">
           <SmartImage image={service.image} className="h-full w-full" priority placeholderLabel={`${service.title} image to be added`} />
         </Reveal>
       </div>
-      <section className="wrap grid gap-14 py-20 md:grid-cols-12 md:py-28">
+      <section className="wrap grid gap-12 py-14 md:grid-cols-12 md:py-20">
         <div className="prose-studio md:col-span-7">
           {paragraphs(service.body).map((p, i) => (
             <Reveal key={i}>
-              <p className={i === 0 ? 'font-display text-2xl leading-snug sm:text-3xl' : 'leading-relaxed text-stone'}>{p}</p>
+              <p className={i === 0 ? 'font-display text-xl leading-snug sm:text-2xl' : 'leading-relaxed text-stone'}>{p}</p>
             </Reveal>
           ))}
         </div>

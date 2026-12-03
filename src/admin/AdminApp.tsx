@@ -3,6 +3,7 @@ import { NavLink, Route, Routes, Link, useLocation } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { firebaseConfigured } from '../lib/firebase'
 import { ConfirmProvider, Spinner, ToastProvider } from './components/ui'
+import { AdminIcon } from './components/AdminIcon'
 
 const Overview = lazy(() => import('./modules/Overview'))
 const ProjectsList = lazy(() => import('./modules/Projects').then((m) => ({ default: m.ProjectsList })))
@@ -20,36 +21,36 @@ const PagesVisibility = lazy(() => import('./modules/PagesVisibility'))
 const SiteSeo = lazy(() => import('./modules/SiteSeo'))
 const Settings = lazy(() => import('./modules/Settings'))
 
-const NAV: { group: string; items: { to: string; label: string }[] }[] = [
-  { group: '', items: [{ to: '/admin', label: 'Overview' }] },
+const NAV: { group: string; items: { to: string; label: string; icon: string }[] }[] = [
+  { group: '', items: [{ to: '/admin', label: 'Overview', icon: 'home' }] },
   {
     group: 'Portfolio',
     items: [
-      { to: '/admin/projects', label: 'Projects & galleries' },
-      { to: '/admin/featured', label: 'Homepage featured' },
+      { to: '/admin/projects', label: 'Projects & galleries', icon: 'grid' },
+      { to: '/admin/featured', label: 'Home page slider', icon: 'star' },
     ],
   },
   {
     group: 'Pages',
     items: [
-      { to: '/admin/content/home', label: 'Home page' },
-      { to: '/admin/services', label: 'Services' },
-      { to: '/admin/content/about', label: 'About page' },
-      { to: '/admin/team', label: 'Team' },
-      { to: '/admin/testimonials', label: 'Testimonials' },
-      { to: '/admin/content/furniture', label: 'Imported Furniture' },
-      { to: '/admin/locations', label: 'Contact locations' },
-      { to: '/admin/content/more', label: 'Other page text' },
+      { to: '/admin/content/home', label: 'Home page', icon: 'page' },
+      { to: '/admin/services', label: 'Services', icon: 'tools' },
+      { to: '/admin/content/about', label: 'About page', icon: 'page' },
+      { to: '/admin/team', label: 'Team', icon: 'users' },
+      { to: '/admin/testimonials', label: 'Testimonials', icon: 'quote' },
+      { to: '/admin/content/furniture', label: 'Imported Furniture', icon: 'sofa' },
+      { to: '/admin/locations', label: 'Contact locations', icon: 'pin' },
+      { to: '/admin/content/more', label: 'Other page text', icon: 'text' },
     ],
   },
-  { group: 'Enquiries', items: [{ to: '/admin/enquiries', label: 'Contact enquiries' }] },
+  { group: 'Enquiries', items: [{ to: '/admin/enquiries', label: 'Contact enquiries', icon: 'mail' }] },
   {
     group: 'Settings',
     items: [
-      { to: '/admin/pages', label: 'Page visibility' },
-      { to: '/admin/social', label: 'Social media' },
-      { to: '/admin/site', label: 'Site-wide content & SEO' },
-      { to: '/admin/settings', label: 'Admin settings & backup' },
+      { to: '/admin/pages', label: 'Page visibility', icon: 'eye' },
+      { to: '/admin/social', label: 'Social media', icon: 'share' },
+      { to: '/admin/site', label: 'Site details & SEO', icon: 'globe' },
+      { to: '/admin/settings', label: 'Admin settings & backup', icon: 'cog' },
     ],
   },
 ]
@@ -142,44 +143,70 @@ export default function AdminApp() {
   return (
     <ToastProvider>
       <ConfirmProvider>
-        <div className="min-h-screen bg-neutral-50 font-sans text-ink">
-          <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-black/10 bg-white px-4 sm:px-6">
-            <div className="flex items-center gap-3">
-              <button type="button" className="a-icon lg:hidden" aria-label="Open admin menu" aria-expanded={menu} onClick={() => setMenu((m) => !m)}>☰</button>
-              <Link to="/admin" className="text-sm font-semibold">Prashanth Reddy Design Studio · Admin</Link>
-            </div>
-            <div className="flex items-center gap-3 text-sm">
-              <a href="/" target="_blank" rel="noopener" className="hidden underline sm:inline">View website</a>
-              <span className="hidden text-stone md:inline">{user.email}</span>
-              <button type="button" className="a-btn !min-h-[34px]" onClick={() => signOut()}>Sign out</button>
-            </div>
-          </header>
+        <div className="min-h-screen bg-[#f6f3ee] font-sans text-ink [accent-color:#8A5A3F]">
+          {menu && <button type="button" className="fixed inset-0 z-30 bg-black/40 lg:hidden" aria-label="Close admin menu" onClick={() => setMenu(false)} />}
           <div className="flex">
             <nav
               aria-label="Admin"
-              className={`${menu ? 'block' : 'hidden'} fixed inset-y-14 left-0 z-20 w-64 overflow-y-auto border-r border-black/10 bg-white p-4 lg:sticky lg:top-14 lg:block lg:h-[calc(100vh-3.5rem)]`}
+              className={`${menu ? 'translate-x-0' : '-translate-x-full'} fixed inset-y-0 left-0 z-40 flex w-72 flex-col bg-ink text-bone transition-transform duration-300 lg:sticky lg:top-0 lg:h-screen lg:translate-x-0`}
             >
-              {NAV.map((g) => (
-                <div key={g.group} className="mb-5">
-                  {g.group && <p className="mb-1 px-3 text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-stone">{g.group}</p>}
-                  <ul>
-                    {g.items.map((i) => (
-                      <li key={i.to}>
-                        <NavLink
-                          to={i.to}
-                          end={i.to === '/admin'}
-                          className={({ isActive }) => `block rounded-md px-3 py-2 text-sm ${isActive ? 'bg-ink text-white' : 'hover:bg-neutral-100'}`}
-                        >
-                          {i.label}
-                        </NavLink>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              ))}
+              <Link to="/admin" className="flex items-center gap-3 px-6 pb-6 pt-7">
+                <img src="/logo-light.png" alt="" width={40} height={40} className="h-10 w-10" />
+                <span className="flex flex-col font-brand uppercase leading-[1.1] tracking-[0.04em]">
+                  <span className="text-[0.95rem]">Prashanth Reddy</span>
+                  <span className="text-[0.8rem] text-bone/70">Studio admin</span>
+                </span>
+              </Link>
+              <div className="flex-1 overflow-y-auto px-3 pb-6">
+                {NAV.map((g) => (
+                  <div key={g.group} className="mb-4">
+                    {g.group && <p className="mb-1.5 px-3 text-[0.62rem] font-semibold uppercase tracking-[0.2em] text-bone/40">{g.group}</p>}
+                    <ul className="space-y-0.5">
+                      {g.items.map((i) => (
+                        <li key={i.to}>
+                          <NavLink
+                            to={i.to}
+                            end={i.to === '/admin'}
+                            className={({ isActive }) =>
+                              `group relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition ${isActive ? 'bg-bone/10 text-bone' : 'text-bone/70 hover:bg-bone/5 hover:text-bone'}`
+                            }
+                          >
+                            {({ isActive }) => (
+                              <>
+                                {isActive && <span className="absolute inset-y-2 left-0 w-[3px] rounded-full bg-clay-light" aria-hidden="true" />}
+                                <AdminIcon name={i.icon} className={`h-[18px] w-[18px] ${isActive ? 'text-clay-light' : 'text-bone/50 group-hover:text-bone/80'}`} />
+                                {i.label}
+                              </>
+                            )}
+                          </NavLink>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ))}
+              </div>
+              <div className="border-t border-bone/10 px-6 py-4 text-xs text-bone/50">
+                <p className="truncate">{user.email}</p>
+                <button type="button" className="mt-2 text-bone/80 underline-offset-4 hover:text-bone hover:underline" onClick={() => signOut()}>Sign out</button>
+              </div>
             </nav>
-            <main className="min-w-0 flex-1 px-4 py-8 sm:px-8">
-              <div className="mx-auto max-w-4xl">
+            <div className="min-w-0 flex-1">
+              <header className="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-black/[0.06] bg-[#f6f3ee]/90 px-4 backdrop-blur sm:px-8">
+                <div className="flex items-center gap-3">
+                  <button type="button" className="a-icon lg:hidden" aria-label="Open admin menu" aria-expanded={menu} onClick={() => setMenu((m) => !m)}>
+                    <AdminIcon name="text" />
+                  </button>
+                  <p className="text-sm text-stone">
+                    <span className="hidden sm:inline">Signed in as </span>
+                    <span className="font-medium text-ink">{user.displayName?.split(' ')[0] || user.email}</span>
+                  </p>
+                </div>
+                <a href="/" target="_blank" rel="noopener" className="a-btn">
+                  <AdminIcon name="globe" className="h-4 w-4" /> View website
+                </a>
+              </header>
+            <main className="px-4 py-8 sm:px-8 sm:py-10">
+              <div className="mx-auto max-w-5xl">
                 <Suspense fallback={<Spinner />}>
                   <Routes>
                     <Route index element={<Overview />} />
@@ -204,6 +231,7 @@ export default function AdminApp() {
                 </Suspense>
               </div>
             </main>
+            </div>
           </div>
         </div>
       </ConfirmProvider>
@@ -214,7 +242,7 @@ export default function AdminApp() {
 function Shell({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex min-h-screen items-center justify-center bg-neutral-50 px-4 font-sans">
-      <div className="w-full max-w-md rounded-lg border border-black/10 bg-white p-8 shadow-sm">{children}</div>
+      <div className="w-full max-w-md rounded-xl border border-black/10 bg-white p-8 shadow-sm">{children}</div>
     </div>
   )
 }

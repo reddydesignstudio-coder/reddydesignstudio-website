@@ -80,7 +80,7 @@ export default function Enquiries() {
           {shown.map((e) => {
             const isOpen = open === e.id
             return (
-              <li key={e.id} className="rounded-lg border border-black/10 bg-white">
+              <li key={e.id} className="rounded-xl border border-black/10 bg-white">
                 <button type="button" className="flex w-full flex-wrap items-center gap-3 p-4 text-left" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : e.id)}>
                   <Badge tone={STATUS[e.status]?.tone ?? 'grey'}>{STATUS[e.status]?.label ?? e.status}</Badge>
                   <span className="font-medium">{e.fullName}</span>
@@ -100,7 +100,7 @@ export default function Enquiries() {
                       <Row k="Timeline" v={e.timeline} />
                     </dl>
                     <p className="mt-4 font-medium">Message</p>
-                    <p className="mt-1 whitespace-pre-line rounded-md bg-neutral-50 p-3">{e.message}</p>
+                    <p className="mt-1 whitespace-pre-line rounded-xl bg-neutral-50 p-3">{e.message}</p>
                     <label htmlFor={`n-${e.id}`} className="mt-4 block font-medium">Private notes</label>
                     <textarea id={`n-${e.id}`} className="a-input mt-1" rows={2} value={notes[e.id] ?? e.adminNotes ?? ''} onChange={(ev) => setNotes({ ...notes, [e.id]: ev.target.value })} />
                     <div className="mt-4 flex flex-wrap items-center gap-2">

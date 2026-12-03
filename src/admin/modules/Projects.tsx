@@ -9,6 +9,8 @@ import { Badge, Card, Empty, PageTitle, Spinner, errorText, useConfirm, useToast
 import { FieldControl, SchemaForm, type SectionDef } from '../components/Form'
 import { ImageField, ImageListField } from '../components/ImageField'
 import { SaveBar, useWarnUnsaved } from '../components/useDocEditor'
+import { describeProject } from '../describeProject'
+import { AdminIcon } from '../components/AdminIcon'
 
 const NEW_PROJECT: Omit<Project, 'id'> = {
   title: '',
@@ -34,6 +36,10 @@ const NEW_PROJECT: Omit<Project, 'id'> = {
   gallery: [],
   seoTitle: '',
   seoDescription: '',
+  rooms: '',
+  materials: '',
+  designStyle: '',
+  designNotes: '',
 }
 
 export function ProjectsList() {
@@ -102,7 +108,7 @@ export function ProjectsList() {
       />
       <div className="mb-4 flex gap-2" role="group" aria-label="Filter">
         {(['all', 'published', 'draft'] as const).map((f) => (
-          <button key={f} type="button" aria-pressed={filter === f} onClick={() => setFilter(f)} className={`rounded-full px-3 py-1 text-sm ${filter === f ? 'bg-ink text-white' : 'bg-white ring-1 ring-black/10'}`}>
+          <button key={f} type="button" aria-pressed={filter === f} onClick={() => setFilter(f)} className={`rounded-full px-4 py-1.5 text-sm transition ${filter === f ? 'bg-ink text-white shadow' : 'bg-white ring-1 ring-black/10 hover:ring-black/25'}`}>
             {f === 'all' ? 'All' : f === 'published' ? 'Published' : 'Drafts'}
           </button>
         ))}
@@ -110,44 +116,60 @@ export function ProjectsList() {
       {shown.length === 0 ? (
         <Empty title="No projects yet">Click “New project” to add your first one.</Empty>
       ) : (
-        <ul className="divide-y divide-black/10 rounded-lg border border-black/10 bg-white">
+        <ul className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
           {shown.map((p) => {
             const i = list.indexOf(p)
+            const live = p.status === 'published'
             return (
-              <li key={p.id} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center">
-                <div className="flex items-center gap-3">
-                  {filter === 'all' && (
-                    <div className="flex flex-col gap-1">
-                      <button type="button" className="a-icon !h-7 !w-7" disabled={i === 0} onClick={() => reorder(i, -1)} aria-label={`Move ${p.title} up`}>↑</button>
-                      <button type="button" className="a-icon !h-7 !w-7" disabled={i === list.length - 1} onClick={() => reorder(i, 1)} aria-label={`Move ${p.title} down`}>↓</button>
-                    </div>
-                  )}
-                  <div className="h-14 w-20 shrink-0 overflow-hidden rounded bg-neutral-100">
-                    {p.cover?.src && <img src={imageUrl(p.cover.src, 200)} alt="" className="h-full w-full object-cover" />}
-                  </div>
-                </div>
-                <div className="min-w-0 flex-1">
-                  <Link to={`/admin/projects/${p.id}`} className="font-medium hover:underline">{p.title || '(untitled)'}</Link>
-                  <div className="mt-1 flex flex-wrap gap-1.5">
-                    <Badge tone={p.status === 'published' ? 'green' : 'amber'}>{p.status === 'published' ? 'Published' : 'Draft'}</Badge>
-                    <Badge>{CATEGORY_LABEL[p.category]}</Badge>
-                    {p.featured && <Badge tone="blue">Featured</Badge>}
-                    {!p.showInPortfolio && <Badge>Hidden from list</Badge>}
-                  </div>
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <Link to={`/admin/projects/${p.id}`} className="a-btn">Edit</Link>
-                  <a href={`/projects/${p.id}`} target="_blank" rel="noopener" className="a-btn">Preview</a>
-                  {p.status === 'published' ? (
-                    <button type="button" className="a-btn" onClick={() => setStatus(p, 'draft')}>Unpublish</button>
+              <li key={p.id} className="group flex flex-col overflow-hidden rounded-2xl border border-black/[0.06] bg-white shadow-[0_1px_3px_rgba(0,0,0,0.04)] transition hover:-translate-y-0.5 hover:shadow-lg">
+                <Link to={`/admin/projects/${p.id}`} className="relative block aspect-[4/3] overflow-hidden bg-[#ece6dc]">
+                  {p.cover?.src ? (
+                    <img src={imageUrl(p.cover.src, 600)} alt="" className="h-full w-full object-cover transition duration-700 group-hover:scale-105" />
                   ) : (
-                    <button type="button" className="a-btn" onClick={() => setStatus(p, 'published')}>Publish</button>
+                    <span className="flex h-full items-center justify-center text-xs uppercase tracking-[0.18em] text-stone">No cover photo yet</span>
                   )}
-                  <button type="button" className="a-link-danger px-2" onClick={() => remove(p)}>Delete</button>
+                  <span className="absolute left-3 top-3 flex flex-wrap gap-1.5">
+                    <span className={`rounded-full px-2.5 py-1 text-[0.65rem] font-semibold uppercase tracking-wider shadow ${live ? 'bg-emerald-600 text-white' : 'bg-amber-400 text-ink'}`}>{live ? 'Live' : 'Draft'}</span>
+                    {p.featured && <span className="rounded-full bg-ink/85 px-2.5 py-1 text-[0.65rem] font-semibold uppercase tracking-wider text-white shadow">★ Home slider</span>}
+                  </span>
+                  <span className="absolute bottom-3 right-3 rounded-full bg-white/90 px-2.5 py-1 text-[0.65rem] text-stone shadow">{(p.gallery?.length ?? 0)} photos</span>
+                </Link>
+                <div className="flex flex-1 flex-col p-4">
+                  <Link to={`/admin/projects/${p.id}`} className="font-display text-xl leading-tight hover:text-clay">{p.title || '(untitled)'}</Link>
+                  <p className="mt-1 text-xs text-stone">
+                    {CATEGORY_LABEL[p.category]}
+                    {p.location ? ` · ${p.location}` : ''}
+                    {!p.showInPortfolio ? ' · Hidden from list' : ''}
+                  </p>
+                  <div className="mt-4 flex flex-wrap items-center gap-2">
+                    <Link to={`/admin/projects/${p.id}`} className="a-btn !min-h-[36px] !px-3">Edit</Link>
+                    <button type="button" className={`a-btn !min-h-[36px] !px-3 ${live ? '' : '!border-emerald-600 !text-emerald-700'}`} onClick={() => setStatus(p, live ? 'draft' : 'published')}>
+                      {live ? 'Unpublish' : 'Publish'}
+                    </button>
+                    <a href={`/projects/${p.id}`} target="_blank" rel="noopener" className="a-btn !min-h-[36px] !px-3">Preview</a>
+                  </div>
+                  <div className="mt-auto flex items-center justify-between border-t border-black/[0.06] pt-3 text-xs">
+                    {filter === 'all' ? (
+                      <span className="flex items-center gap-1 text-stone">
+                        Order
+                        <button type="button" className="a-icon !h-7 !w-7" disabled={i === 0} onClick={() => reorder(i, -1)} aria-label={`Move ${p.title} earlier`}>←</button>
+                        <button type="button" className="a-icon !h-7 !w-7" disabled={i === list.length - 1} onClick={() => reorder(i, 1)} aria-label={`Move ${p.title} later`}>→</button>
+                      </span>
+                    ) : (
+                      <span />
+                    )}
+                    <button type="button" className="a-link-danger !text-xs" onClick={() => remove(p)}>Delete</button>
+                  </div>
                 </div>
               </li>
             )
           })}
+          <li>
+            <Link to="/admin/projects/new" className="flex h-full min-h-[18rem] flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-clay/40 text-clay transition hover:border-clay hover:bg-white">
+              <span className="flex h-12 w-12 items-center justify-center rounded-full bg-clay text-2xl text-white">+</span>
+              <span className="text-sm font-semibold">Add a new project</span>
+            </Link>
+          </li>
         </ul>
       )}
     </>
@@ -209,6 +231,7 @@ export function ProjectEditor() {
   const [slug, setSlug] = useState('')
   const [slugTouched, setSlugTouched] = useState(false)
   const [saving, setSaving] = useState(false)
+  const [variant, setVariant] = useState(0)
 
   useEffect(() => {
     if (isNew) {
@@ -316,7 +339,7 @@ export function ProjectEditor() {
         <div>
           <label htmlFor="slug" className="block text-sm font-medium">Web address</label>
           <p className="mt-0.5 text-xs text-stone">Lowercase words joined by dashes. Changing it later breaks old links that people may have shared.</p>
-          <div className="mt-1.5 flex items-center rounded-md border border-black/15 bg-neutral-50 pl-3 text-sm">
+          <div className="mt-1.5 flex items-center rounded-xl border border-black/15 bg-neutral-50 pl-3 text-sm">
             <span className="shrink-0 text-stone">reddydesignstudio.com/projects/</span>
             <input
               id="slug"
@@ -349,6 +372,63 @@ export function ProjectEditor() {
           <ImageListField id="gallery" value={v.gallery} onChange={(g) => update({ gallery: g })} coverId={v.cover?.src} onSetCover={(img) => update({ cover: { ...img } })} />
         </div>
       </Card>
+
+      <section className="mb-6 overflow-hidden rounded-2xl border border-clay/30 bg-gradient-to-br from-white to-[#faf3ee] shadow-[0_1px_3px_rgba(0,0,0,0.04)]">
+        <div className="flex items-start gap-4 border-b border-clay/15 p-5 sm:p-7">
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-clay text-white">
+            <AdminIcon name="text" />
+          </span>
+          <div>
+            <h2 className="text-[1.05rem] font-semibold">Write the description for me</h2>
+            <p className="mt-1 text-sm text-stone">
+              List the rooms and a few details. The website writes the short description and the design story in architectural language, using only what you enter here and in the
+              fields below (location, areas, services, year). Read it through and change anything before saving.
+            </p>
+          </div>
+        </div>
+        <div className="grid gap-5 p-5 sm:grid-cols-2 sm:p-7">
+          <FieldControl
+            field={{ key: 'rooms', label: 'Rooms and spaces', type: 'textarea', rows: 3, placeholder: 'e.g. Living room, Kitchen, Master bedroom, Pooja room, Courtyard', help: 'Separate with commas. Left empty, the photo captions are used.' }}
+            value={v.rooms ?? ''}
+            onChange={(x) => update({ rooms: x as string })}
+          />
+          <FieldControl
+            field={{ key: 'materials', label: 'Main materials and finishes', type: 'textarea', rows: 3, placeholder: 'e.g. Italian marble, teak wood, exposed concrete, brass accents', help: 'Separate with commas.' }}
+            value={v.materials ?? ''}
+            onChange={(x) => update({ materials: x as string })}
+          />
+          <FieldControl
+            field={{ key: 'designStyle', label: 'Design style', type: 'text', placeholder: 'e.g. Contemporary, Minimal, Tropical modern' }}
+            value={v.designStyle ?? ''}
+            onChange={(x) => update({ designStyle: x as string })}
+          />
+          <FieldControl
+            field={{ key: 'designNotes', label: 'Anything else to mention (optional)', type: 'textarea', rows: 2, placeholder: 'A sentence in your own words, added as it is.' }}
+            value={v.designNotes ?? ''}
+            onChange={(x) => update({ designNotes: x as string })}
+          />
+          <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
+            <button
+              type="button"
+              className="a-btn-primary"
+              onClick={async () => {
+                if ((v.summary.trim() || v.story.trim()) && variant === 0) {
+                  const ok = await confirm({ title: 'Replace the current description?', body: 'The short description and design story below will be rewritten. You can still cancel before saving.', confirmLabel: 'Write it' })
+                  if (!ok) return
+                }
+                const captions = v.gallery.map((g) => g.caption || '').filter(Boolean).join(', ')
+                const out = describeProject({ project: v, rooms: v.rooms?.trim() || captions, materials: v.materials ?? '', style: v.designStyle ?? '', notes: v.designNotes ?? '' }, variant)
+                setV({ ...v, summary: out.summary.slice(0, 300), story: out.story })
+                setVariant((n) => n + 1)
+                toast('Description written below. Check it, then save.')
+              }}
+            >
+              {variant === 0 ? 'Write the description' : 'Try another wording'}
+            </button>
+            <span className="text-xs text-stone">Free and instant. Nothing is sent anywhere.</span>
+          </div>
+        </div>
+      </section>
 
       <SchemaForm sections={SECTIONS} values={v as unknown as Record<string, unknown>} onChange={(x) => setV(x as unknown as Project)} />
 

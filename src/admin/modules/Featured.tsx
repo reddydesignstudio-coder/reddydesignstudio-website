@@ -83,7 +83,7 @@ export default function Featured() {
               const p = byId.get(id)
               if (!p) return null
               return (
-                <li key={id} className="flex items-center gap-3 rounded-md border border-black/10 p-2">
+                <li key={id} className="flex items-center gap-3 rounded-xl border border-black/10 p-2">
                   <MoveButtons label={p.title} onUp={i > 0 ? () => setFeatured(move(featured, i, i - 1)) : undefined} onDown={i < featured.length - 1 ? () => setFeatured(move(featured, i, i + 1)) : undefined} />
                   <Thumb p={p} />
                   <div className="min-w-0 flex-1">
@@ -106,7 +106,7 @@ export default function Featured() {
         ) : (
           <ul className="space-y-2">
             {others.map((p) => (
-              <li key={p.id} className="flex items-center gap-3 rounded-md border border-black/10 p-2">
+              <li key={p.id} className="flex items-center gap-3 rounded-xl border border-black/10 p-2">
                 <Thumb p={p} />
                 <p className="min-w-0 flex-1 truncate text-sm">{p.title} {p.status !== 'published' && <span className="text-xs text-stone">(draft)</span>}</p>
                 <button type="button" className="a-btn" onClick={() => setFeatured([...featured, p.id])}>Add</button>

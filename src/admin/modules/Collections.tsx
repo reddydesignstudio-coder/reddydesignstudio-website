@@ -78,7 +78,7 @@ export function CollectionList({ kind }: { kind: Kind }) {
       {list.length === 0 ? (
         <Empty title={`No ${c.title.toLowerCase()} yet`}>{kind === 'team' ? 'The Team page stays hidden from visitors until profiles are added and the page is switched On.' : 'The testimonials section stays hidden until you add one.'}</Empty>
       ) : (
-        <ul className="divide-y divide-black/10 rounded-lg border border-black/10 bg-white">
+        <ul className="divide-y divide-black/10 rounded-xl border border-black/10 bg-white">
           {list.map((i) => (
             <li key={i.id} className="flex flex-wrap items-center gap-4 p-4">
               <div className="h-12 w-12 shrink-0 overflow-hidden rounded-full bg-neutral-100">{i.image?.src && <img src={imageUrl(i.image.src, 120)} alt="" className="h-full w-full object-cover" />}</div>

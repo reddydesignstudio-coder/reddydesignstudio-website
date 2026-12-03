@@ -22,20 +22,20 @@ export default function Services() {
       ) : error ? (
         <ErrorNote />
       ) : (
-        <section className="wrap space-y-24 pb-28 md:space-y-36">
+        <section className="wrap space-y-16 pb-24 md:space-y-24">
           {(data ?? []).map((s, i) => (
             <article key={s.id} className="grid items-center gap-10 md:grid-cols-12">
-              <div className={`md:col-span-7 ${i % 2 ? 'md:order-2 md:col-start-6' : ''}`}>
-                <Reveal image className="aspect-[16/11] w-full">
-                  <SmartImage image={s.image} className="h-full w-full" sizes="(min-width: 768px) 58vw, 100vw" placeholderLabel={`${s.title} image to be added`} />
+              <div className={`md:col-span-6 ${i % 2 ? 'md:order-2 md:col-start-7' : ''}`}>
+                <Reveal image className="aspect-[3/2] w-full">
+                  <SmartImage image={s.image} className="h-full w-full" sizes="(min-width: 768px) 50vw, 100vw" placeholderLabel={`${s.title} image to be added`} />
                 </Reveal>
               </div>
-              <div className={`md:col-span-4 ${i % 2 ? 'md:order-1 md:col-start-1' : 'md:col-start-9'}`}>
+              <div className={`md:col-span-5 ${i % 2 ? 'md:order-1 md:col-start-1' : 'md:col-start-8'}`}>
                 <Reveal>
                   <p className="eyebrow mb-4">{String(i + 1).padStart(2, '0')}</p>
                 </Reveal>
                 <Reveal delay={80}>
-                  <h2 className="text-4xl leading-tight sm:text-5xl">{s.title}</h2>
+                  <h2 className="text-3xl leading-tight sm:text-[2.4rem]">{s.title}</h2>
                 </Reveal>
                 <Reveal delay={140}>
                   <p className="mt-5 leading-relaxed text-stone">{s.summary}</p>

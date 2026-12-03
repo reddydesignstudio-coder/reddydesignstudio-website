@@ -136,7 +136,7 @@ export function ImageField({ id, value, onChange }: { id: string; value: ImageAs
   const { upload, progress } = useUploader()
   const image = value ?? emptyImage()
   return (
-    <div className="flex flex-col gap-4 rounded-md border border-black/10 p-3 sm:flex-row">
+    <div className="flex flex-col gap-4 rounded-xl border border-black/10 p-3 sm:flex-row">
       <div className="aspect-[4/3] w-full shrink-0 overflow-hidden rounded sm:w-44">
         <Thumb src={image.src} image={image} />
       </div>
@@ -231,7 +231,7 @@ export function ImageListField({
       {!uploadsConfigured && <p className="mt-2 text-xs text-amber-700">Uploads are off until Cloudinary is set up (see the setup guide).</p>}
       <ol className="mt-4 space-y-3">
         {list.map((img, i) => (
-          <li key={img.id} className={`flex flex-col gap-3 rounded-md border p-3 sm:flex-row ${img.visible === false ? 'border-dashed border-black/20 bg-neutral-50' : 'border-black/10'}`}>
+          <li key={img.id} className={`flex flex-col gap-3 rounded-xl border p-3 sm:flex-row ${img.visible === false ? 'border-dashed border-black/20 bg-neutral-50' : 'border-black/10'}`}>
             <div className="flex items-start gap-3 sm:flex-col">
               <span className="text-xs font-medium text-stone">{i + 1}</span>
               <MoveButtons

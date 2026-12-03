@@ -5,9 +5,8 @@ import { fetchContent, fetchTestimonials } from '../lib/data'
 import { DEFAULT_ABOUT, DEFAULT_HOME } from '../lib/defaults'
 import { paragraphs } from '../lib/format'
 import { useSeo } from '../lib/seo'
-import { Loading, PageHeader } from '../components/ui/Bits'
+import { Loading } from '../components/ui/Bits'
 import { Reveal } from '../components/ui/Reveal'
-import { SmartImage } from '../components/ui/SmartImage'
 import { CircularProcess } from '../components/about/CircularProcess'
 import { TestimonialsSection } from '../components/home/TestimonialsSection'
 import { EnquiryCta } from '../components/home/EnquiryCta'
@@ -24,32 +23,6 @@ function TextBlock({ heading, body }: { heading: string; body: string }) {
           <p key={i} className="text-lg leading-relaxed text-stone">{p}</p>
         ))}
       </Reveal>
-    </section>
-  )
-}
-
-function StatsBand({ heading, stats }: { heading: string; stats: { title: string; description: string }[] }) {
-  if (!stats?.length) return null
-  return (
-    <section className="bg-ink text-bone">
-      <div className="wrap grid items-center gap-12 py-20 md:grid-cols-12 md:py-28">
-        <Reveal className="md:col-span-3">
-          <img src="/architect-line.png" alt="" width={187} height={204} loading="lazy" className="mx-auto h-48 w-auto opacity-90 md:mx-0 lg:h-64" />
-        </Reveal>
-        <div className="md:col-span-9">
-          <Reveal>
-            <h2 className="mb-12 text-3xl sm:text-4xl">{heading}</h2>
-          </Reveal>
-          <dl className="grid gap-x-10 gap-y-12 sm:grid-cols-2">
-            {stats.map((s, i) => (
-              <Reveal key={i} delay={i * 80} className="border-t border-bone/20 pt-6">
-                <dt className="font-display text-5xl font-light lg:text-6xl">{s.title}</dt>
-                <dd className="mt-3 max-w-xs text-sm uppercase leading-relaxed tracking-[0.14em] text-bone/70">{s.description}</dd>
-              </Reveal>
-            ))}
-          </dl>
-        </div>
-      </div>
     </section>
   )
 }
@@ -86,21 +59,39 @@ export default function About() {
   useSeo({ title: site.seo.about?.title ?? 'About', description: site.seo.about?.description, path: '/about' })
   if (about.loading) return <Loading />
   const c = about.data ?? DEFAULT_ABOUT
-  const images = c.images.filter((i) => i.src)
 
   return (
     <>
-      <PageHeader eyebrow="About" title={c.heading} intro={c.intro} />
-      {images.length > 0 && (
-        <div className="wrap grid gap-6 pb-10 sm:grid-cols-12 sm:items-stretch">
-          {images.slice(0, 2).map((img, i) => (
-            <Reveal key={img.id} image delay={i * 120} className={i === 0 ? 'aspect-[4/3] sm:col-span-8' : 'aspect-[4/3] sm:col-span-4 sm:aspect-auto sm:h-full'}>
-              <SmartImage image={img} className="h-full w-full" sizes={i === 0 ? '66vw' : '33vw'} priority={i === 0} />
+      <header className="wrap grid gap-12 pb-14 pt-32 sm:pt-40 md:pb-20 lg:grid-cols-12 lg:gap-16">
+        <div className="lg:col-span-6">
+          <Reveal>
+            <p className="eyebrow mb-5">About</p>
+          </Reveal>
+          <Reveal delay={80}>
+            <h1 className="text-[2.6rem] leading-[1.02] sm:text-5xl lg:text-[4rem]">{c.heading}</h1>
+          </Reveal>
+          {c.intro && (
+            <Reveal delay={160}>
+              <p className="mt-6 max-w-xl text-[1.05rem] leading-relaxed text-stone">{c.intro}</p>
             </Reveal>
-          ))}
+          )}
         </div>
-      )}
-      <StatsBand heading={c.statsHeading} stats={c.stats} />
+        {c.stats?.length > 0 && (
+          <Reveal delay={200} className="lg:col-span-6 lg:pt-10">
+            <section aria-labelledby="company-overview" className="bg-ink p-7 text-bone sm:p-9">
+              <h2 id="company-overview" className="eyebrow text-bone/60">{c.statsHeading}</h2>
+              <dl className="mt-6 grid grid-cols-2 gap-x-8 gap-y-7">
+                {c.stats.map((st, i) => (
+                  <div key={i} className="border-t border-bone/20 pt-4">
+                    <dt className="font-display text-3xl font-light sm:text-4xl">{st.title}</dt>
+                    <dd className="mt-2 text-[0.7rem] uppercase leading-relaxed tracking-[0.14em] text-bone/70">{st.description}</dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
+          </Reveal>
+        )}
+      </header>
       <History heading={c.historyHeading} items={c.history} />
       <TextBlock heading={c.philosophyHeading} body={c.philosophy} />
       {c.values.length > 0 && (
