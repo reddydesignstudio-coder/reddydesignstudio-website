@@ -1,10 +1,25 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { Badge, Card, FieldWrap, PageTitle, Spinner, errorText, useToast } from '../../components/ui'
+import { Badge, Card, FieldWrap, Spinner, errorText, useToast } from '../../components/ui'
 import { formatDateTime } from '../format'
 import { getLead, isLeadManager, listActivities, listAssignees, updateLead } from './data'
-import { SOURCES, STATUSES, TEMPERATURES, leadCode, sourceLabel, statusLabel, type Activity, type Lead, type LeadStatus, type Temperature } from './model'
-import { AttentionBadge, StatusBadge, dateInput, fromDateInput, shortDate, useActor } from './shared'
+import { SOURCES, STATUSES, TEMPERATURES, leadCode, statusLabel, type Activity, type Lead, type LeadStatus, type Temperature } from './model'
+import { dateInput, fromDateInput, shortDate, useActor } from './shared'
+import { AttentionDot, Avatar, ContactButtons, Glyph, ICON, SourceChip, StatusPill, TempChip, nextStatus, relDay, shortStatus, tempStyle, toneOf } from './look'
+
+/** The forward path shown in the stage tracker (Lost is a separate button). */
+const PATH = STATUSES.filter((s) => s.id !== 'LOST')
+
+const ACT: Record<Activity['type'], { d: string; cls: string }> = {
+  created: { d: ICON.star, cls: 'bg-sky-500' },
+  status: { d: ICON.arrow, cls: 'bg-indigo-500' },
+  note: { d: ICON.note, cls: 'bg-amber-500' },
+  assigned: { d: ICON.user, cls: 'bg-violet-500' },
+  followup: { d: ICON.calendar, cls: 'bg-fuchsia-600' },
+  contacted: { d: ICON.phone, cls: 'bg-teal-600' },
+  edited: { d: ICON.edit, cls: 'bg-stone' },
+  duplicate: { d: ICON.copy, cls: 'bg-orange-500' },
+}
 
 const DETAILS: { key: keyof Lead; label: string; max: number; long?: boolean }[] = [
   { key: 'fullName', label: 'Full name', max: 120 },
@@ -81,31 +96,55 @@ export default function LeadDetail() {
 
   const attr = lead.attribution
   const flags = [attr?.fromMetaClick && 'Meta ad click', attr?.fromGoogleClick && 'Google ad click'].filter(Boolean)
+  const tone = toneOf(lead.status)
+  const at = PATH.findIndex((s) => s.id === lead.status)
+  const lost = lead.status === 'LOST'
+  const next = nextStatus(lead.status)
+  const setStatus = (to: LeadStatus) => {
+    if (to === lead.status || busy) return
+    save({ status: to }, { type: 'status', text: `Status changed from ${statusLabel(lead.status)} to ${statusLabel(to)}.` },
+      to === 'WON' ? '🎉 Marked as won. Congratulations!' : `Moved to ${statusLabel(to)}.`)
+  }
+  const setFollow = (v: number | null) => {
+    if (v !== lead.followUpAt) save({ followUpAt: v }, { type: 'followup', text: v ? `Follow-up set for ${shortDate(v)}.` : 'Follow-up date removed.' })
+  }
+  const inDays = (n: number) => { const d = new Date(); d.setDate(d.getDate() + n); d.setHours(10, 0, 0, 0); return d.getTime() }
 
   return (
     <>
-      <p className="mb-3 text-sm"><Link className="text-stone hover:underline" to="/admin/marketing/leads">← All leads</Link></p>
-      <PageTitle
-        title={lead.fullName}
-        intro={
-          <span className="flex flex-wrap items-center gap-2">
-            <span>{leadCode(lead.leadNumber)} · {sourceLabel(lead.source)} · received {formatDateTime(lead.createdAt)}</span>
-            <StatusBadge status={lead.status} />
-            <AttentionBadge lead={lead} />
-          </span>
-        }
-        actions={
-          <>
-            {lead.phone && <a className="a-btn" href={`tel:${lead.phone.replace(/[^\d+]/g, '')}`}>Call</a>}
-            {lead.email && <a className="a-btn" href={`mailto:${lead.email}`}>Email</a>}
+      <p className="mb-3 text-sm"><Link className="inline-flex items-center gap-1 text-stone transition hover:text-ink" to="/admin/marketing/leads">← All leads</Link></p>
+
+      {/* Header */}
+      <section className="mb-6 overflow-hidden rounded-3xl bg-white shadow-[0_1px_3px_rgba(0,0,0,0.05)] ring-1 ring-black/[0.05]">
+        <div className={`h-20 bg-gradient-to-r ${tone.grad} relative`}>
+          <span className="absolute right-6 top-4 h-24 w-24 rounded-full bg-white/10" aria-hidden="true" />
+          <span className="absolute right-24 top-8 h-12 w-12 rounded-full bg-white/10" aria-hidden="true" />
+        </div>
+        <div className="relative flex flex-col gap-4 px-5 pb-5 sm:flex-row sm:items-end sm:justify-between sm:px-7">
+          <div className="flex items-end gap-4">
+            <span className="-mt-8 rounded-full ring-4 ring-white"><Avatar name={lead.fullName} size="lg" /></span>
+            <div className="min-w-0 pt-3">
+              <h1 className="truncate font-display text-2xl sm:text-3xl">{lead.fullName}</h1>
+              <p className="text-xs text-stone">{leadCode(lead.leadNumber)} · received {formatDateTime(lead.createdAt)}</p>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <ContactButtons lead={lead} size="md" />
             <button type="button" className="a-btn-primary" disabled={busy}
               onClick={() => save({ lastContactAt: Date.now(), ...(lead.status === 'NEW' ? { status: 'CONTACTED' as LeadStatus } : {}) },
                 { type: 'contacted', text: lead.status === 'NEW' ? 'Marked as contacted (status moved to Contacted).' : 'Marked as contacted.' }, 'Marked as contacted.')}>
-              Mark contacted
+              <Glyph d={ICON.check} className="h-4 w-4" />Mark contacted
             </button>
-          </>
-        }
-      />
+          </div>
+        </div>
+        <div className="flex flex-wrap items-center gap-1.5 border-t border-black/[0.05] px-5 py-3 sm:px-7">
+          <StatusPill status={lead.status} />
+          <SourceChip source={lead.source} />
+          <TempChip t={lead.temperature} />
+          <AttentionDot lead={lead} />
+          <span className="ml-auto text-xs text-stone">Last contacted: {lead.lastContactAt ? `${relDay(lead.lastContactAt)}` : 'not yet'}</span>
+        </div>
+      </section>
 
       {lead.duplicateOf && (
         <div className="mb-6 rounded-2xl border border-amber-200 bg-amber-50 px-5 py-4 text-sm text-amber-900">
@@ -114,29 +153,76 @@ export default function LeadDetail() {
         </div>
       )}
 
-      <div className="grid gap-6 lg:grid-cols-[1fr_22rem]">
+      {/* Stage tracker */}
+      <section className="mb-6 rounded-3xl bg-white p-5 shadow-[0_1px_3px_rgba(0,0,0,0.05)] ring-1 ring-black/[0.05] sm:p-6">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-semibold">Stage</h2>
+          <div className="flex flex-wrap gap-2">
+            {next && !lost && (
+              <button type="button" disabled={busy} onClick={() => setStatus(next)}
+                className={`inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-sm font-semibold text-white shadow transition hover:-translate-y-px hover:shadow-md ${toneOf(next).solid}`}>
+                Move to {shortStatus(next)}<Glyph d={ICON.arrow} className="h-4 w-4" />
+              </button>
+            )}
+            {lost ? (
+              <button type="button" className="a-btn" disabled={busy} onClick={() => setStatus('CONTACTED')}>Reopen lead</button>
+            ) : lead.status !== 'WON' && (
+              <button type="button" disabled={busy} onClick={() => setStatus('LOST')}
+                className="rounded-full px-3 py-1.5 text-sm font-medium text-slate-600 ring-1 ring-inset ring-slate-300 transition hover:bg-slate-100">Mark as lost</button>
+            )}
+          </div>
+        </div>
+        <ol className={`grid grid-cols-4 gap-y-4 sm:grid-cols-8 ${lost ? 'opacity-40 grayscale' : ''}`}>
+          {PATH.map((s, i) => {
+            const t = toneOf(s.id)
+            const done = !lost && i < at
+            const now = !lost && i === at
+            return (
+              <li key={s.id} className="relative flex flex-col items-center text-center">
+                {i > 0 && <span className={`absolute right-1/2 top-4 h-1 w-full -translate-y-1/2 ${done || now ? t.solid : 'bg-neutral-200'} ${i % 4 === 0 ? 'max-sm:hidden' : ''}`} aria-hidden="true" />}
+                <button type="button" disabled={busy} onClick={() => setStatus(s.id)} aria-current={now ? 'step' : undefined}
+                  title={`Move to ${s.label}`}
+                  className={`relative z-[1] flex h-8 w-8 items-center justify-center rounded-full text-xs font-bold transition hover:scale-110 ${done ? `${t.solid} text-white` : now ? `${t.solid} text-white ring-4 ${t.ring} scale-110 shadow-lg` : 'bg-white text-stone ring-2 ring-neutral-200 hover:ring-neutral-400'}`}>
+                  {done ? <Glyph d={ICON.check} className="h-4 w-4" /> : s.id === 'WON' ? <Glyph d={ICON.trophy} className="h-4 w-4" /> : i + 1}
+                </button>
+                <span className={`mt-1.5 px-0.5 text-[0.7rem] leading-tight ${now ? `font-semibold ${t.text}` : 'text-stone'}`}>{shortStatus(s.id)}</span>
+              </li>
+            )
+          })}
+        </ol>
+        {lost && <p className="mt-3 text-sm text-slate-600">This lead is marked as lost. It is kept in the CRM; reopen it any time.</p>}
+      </section>
+
+      <div className="grid gap-6 lg:grid-cols-[1fr_24rem]">
         <div>
-          <Card title="Progress">
+          <Card title="Rating, follow-up and owner">
+            <div>
+              <p className="mb-2 text-sm font-medium">How likely are they to go ahead?</p>
+              <div className="flex flex-wrap gap-2" role="group" aria-label="Lead rating">
+                {TEMPERATURES.map((t) => {
+                  const st = tempStyle(t)
+                  const on = lead.temperature === t
+                  return (
+                    <button key={t} type="button" aria-pressed={on} disabled={busy}
+                      onClick={() => save({ temperature: on ? null : t as Temperature }, { type: 'edited', text: `Rating set to ${on ? 'not rated' : t.toLowerCase()}.` })}
+                      className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-semibold ring-1 ring-inset transition hover:-translate-y-px hover:shadow ${on ? `${st.on} shadow-md` : st.cls}`}>
+                      <span aria-hidden="true">{st.icon}</span>{st.label}
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
             <div className="grid gap-4 sm:grid-cols-2">
-              <FieldWrap id="ld-status" label="Status">
-                <select id="ld-status" className="a-input" value={lead.status} disabled={busy}
-                  onChange={(e) => save({ status: e.target.value as LeadStatus }, { type: 'status', text: `Status changed from ${statusLabel(lead.status)} to ${statusLabel(e.target.value)}.` })}>
-                  {STATUSES.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
-                </select>
-              </FieldWrap>
-              <FieldWrap id="ld-temp" label="Lead rating">
-                <select id="ld-temp" className="a-input" value={lead.temperature ?? ''} disabled={busy}
-                  onChange={(e) => save({ temperature: (e.target.value || null) as Temperature | null }, { type: 'edited', text: `Rating set to ${e.target.value ? e.target.value.toLowerCase() : 'not rated'}.` })}>
-                  <option value="">Not rated</option>
-                  {TEMPERATURES.map((t) => <option key={t} value={t}>{t[0] + t.slice(1).toLowerCase()}</option>)}
-                </select>
-              </FieldWrap>
-              <FieldWrap id="ld-follow" label="Follow-up date" help={lead.followUpAt ? `Currently ${shortDate(lead.followUpAt)}` : 'None set'}>
+              <FieldWrap id="ld-follow" label="Next follow-up" help={lead.followUpAt ? `${shortDate(lead.followUpAt)} (${relDay(lead.followUpAt)})` : 'None set'}>
                 <input id="ld-follow" type="date" className="a-input" disabled={busy} defaultValue={dateInput(lead.followUpAt)} key={lead.followUpAt ?? 'none'}
-                  onBlur={(e) => {
-                    const v = fromDateInput(e.target.value)
-                    if (v !== lead.followUpAt) save({ followUpAt: v }, { type: 'followup', text: v ? `Follow-up set for ${shortDate(v)}.` : 'Follow-up date removed.' })
-                  }} />
+                  onBlur={(e) => setFollow(fromDateInput(e.target.value))} />
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {[['Tomorrow', 1], ['In 3 days', 3], ['Next week', 7]].map(([label, n]) => (
+                    <button key={label} type="button" disabled={busy} onClick={() => setFollow(inDays(n as number))}
+                      className="rounded-full bg-fuchsia-50 px-2.5 py-1 text-xs font-medium text-fuchsia-800 ring-1 ring-inset ring-fuchsia-200 transition hover:bg-fuchsia-100">{label}</button>
+                  ))}
+                  {lead.followUpAt && <button type="button" disabled={busy} onClick={() => setFollow(null)} className="rounded-full px-2.5 py-1 text-xs text-stone hover:text-ink">Clear</button>}
+                </div>
               </FieldWrap>
               <FieldWrap id="ld-owner" label="Assigned to" help={canAssign ? undefined : 'Only a super admin or admin can reassign leads.'}>
                 {canAssign ? (
@@ -153,7 +239,6 @@ export default function LeadDetail() {
                 )}
               </FieldWrap>
             </div>
-            <p className="text-xs text-stone">Last contacted: {lead.lastContactAt ? formatDateTime(lead.lastContactAt) : 'not yet'}</p>
           </Card>
 
           <Card title="Details" help={!editing ? undefined : 'Changes are recorded in the history.'}>
@@ -187,13 +272,14 @@ export default function LeadDetail() {
               </form>
             ) : (
               <>
-                <dl className="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
+                <dl className="grid gap-2 text-sm sm:grid-cols-2">
                   {DETAILS.filter((d) => !d.long).map((d) => (
-                    <div key={d.key}><dt className="text-xs text-stone">{d.label}</dt><dd className="break-words">{String(lead[d.key] ?? '') || '—'}</dd></div>
+                    <div key={d.key} className="rounded-xl bg-neutral-50 px-3 py-2"><dt className="text-[0.7rem] font-medium uppercase tracking-wider text-stone">{d.label}</dt><dd className="break-words">{String(lead[d.key] ?? '') || <span className="text-stone/60">—</span>}</dd></div>
                   ))}
-                  <div><dt className="text-xs text-stone">Services</dt><dd>{lead.services?.length ? lead.services.join(', ') : '—'}</dd></div>
+                  <div className="rounded-xl bg-neutral-50 px-3 py-2 sm:col-span-2"><dt className="text-[0.7rem] font-medium uppercase tracking-wider text-stone">Services</dt>
+                    <dd className="mt-1 flex flex-wrap gap-1">{lead.services?.length ? lead.services.map((x) => <span key={x} className="rounded-full bg-white px-2 py-0.5 text-xs ring-1 ring-black/[0.08]">{x}</span>) : <span className="text-stone/60">—</span>}</dd></div>
                 </dl>
-                <div className="text-sm"><p className="text-xs text-stone">Message or requirement</p><p className="whitespace-pre-line">{lead.message || '—'}</p></div>
+                <div className="rounded-xl border-l-4 border-amber-400 bg-amber-50/60 px-4 py-3 text-sm"><p className="text-[0.7rem] font-medium uppercase tracking-wider text-amber-900/70">Message or requirement</p><p className="mt-1 whitespace-pre-line">{lead.message || '—'}</p></div>
                 <button type="button" className="a-btn" onClick={() => setEditing({
                   ...Object.fromEntries(DETAILS.map((d) => [d.key, lead[d.key] ?? ''])), services: lead.services ?? [], source: lead.source,
                 })}>Edit details</button>
@@ -226,13 +312,19 @@ export default function LeadDetail() {
               <textarea id="ld-note" className="a-input min-h-[80px]" maxLength={2000} placeholder="Add a note: call summary, requirement, next step…" value={note} onChange={(e) => setNote(e.target.value)} />
               <button type="submit" className="a-btn" disabled={busy || !note.trim()}>Add note</button>
             </form>
-            <ol className="space-y-3">
-              {log.map((a) => (
-                <li key={a.id} className="border-l-2 border-black/10 pl-3 text-sm">
-                  <p className={a.type === 'note' ? 'whitespace-pre-line' : 'text-stone'}>{a.text}</p>
-                  <p className="text-xs text-stone">{a.byName} · {a.at ? formatDateTime(a.at) : 'just now'}</p>
-                </li>
-              ))}
+            <ol className="relative space-y-4 before:absolute before:bottom-2 before:left-[13px] before:top-2 before:w-px before:bg-black/10">
+              {log.map((a) => {
+                const k = ACT[a.type] ?? ACT.edited
+                return (
+                  <li key={a.id} className="relative flex gap-3 text-sm">
+                    <span className={`relative z-[1] flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-white shadow-sm ring-4 ring-white ${k.cls}`}><Glyph d={k.d} className="h-3.5 w-3.5" /></span>
+                    <div className={`min-w-0 flex-1 ${a.type === 'note' ? 'rounded-xl bg-amber-50 px-3 py-2' : 'pt-1'}`}>
+                      <p className={a.type === 'note' ? 'whitespace-pre-line' : 'text-ink/80'}>{a.text}</p>
+                      <p className="mt-0.5 text-[0.7rem] text-stone">{a.byName} · {a.at ? formatDateTime(a.at) : 'just now'}</p>
+                    </div>
+                  </li>
+                )
+              })}
               {!log.length && <li className="text-sm text-stone">No history yet.</li>}
             </ol>
           </Card>
