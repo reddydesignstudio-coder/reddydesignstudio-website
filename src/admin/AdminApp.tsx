@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
-import { NavLink, Navigate, Route, Routes, Link, useLocation } from 'react-router-dom'
+import { Navigate, Route, Routes, Link, useLocation } from 'react-router-dom'
 import { useAuth, type AdminRole } from '../context/AuthContext'
-import { MARKETING_MODULES } from './marketing/modules'
+import AdminNav from './components/AdminNav'
 import { firebaseConfigured } from '../lib/firebase'
 import { ConfirmProvider, Spinner, ToastProvider } from './components/ui'
 import { AdminIcon } from './components/AdminIcon'
@@ -24,49 +24,6 @@ const Settings = lazy(() => import('./modules/Settings'))
 const MarketingRoutes = lazy(() => import('./marketing/MarketingRoutes'))
 
 const SITE: AdminRole[] = ['super_admin', 'admin']
-type NavItem = { to: string; label: string; icon: string; roles?: AdminRole[]; planned?: boolean }
-
-const NAV: { group: string; roles?: AdminRole[]; items: NavItem[] }[] = [
-  { group: '', roles: SITE, items: [{ to: '/admin', label: 'Overview', icon: 'home' }] },
-  {
-    group: 'PRDS AI Marketing Manager',
-    items: MARKETING_MODULES.map((m) => ({ to: `/admin/marketing/${m.slug}`, label: m.label, icon: m.icon, roles: m.roles, planned: m.status === 'planned' })),
-  },
-  {
-    group: 'Portfolio',
-    roles: SITE,
-    items: [
-      { to: '/admin/projects', label: 'Projects & galleries', icon: 'grid' },
-      { to: '/admin/featured', label: 'Home page slider', icon: 'star' },
-    ],
-  },
-  {
-    group: 'Pages',
-    roles: SITE,
-    items: [
-      { to: '/admin/content/home', label: 'Home page', icon: 'page' },
-      { to: '/admin/services', label: 'Services', icon: 'tools' },
-      { to: '/admin/content/about', label: 'About page', icon: 'page' },
-      { to: '/admin/team', label: 'Team', icon: 'users' },
-      { to: '/admin/testimonials', label: 'Testimonials', icon: 'quote' },
-      { to: '/admin/content/furniture', label: 'Imported Furniture', icon: 'sofa' },
-      { to: '/admin/locations', label: 'Contact locations', icon: 'pin' },
-      { to: '/admin/content/more', label: 'Other page text', icon: 'text' },
-    ],
-  },
-  { group: 'Enquiries', roles: ['super_admin', 'admin', 'marketing', 'sales'], items: [{ to: '/admin/enquiries', label: 'Contact enquiries', icon: 'mail' }] },
-  {
-    group: 'Settings',
-    roles: SITE,
-    items: [
-      { to: '/admin/pages', label: 'Page visibility', icon: 'eye' },
-      { to: '/admin/social', label: 'Social media', icon: 'share' },
-      { to: '/admin/site', label: 'Site details & SEO', icon: 'globe' },
-      { to: '/admin/settings', label: 'Admin settings & backup', icon: 'cog' },
-    ],
-  },
-]
-
 export default function AdminApp() {
   const { ensureLoaded, ready, user, isAdmin, role, signIn, signOut } = useAuth()
   const [error, setError] = useState('')
@@ -165,49 +122,7 @@ export default function AdminApp() {
               aria-label="Admin"
               className={`${menu ? 'translate-x-0' : '-translate-x-full'} fixed inset-y-0 left-0 z-40 flex w-72 flex-col bg-ink text-bone transition-transform duration-300 lg:sticky lg:top-0 lg:h-screen lg:translate-x-0`}
             >
-              <Link to="/admin" className="flex items-center gap-3 px-6 pb-6 pt-7">
-                <img src="/logo-light.png" alt="" width={40} height={40} className="h-10 w-10" />
-                <span className="flex flex-col font-brand uppercase leading-[1.1] tracking-[0.04em]">
-                  <span className="text-[0.95rem]">Prashanth Reddy</span>
-                  <span className="text-[0.8rem] text-bone/70">Studio admin</span>
-                </span>
-              </Link>
-              <div className="flex-1 overflow-y-auto px-3 pb-6">
-                {NAV.filter((g) => !g.roles || (role && g.roles.includes(role)))
-                  .map((g) => ({ ...g, items: g.items.filter((i) => !i.roles || (role && i.roles.includes(role))) }))
-                  .filter((g) => g.items.length > 0)
-                  .map((g) => (
-                  <div key={g.group} className="mb-4">
-                    {g.group && <p className="mb-1.5 px-3 text-[0.62rem] font-semibold uppercase tracking-[0.2em] text-bone/40">{g.group}</p>}
-                    <ul className="space-y-0.5">
-                      {g.items.map((i) => (
-                        <li key={i.to}>
-                          <NavLink
-                            to={i.to}
-                            end={i.to === '/admin'}
-                            className={({ isActive }) =>
-                              `group relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition ${isActive ? 'bg-bone/10 text-bone' : 'text-bone/70 hover:bg-bone/5 hover:text-bone'}`
-                            }
-                          >
-                            {({ isActive }) => (
-                              <>
-                                {isActive && <span className="absolute inset-y-2 left-0 w-[3px] rounded-full bg-clay-light" aria-hidden="true" />}
-                                <AdminIcon name={i.icon} className={`h-[18px] w-[18px] ${isActive ? 'text-clay-light' : 'text-bone/50 group-hover:text-bone/80'}`} />
-                                <span className="flex-1">{i.label}</span>
-                                {i.planned && <span className="rounded-full border border-bone/15 px-1.5 text-[0.58rem] uppercase tracking-wider text-bone/40">Soon</span>}
-                              </>
-                            )}
-                          </NavLink>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                ))}
-              </div>
-              <div className="border-t border-bone/10 px-6 py-4 text-xs text-bone/50">
-                <p className="truncate">{user.email}</p>
-                <button type="button" className="mt-2 text-bone/80 underline-offset-4 hover:text-bone hover:underline" onClick={() => signOut()}>Sign out</button>
-              </div>
+              <AdminNav role={role} email={user.email ?? ''} onSignOut={() => signOut()} />
             </nav>
             <div className="min-w-0 flex-1">
               <header className="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-black/[0.06] bg-[#f6f3ee]/90 px-4 backdrop-blur sm:px-8">
