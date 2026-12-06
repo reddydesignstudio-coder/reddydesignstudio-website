@@ -15,7 +15,7 @@ export interface Slide {
   to: string
 }
 
-const INTERVAL = 3000
+const INTERVAL = 5000
 const HERO_RING = handCircle(50, 50, 48.5, 7, { overlap: 0.05, wobble: 0.012, drift: 0.03 })
 const WORKS_RING_1 = handCircle(50, 50, 44, 3, { overlap: 0.09, wobble: 0.025, drift: 0.06 })
 const WORKS_RING_2 = handCircle(51, 49, 40, 11, { overlap: 0.12, wobble: 0.03, drift: -0.07 })
