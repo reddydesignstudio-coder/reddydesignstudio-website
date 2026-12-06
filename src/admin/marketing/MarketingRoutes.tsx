@@ -11,6 +11,7 @@ const LeadDetail = lazy(() => import('./leads/LeadDetail'))
 const AssistantPage = lazy(() => import('./assistant/AssistantPage'))
 const AdsPage = lazy(() => import('./ads/AdsPage'))
 const CampaignEditor = lazy(() => import('./ads/CampaignEditor'))
+const ImageStudio = lazy(() => import('./images/ImageStudio'))
 
 function ModulePage() {
   const { slug = '' } = useParams()
@@ -24,6 +25,7 @@ function ModulePage() {
   if (m.slug === 'assistant') return <AssistantPage />
   if (m.slug === 'facebook-ads') return <AdsPage />
   if (m.slug === 'instagram-ads') return <AdsPage instagram />
+  if (m.slug === 'images') return <ImageStudio />
   return <PlannedModule module={m} />
 }
 

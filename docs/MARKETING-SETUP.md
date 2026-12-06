@@ -113,3 +113,21 @@ npx firebase-tools functions:secrets:set ANTHROPIC_API_KEY --project <website-pr
 - Models: `claude-sonnet-5-5` (chat) and `claude-haiku-5-5` (lead rating), set in `functions/src/assistantCore.ts`
   with their prices. Rupee costs use `USD_TO_INR` (92, slightly above market so the ledger never under-counts).
 - The Claude monthly limit in Integrations stops every Claude call once reached, including automatic lead rating.
+
+### Gemini image generation (Phase 6)
+
+1. In Google AI Studio (aistudio.google.com), create an API key in a Google Cloud project **with billing on**
+   (Nano Banana 2.1 has no free tier). Set a budget alert on that billing account too.
+2. Store the key yourself (paste it only at the terminal prompt):
+
+```bash
+npx firebase-tools functions:secrets:set GEMINI_API_KEY --project <website-project-id>
+```
+
+3. After deploying functions, Integrations → Image generation → **Test connection** (reads the model details; costs nothing).
+
+- Model `gemini-nano-banana-2.1`, set in `functions/src/imagesCore.ts`. Image tokens are counted at $60 per million
+  (the older, higher rate) so the ledger never under-counts; lower `RATES_USD.image` once a real bill confirms the rate.
+- Each image reserves ₹8 (1K) or ₹12 (2K) against the image limit, then records the real cost from Gemini's token counts.
+- Images are made only when someone presses **Make image**. Saved images go to Cloudinary (the same unsigned preset as
+  website photos); the PRDS logo and tagline are drawn in the browser, not by the AI.

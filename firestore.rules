@@ -277,6 +277,11 @@ service cloud.firestore {
       allow read: if hasRole(['super_admin', 'admin', 'marketing', 'viewer']);
       allow write: if false;
     }
+    // Phase 6: AI image studio. Written only by the server (marketingImageGenerate / marketingImageDecide).
+    match /marketingImages/{id} {
+      allow read: if hasRole(['super_admin', 'admin', 'marketing', 'viewer']);
+      allow write: if false;
+    }
     // Anything else is closed.
     match /{document=**} {
       allow read, write: if false;

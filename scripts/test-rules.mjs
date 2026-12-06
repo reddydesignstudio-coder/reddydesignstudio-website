@@ -367,3 +367,13 @@ test('assistant chats are private; ideas and reports are server-written drafts',
   await assertFails(setDoc(doc(as('site-admin-uid'), 'marketingSettings', 'assistant'), { autoQualify: 'yes', updatedAt: serverTimestamp(), updatedBy: 'site-admin-uid' }))
   await assertFails(setDoc(doc(mine, 'marketingSettings', 'assistant'), { autoQualify: true, updatedAt: serverTimestamp(), updatedBy: 'marketing-uid' }))
 })
+
+test('the image library is read-only for the team and closed to sales', async () => {
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    await setDoc(doc(ctx.firestore(), 'marketingImages', 'img1'), { kind: 'interior', status: 'saved', url: 'https://res.cloudinary.com/x/image/upload/a.jpg' })
+  })
+  for (const uid of ['admin-uid', 'marketing-uid', 'viewer-uid']) await assertSucceeds(getDoc(doc(as(uid), 'marketingImages', 'img1')))
+  await assertFails(getDoc(doc(as('sales-uid'), 'marketingImages', 'img1')))
+  await assertFails(updateDoc(doc(admin(), 'marketingImages', 'img1'), { status: 'discarded' }))
+  await assertFails(setDoc(doc(as('marketing-uid'), 'marketingImages', 'img2'), { kind: 'interior', status: 'saved' }))
+})

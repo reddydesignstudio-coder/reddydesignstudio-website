@@ -43,6 +43,8 @@ Roles come from the optional `role` field on `admins/{uid}` (`super_admin`, `adm
 | `marketingAssistantChats/{id}` | A person's chat: `uid`, `title`, `turns`, `costInr`; `messages/{id}` holds what is shown | Only the person who started it (team roles) | Server only |
 | `marketingAssistantChats/{id}/private/history` | Claude's full transcript (append-only) | Nobody | Server only |
 | `marketingIdeas/{id}` | Idea library: `kind` (post, reel, story, image, ad, festival), `platforms`, `title`, `caption`, `hashtags`, `visualBrief`, `aspectRatio`, `suggestedDate`, `status` (suggested, approved, rejected) | `super_admin`, `admin`, `marketing`, `viewer` | Server only (decisions through a Cloud Function) |
+| `marketingImages/{id}` | AI image studio: `kind`, `idea`, `text`, `ratio`, `size`, `hasReference`, `prompt`, `model`, `costInr`, `status` (new, saved, discarded, failed), `url` (Cloudinary, when saved), `branded`, `uid` | `super_admin`, `admin`, `marketing`, `viewer` | Server only (Cloud Functions) |
+| `marketingImageUsage/{uid-hour}` | Images made per person per hour (limit 20) | none | Server only |
 | `marketingReports/{id}` | Reports and plans written by the assistant (`markdown`, `status: draft`) | Same as ideas | Server only |
 | `marketingSettings/assistant` | `autoQualify` (rate new leads automatically) | Every admin role | `super_admin`, `admin` |
 | `marketingAssistantUsage/{uid-hour}` | Messages per person per hour (rate limit) | Nobody | Server only |
