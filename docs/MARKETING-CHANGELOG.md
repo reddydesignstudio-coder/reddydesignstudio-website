@@ -11,13 +11,37 @@ Status words: **Complete** (built and tested), **Awaiting credentials**, **Await
 | Integrations & settings | 2 | Complete: connection list, real server test, spending limits. Needs the server deployed (Blaze) |
 | Roles and permissions | 2 | Complete in rules, server and menu |
 | Lead management CRM | 3 | Complete in the Admin Panel. Automatic lead creation and daily reminders need the server deployed (Blaze); until then managers bring enquiries in by opening Leads |
-| Facebook / Instagram ads | 4 | Planned · awaiting Meta credentials |
+| Facebook / Instagram ads | 4 | Complete and tested against a simulated Meta server. **Awaiting credentials**: needs Blaze, the server deployed, and the Meta token and app secret stored in Secret Manager |
 | AI marketing assistant | 5 | Planned · needs paid API (Claude) |
 | AI image studio | 6 | Planned · needs paid API (Gemini) |
 | Social content studio, content calendar | 7 | Planned · awaiting Meta credentials |
 | AI reel & video studio | 8 | Planned · needs paid API (Kling, Sarvam) |
 | WhatsApp manager | 9 | Planned · awaiting WhatsApp number setup |
 | Campaign analytics, reports, automation centre | 10 | Planned |
+
+## 2026-12-06 — Phase 4: Facebook and Instagram ads (Meta Marketing API v27.0)
+
+- **Ads page** (Facebook ads and Instagram ads menu items): monthly budget meter (spent, committed, free),
+  this month's results from Meta (spend, reach, clicks, leads, cost per lead), campaigns by state
+  (Draft, Ready for approval, Active, Paused, Archived), and campaigns made directly in Meta shown read-only.
+- **Campaign editor** in five steps: audience (Hyderabad areas with radius, ages, Facebook/Instagram),
+  budget and dates, ads (image upload, headline, main text, "Get quote" button), lead form (pick or create
+  the standard PRDS form), review with Meta's own ad previews. Starts from the brief's campaign:
+  "PRDS – Luxury Villa Architecture – Hyderabad", ₹2,000 over 30 days, ages 30–60, two ads.
+- **Safety, all enforced on the server**:
+  - "Send to Meta" creates the campaign, ad set and ads **paused**, every time.
+  - Only a super admin can approve, and must retype the budget. Approval is refused if this month's spend
+    plus every live campaign's unspent budget plus this one would pass the monthly Meta limit (₹2,000).
+  - An hourly guard reads real spend from Meta and pauses every active campaign at 98% of the limit,
+    with a warning at the alert percentage. Budgets are never raised by the system.
+  - The Meta token and app secret live in Secret Manager only; every call carries an appsecret_proof.
+- **Lead forms → CRM**: new Meta leads are fetched every 15 minutes (and on demand) and become CRM leads
+  once each, with source Facebook or Instagram and the ad name. No webhook or public endpoint is needed.
+- **Integrations page**: Meta IDs (super admin) and a real connection test listing each check.
+- **Fix**: server functions were being created in us-central1 instead of asia-south1 (the region setting
+  ran after some functions were defined). Now set first in `functions/src/init.ts`.
+- Tests: 21 unit, 23 rules, 17 end-to-end against the Firebase emulators and a fake Meta server.
+  No real ads were created and no money was spent.
 
 ## 2026-12-06 — CRM and dashboard redesign
 

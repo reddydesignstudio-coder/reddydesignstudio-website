@@ -1,18 +1,15 @@
 // PRDS AI Marketing Manager: server functions.
 // Phase 2 (foundation): integration status, a real server connection test, budget status and
 // an audit trail of budget changes. Provider integrations are added phase by phase.
-import { initializeApp } from 'firebase-admin/app'
+import './init.js'
 import { getFirestore, FieldValue } from 'firebase-admin/firestore'
-import { setGlobalOptions } from 'firebase-functions/options'
 import { onCall, HttpsError } from 'firebase-functions/https'
 import { onDocumentWritten } from 'firebase-functions/firestore'
-import { INTEGRATIONS, MAX_INSTANCES, PROVIDERS, REGION, type Provider } from './config.js'
+import { INTEGRATIONS, PROVIDERS, REGION, type Provider } from './config.js'
 import { requireRole } from './roles.js'
 import { audit } from './audit.js'
 import { loadBudgets, monthKeyIst, spentThisMonth } from './budget.js'
 
-initializeApp()
-setGlobalOptions({ region: REGION, maxInstances: MAX_INSTANCES, memory: '256MiB', timeoutSeconds: 60 })
 
 /** Lists every integration with its last tested status. Nothing is "connected" until a test passes. */
 export const marketingIntegrationStatus = onCall(async (request) => {
@@ -85,3 +82,8 @@ export const marketingOnBudgetsWritten = onDocumentWritten('marketingSettings/bu
 })
 
 export { marketingLeadFromEnquiry, marketingLeadAttribution, marketingLeadReminders } from './leads.js'
+export {
+  marketingMetaSaveSettings, marketingMetaTest, marketingMetaSync, marketingMetaGuard, marketingMetaSaveDraft, marketingMetaDuplicate,
+  marketingMetaPush, marketingMetaApprove, marketingMetaPause, marketingMetaArchive, marketingMetaUploadImage, marketingMetaLeadForms,
+  marketingMetaPreview, marketingMetaLeadsNow, marketingMetaLeadsPoll,
+} from './meta.js'

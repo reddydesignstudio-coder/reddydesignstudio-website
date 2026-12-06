@@ -8,6 +8,8 @@ const Dashboard = lazy(() => import('./Dashboard'))
 const Integrations = lazy(() => import('./Integrations'))
 const LeadsPage = lazy(() => import('./leads/LeadsPage'))
 const LeadDetail = lazy(() => import('./leads/LeadDetail'))
+const AdsPage = lazy(() => import('./ads/AdsPage'))
+const CampaignEditor = lazy(() => import('./ads/CampaignEditor'))
 
 function ModulePage() {
   const { slug = '' } = useParams()
@@ -18,6 +20,8 @@ function ModulePage() {
   if (m.slug === 'dashboard') return <Dashboard />
   if (m.slug === 'integrations') return <Integrations />
   if (m.slug === 'leads') return <LeadsPage />
+  if (m.slug === 'facebook-ads') return <AdsPage />
+  if (m.slug === 'instagram-ads') return <AdsPage instagram />
   return <PlannedModule module={m} />
 }
 
@@ -28,6 +32,12 @@ function LeadGuard() {
   return <LeadDetail />
 }
 
+function CampaignGuard() {
+  const { role } = useAuth()
+  if (role !== 'super_admin' && role !== 'admin' && role !== 'marketing') return <p>Only the marketing team can edit campaigns.</p>
+  return <CampaignEditor />
+}
+
 /** Everything under /admin/marketing. */
 export default function MarketingRoutes() {
   return (
@@ -35,6 +45,8 @@ export default function MarketingRoutes() {
       <Route index element={<Navigate to="dashboard" replace />} />
       <Route path=":slug" element={<ModulePage />} />
       <Route path="leads/:id" element={<LeadGuard />} />
+      <Route path="facebook-ads/new" element={<CampaignGuard />} />
+      <Route path="facebook-ads/:id" element={<CampaignGuard />} />
     </Routes>
   )
 }

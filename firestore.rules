@@ -232,6 +232,18 @@ service cloud.firestore {
       allow create, delete: if false;
     }
 
+    // ---------- Meta ads (Phase 4) ----------
+    // Campaigns, results and the spend summary are written only by Cloud Functions, which talk to Meta,
+    // enforce the monthly limit and require a super admin to activate anything.
+    match /marketingCampaigns/{id} {
+      allow read: if hasRole(['super_admin', 'admin', 'marketing', 'viewer']);
+      allow write: if false;
+    }
+    match /marketingMetaState/{id} {
+      allow read: if hasRole(['super_admin', 'admin', 'marketing', 'viewer']);
+      allow write: if false;
+    }
+
     // Actions waiting for a person (publishing, ad activation, budget increases, bulk messages).
     match /marketingApprovals/{id} {
       allow read: if hasRole(['super_admin', 'admin', 'marketing']);

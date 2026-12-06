@@ -1,0 +1,404 @@
+// Step-by-step campaign creator. Saves drafts on the server; "Send to Meta" creates everything paused.
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { Link, useNavigate, useParams } from 'react-router-dom'
+import { useAuth } from '../../../context/AuthContext'
+import { Spinner, errorText, useToast } from '../../components/ui'
+import { inr } from '../format'
+import { serverMissing } from '../server'
+import { Glyph, ICON } from '../leads/look'
+import { AREA_PRESETS, CTA_LABEL, api, fileToBase64, getCampaign, getSummary, starterSpec, type Cta, type LeadForm, type Spec } from './data'
+
+const STEPS = [
+  { id: 'audience', label: 'Audience', d: ICON.users, cls: 'from-sky-500 to-indigo-500' },
+  { id: 'budget', label: 'Budget & dates', d: ICON.calendar, cls: 'from-amber-500 to-orange-500' },
+  { id: 'ads', label: 'Ads', d: ICON.star, cls: 'from-fuchsia-600 to-pink-500' },
+  { id: 'form', label: 'Lead form', d: ICON.note, cls: 'from-violet-500 to-purple-600' },
+  { id: 'review', label: 'Review', d: ICON.check, cls: 'from-emerald-500 to-green-600' },
+] as const
+type Step = (typeof STEPS)[number]['id']
+
+const dateVal = (ms: number) => { const d = new Date(ms); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
+const fromDate = (v: string, end = false) => { const [y, m, d] = v.split('-').map(Number); return new Date(y, m - 1, d, end ? 23 : 0, end ? 59 : 0).getTime() }
+const days = (s: Spec) => Math.max(1, Math.round((s.endAt - s.startAt) / 86400000))
+
+export default function CampaignEditor() {
+  const { id } = useParams()
+  const isNew = !id || id === 'new'
+  const { role } = useAuth()
+  const toast = useToast()
+  const navigate = useNavigate()
+  const [spec, setSpec] = useState<Spec | null>(null)
+  const [docId, setDocId] = useState<string | null>(isNew ? null : id!)
+  const [state, setState] = useState<string>('DRAFT')
+  const [step, setStep] = useState<Step>('audience')
+  const [busy, setBusy] = useState<string | null>(null)
+  const [forms, setForms] = useState<LeadForm[] | null>(null)
+  const [freeInr, setFreeInr] = useState<number | null>(null)
+  const [preview, setPreview] = useState<{ index: number; format: string; src: string | null } | null>(null)
+  const admin = role === 'super_admin' || role === 'admin'
+
+  useEffect(() => {
+    if (isNew) setSpec(starterSpec())
+    else getCampaign(id!).then((c) => {
+      if (!c || !c.spec) { toast('Campaign not found.', 'error'); navigate('/admin/marketing/facebook-ads'); return }
+      setSpec(c.spec); setState(c.state)
+    }).catch((e) => toast(errorText(e), 'error'))
+    getSummary().then((s) => s && setFreeInr(Math.max(0, s.capInr - Math.max(s.committedInr, s.monthStats.spendInr)))).catch(() => undefined)
+  }, [id, isNew, navigate, toast])
+
+  const set = (patch: Partial<Spec>) => setSpec((s) => (s ? { ...s, ...patch } : s))
+  const problems = useMemo(() => (spec ? check(spec) : []), [spec])
+
+  const loadForms = async (create = false) => {
+    setBusy(create ? 'form-create' : 'forms')
+    try { setForms((await api.forms(create)).forms); if (create) toast('Lead form created on your Facebook Page.') }
+    catch (e) { toast(serverMissing(e) ? 'The marketing server is not deployed yet, so forms cannot be loaded.' : errorText(e), 'error'); setForms((f) => f ?? []) }
+    finally { setBusy(null) }
+  }
+  useEffect(() => { if (step === 'form' && forms === null) loadForms() }, [step]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (!spec) return <Spinner />
+
+  const save = async (andPush: boolean) => {
+    setBusy(andPush ? 'push' : 'save')
+    try {
+      const r = await api.saveDraft(docId, spec)
+      setDocId(r.id)
+      if (!andPush) { toast(r.problems.length ? 'Draft saved. Some steps still need finishing.' : 'Draft saved.'); if (isNew) navigate(`/admin/marketing/facebook-ads/${r.id}`, { replace: true }); return }
+      if (r.problems.length) { toast(r.problems[0], 'error'); return }
+      await api.push(r.id)
+      toast('Sent to Meta, paused. A super admin can now approve it.')
+      navigate('/admin/marketing/facebook-ads')
+    } catch (e) {
+      toast(serverMissing(e) ? 'The marketing server is not deployed yet (it needs the Blaze plan). Nothing was saved.' : errorText(e), 'error')
+    } finally { setBusy(null) }
+  }
+
+  const upload = async (i: number, f: File | undefined) => {
+    if (!f) return
+    if (!/^image\/(jpeg|png)$/.test(f.type) || f.size > 8 * 1024 * 1024) return toast('Choose a JPG or PNG under 8 MB.', 'error')
+    setBusy(`img-${i}`)
+    try {
+      const r = await api.upload(f.name, await fileToBase64(f))
+      set({ creatives: spec.creatives.map((c, j) => (j === i ? { ...c, imageHash: r.hash, imageUrl: r.url } : c)) })
+      toast('Image uploaded to your Meta ad account.')
+    } catch (e) { toast(serverMissing(e) ? 'The marketing server is not deployed yet.' : errorText(e), 'error') }
+    finally { setBusy(null) }
+  }
+
+  const showPreview = async (index: number, format: string) => {
+    setPreview({ index, format, src: null })
+    try { setPreview({ index, format, src: (await api.preview({ spec, index, format })).src }) }
+    catch (e) { setPreview(null); toast(serverMissing(e) ? 'Previews need the marketing server (after Blaze).' : errorText(e), 'error') }
+  }
+
+  const stepIndex = STEPS.findIndex((s) => s.id === step)
+  const perDay = spec.budgetInr / days(spec)
+  const locked = state === 'ACTIVE' || state === 'ARCHIVED'
+
+  return (
+    <>
+      <p className="mb-3 text-sm"><Link className="text-stone hover:text-ink" to="/admin/marketing/facebook-ads">← All campaigns</Link></p>
+      <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
+        <div className="min-w-0 flex-1 basis-[20rem]">
+          <label htmlFor="c-name" className="text-xs font-medium uppercase tracking-wider text-stone">Campaign name</label>
+          <input id="c-name" className="mt-1 w-full border-0 border-b-2 border-transparent bg-transparent px-0 font-display text-2xl focus:border-clay focus:outline-none focus:ring-0 sm:text-3xl" maxLength={200}
+            value={spec.name} disabled={locked} onChange={(e) => set({ name: e.target.value })} />
+          <p className="text-xs text-stone">Leads campaign · Instant form · {state === 'DRAFT' ? 'Draft' : state === 'READY' ? 'On Meta, paused, waiting for approval. Saving changes turns it back into a draft.' : state}</p>
+        </div>
+        <div className="flex gap-2">
+          <button type="button" className="a-btn" disabled={!!busy || locked} onClick={() => save(false)}>{busy === 'save' ? 'Saving…' : 'Save draft'}</button>
+          <button type="button" className="a-btn-primary" disabled={!!busy || locked || problems.length > 0} title={problems[0]} onClick={() => save(true)}>
+            {busy === 'push' ? 'Sending…' : 'Send to Meta (paused)'}
+          </button>
+        </div>
+      </div>
+      {locked && <p className="mb-4 rounded-2xl bg-sky-50 px-4 py-3 text-sm text-sky-900">This campaign is {state.toLowerCase()}. Pause it (or duplicate it) to make changes.</p>}
+
+      {/* Step bar */}
+      <ol className="mb-6 grid grid-cols-5 gap-2">
+        {STEPS.map((s, i) => {
+          const on = s.id === step
+          const passed = i < stepIndex
+          const todo = passed && s.id !== 'review' && stepTodo(s.id, spec)
+          const done = passed && !todo
+          return (
+            <li key={s.id}>
+              <button type="button" onClick={() => setStep(s.id)} aria-current={on ? 'step' : undefined}
+                className={`flex w-full flex-col items-center gap-1 rounded-2xl px-1 py-3 text-xs font-medium transition sm:flex-row sm:justify-center sm:gap-2 sm:text-sm ${on ? `bg-gradient-to-br text-white shadow-lg ${s.cls}` : done ? 'bg-white text-ink ring-1 ring-emerald-200' : todo ? 'bg-white text-ink ring-1 ring-amber-300' : 'bg-white text-stone ring-1 ring-black/[0.06] hover:text-ink'}`}>
+                <span className={`flex h-7 w-7 items-center justify-center rounded-full ${on ? 'bg-white/25' : done ? 'bg-emerald-500 text-white' : todo ? 'bg-amber-400 font-bold text-white' : 'bg-neutral-100'}`}>
+                  {todo ? <span aria-label="needs finishing">!</span> : <Glyph d={done ? ICON.check : s.d} className="h-4 w-4" />}
+                </span>
+                <span className="text-center leading-tight">{s.label}</span>
+              </button>
+            </li>
+          )
+        })}
+      </ol>
+
+      <fieldset disabled={locked} className="min-w-0">
+        {step === 'audience' && (
+          <Panel title="Who should see the ads?">
+            <p className="text-sm font-medium">Areas</p>
+            <div className="flex flex-wrap gap-2">
+              {AREA_PRESETS.map((a) => {
+                const on = spec.areas.some((x) => x.name === a.name)
+                return (
+                  <button key={a.name} type="button" aria-pressed={on}
+                    onClick={() => set({ areas: on ? spec.areas.filter((x) => x.name !== a.name) : [...spec.areas, a] })}
+                    className={`rounded-full px-3 py-1.5 text-sm font-medium ring-1 ring-inset transition hover:-translate-y-px ${on ? 'bg-sky-600 text-white ring-sky-600 shadow' : 'bg-sky-50 text-sky-800 ring-sky-200'}`}>
+                    {on ? '✓ ' : '+ '}{a.name}
+                  </button>
+                )
+              })}
+            </div>
+            {spec.areas.map((a, i) => (
+              <div key={a.name} className="flex flex-wrap items-center gap-3 rounded-2xl bg-sky-50/60 px-4 py-3">
+                <span className="min-w-[12rem] flex-1 text-sm font-medium">{a.name}</span>
+                <label className="flex items-center gap-2 text-sm text-stone" htmlFor={`r-${i}`}>Radius
+                  <input id={`r-${i}`} type="range" min={1} max={50} value={a.radiusKm} className="w-40 accent-sky-600"
+                    onChange={(e) => set({ areas: spec.areas.map((x, j) => (j === i ? { ...x, radiusKm: Number(e.target.value) } : x)) })} />
+                  <strong className="w-12 text-ink">{a.radiusKm} km</strong>
+                </label>
+              </div>
+            ))}
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="rounded-2xl bg-neutral-50 p-4">
+                <p className="text-sm font-medium">Ages <strong className="ml-1 text-indigo-700">{spec.ageMin}–{spec.ageMax}</strong></p>
+                <label className="mt-2 flex items-center gap-2 text-xs text-stone">From
+                  <input type="range" min={18} max={65} value={spec.ageMin} className="flex-1 accent-indigo-600" onChange={(e) => set({ ageMin: Math.min(Number(e.target.value), spec.ageMax) })} /></label>
+                <label className="mt-1 flex items-center gap-2 text-xs text-stone">To
+                  <input type="range" min={18} max={65} value={spec.ageMax} className="flex-1 accent-indigo-600" onChange={(e) => set({ ageMax: Math.max(Number(e.target.value), spec.ageMin) })} /></label>
+                <p className="mt-2 text-[0.72rem] text-stone">Kept exactly as chosen: Meta's automatic audience widening is switched off.</p>
+              </div>
+              <div className="rounded-2xl bg-neutral-50 p-4">
+                <p className="text-sm font-medium">Show on</p>
+                <div className="mt-2 flex gap-2">
+                  {([['facebook', 'Facebook', 'bg-blue-600 ring-blue-600', 'bg-blue-50 text-blue-700 ring-blue-200'], ['instagram', 'Instagram', 'bg-gradient-to-r from-fuchsia-500 to-orange-400 ring-transparent', 'bg-pink-50 text-pink-700 ring-pink-200']] as const).map(([k, label, on, off]) => (
+                    <button key={k} type="button" aria-pressed={spec[k]} onClick={() => set({ [k]: !spec[k] } as Partial<Spec>)}
+                      className={`flex-1 rounded-xl px-3 py-3 text-sm font-semibold ring-1 ring-inset transition ${spec[k] ? `${on} text-white shadow` : off}`}>{spec[k] ? '✓ ' : ''}{label}</button>
+                  ))}
+                </div>
+                <p className="mt-2 text-[0.72rem] text-stone">Meta places the ads in feeds, stories and reels on the chosen apps.</p>
+              </div>
+            </div>
+            <Next onClick={() => setStep('budget')} />
+          </Panel>
+        )}
+
+        {step === 'budget' && (
+          <Panel title="How much, and for how long?">
+            <div className="grid gap-4 lg:grid-cols-2">
+              <div className="rounded-2xl bg-gradient-to-br from-amber-50 to-orange-50 p-5">
+                <label htmlFor="c-budget" className="text-sm font-medium">Total budget for this campaign</label>
+                <div className="mt-2 flex items-center gap-2">
+                  <span className="font-display text-3xl text-amber-900">₹</span>
+                  <input id="c-budget" type="number" min={100} step={100} inputMode="numeric" className="a-input max-w-[10rem] text-xl font-semibold"
+                    value={spec.budgetInr} onChange={(e) => set({ budgetInr: Math.max(0, Number(e.target.value)) })} />
+                </div>
+                <div className="mt-3 flex flex-wrap gap-1.5">
+                  {[500, 1000, 1500, 2000].map((v) => (
+                    <button key={v} type="button" onClick={() => set({ budgetInr: v })}
+                      className={`rounded-full px-3 py-1 text-sm font-medium ring-1 ring-inset ${spec.budgetInr === v ? 'bg-amber-500 text-white ring-amber-500' : 'bg-white text-amber-900 ring-amber-200'}`}>{inr(v)}</button>
+                  ))}
+                </div>
+                <p className="mt-3 text-sm text-amber-900">About <strong>{inr(Math.round(perDay))}</strong> a day over {days(spec)} days. Meta never spends more than the total.</p>
+                {freeInr !== null && (
+                  <p className={`mt-2 text-xs ${spec.budgetInr > freeInr ? 'font-semibold text-red-700' : 'text-stone'}`}>
+                    {inr(freeInr)} of this month's ad budget is free to approve.{spec.budgetInr > freeInr ? ' This budget is more than that, so it cannot be approved this month.' : ''}
+                  </p>
+                )}
+              </div>
+              <div className="rounded-2xl bg-neutral-50 p-5">
+                <p className="text-sm font-medium">Dates</p>
+                <div className="mt-2 grid grid-cols-2 gap-3">
+                  <label className="text-xs text-stone">Start<input type="date" className="a-input mt-1" value={dateVal(spec.startAt)} onChange={(e) => e.target.value && set({ startAt: fromDate(e.target.value) })} /></label>
+                  <label className="text-xs text-stone">End<input type="date" className="a-input mt-1" value={dateVal(spec.endAt)} onChange={(e) => e.target.value && set({ endAt: fromDate(e.target.value, true) })} /></label>
+                </div>
+                <div className="mt-3 flex flex-wrap gap-1.5">
+                  {[['2 weeks', 14], ['30 days', 30]].map(([l, n]) => (
+                    <button key={l} type="button" className="rounded-full bg-white px-3 py-1 text-sm ring-1 ring-black/[0.08] hover:ring-black/20"
+                      onClick={() => { const s = new Date(); s.setDate(s.getDate() + 1); s.setHours(0, 0, 0, 0); set({ startAt: s.getTime(), endAt: s.getTime() + (n as number) * 86400000 - 60000 }) }}>{l} from tomorrow</button>
+                  ))}
+                  <button type="button" className="rounded-full bg-white px-3 py-1 text-sm ring-1 ring-black/[0.08] hover:ring-black/20"
+                    onClick={() => { const n = new Date(); const s = new Date(n.getFullYear(), n.getMonth(), n.getDate() + 1); set({ startAt: s.getTime(), endAt: new Date(n.getFullYear(), n.getMonth() + 1, 0, 23, 59).getTime() }) }}>Rest of this month</button>
+                </div>
+                <p className="mt-3 text-[0.72rem] text-stone">Nothing runs on these dates until a super admin approves the campaign.</p>
+              </div>
+            </div>
+            <Next onClick={() => setStep('ads')} />
+          </Panel>
+        )}
+
+        {step === 'ads' && (
+          <Panel title="The ads people will see">
+            <div className="grid gap-4 xl:grid-cols-2">
+              {spec.creatives.map((c, i) => {
+                const upd = (patch: Partial<typeof c>) => set({ creatives: spec.creatives.map((x, j) => (j === i ? { ...x, ...patch } : x)) })
+                return (
+                  <div key={i} className="overflow-hidden rounded-2xl ring-1 ring-black/[0.08]">
+                    <div className="flex items-center justify-between bg-gradient-to-r from-fuchsia-600 to-pink-500 px-4 py-2 text-white">
+                      <input aria-label={`Ad ${i + 1} name`} className="min-w-0 flex-1 border-0 bg-transparent p-0 font-semibold text-white placeholder:text-white/70 focus:ring-0" value={c.name} maxLength={80} onChange={(e) => upd({ name: e.target.value })} />
+                      {spec.creatives.length > 1 && <button type="button" className="text-xs text-white/85 hover:text-white" onClick={() => set({ creatives: spec.creatives.filter((_, j) => j !== i) })}>Remove</button>}
+                    </div>
+                    <div className="grid gap-3 p-4 sm:grid-cols-[9rem_1fr]">
+                      <label className={`group relative flex aspect-square cursor-pointer flex-col items-center justify-center overflow-hidden rounded-xl border-2 border-dashed text-center text-xs transition ${c.imageUrl ? 'border-transparent' : 'border-fuchsia-200 bg-fuchsia-50 text-fuchsia-800 hover:border-fuchsia-400'}`}>
+                        {c.imageUrl ? <img src={c.imageUrl} alt="" className="absolute inset-0 h-full w-full object-cover" /> : <><Glyph d={ICON.plus} className="mb-1 h-6 w-6" />Upload image<br /><span className="text-[0.65rem] opacity-70">JPG/PNG, 1080 px+</span></>}
+                        {busy === `img-${i}` && <span className="absolute inset-0 flex items-center justify-center bg-white/70">Uploading…</span>}
+                        {c.imageUrl && <span className="absolute inset-x-0 bottom-0 bg-black/50 py-1 text-[0.65rem] text-white opacity-0 transition group-hover:opacity-100">Change image</span>}
+                        <input type="file" accept="image/jpeg,image/png" className="sr-only" onChange={(e) => upload(i, e.target.files?.[0])} />
+                      </label>
+                      <div className="space-y-2">
+                        <Field label="Headline" count={`${c.headline.length}/40`} warn={c.headline.length > 40}>
+                          <input className="a-input" maxLength={255} value={c.headline} onChange={(e) => upd({ headline: e.target.value })} />
+                        </Field>
+                        <Field label="Button">
+                          <select className="a-input" value={c.cta} onChange={(e) => upd({ cta: e.target.value as Cta })}>
+                            {(Object.keys(CTA_LABEL) as Cta[]).map((k) => <option key={k} value={k}>{CTA_LABEL[k]}</option>)}
+                          </select>
+                        </Field>
+                      </div>
+                      <div className="sm:col-span-2 space-y-2">
+                        <Field label="Main text" count={`${c.primaryText.length} characters · first 125 show before "See more"`}>
+                          <textarea className="a-input min-h-[160px]" maxLength={2200} value={c.primaryText} onChange={(e) => upd({ primaryText: e.target.value })} />
+                        </Field>
+                        <Field label="Description (optional)">
+                          <input className="a-input" maxLength={255} value={c.description} onChange={(e) => upd({ description: e.target.value })} />
+                        </Field>
+                      </div>
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+            {spec.creatives.length < 5 && (
+              <button type="button" className="a-btn" onClick={() => set({ creatives: [...spec.creatives, { ...spec.creatives[0], name: `Ad ${spec.creatives.length + 1}`, imageHash: '', imageUrl: '' }] })}>
+                <Glyph d={ICON.plus} className="h-4 w-4" />Add another ad
+              </button>
+            )}
+            <p className="text-xs text-stone">AI-written headlines and text arrive with the AI marketing assistant (Phase 5). Images can come from the AI image studio (Phase 6) or your project photos.</p>
+            <Next onClick={() => setStep('form')} />
+          </Panel>
+        )}
+
+        {step === 'form' && (
+          <Panel title="The form people fill in">
+            <p className="text-sm text-stone">When someone taps the button, Meta opens this form inside Facebook or Instagram. Their answers come into the Lead CRM automatically.</p>
+            {forms === null || busy === 'forms' ? <Spinner /> : (
+              <div className="grid gap-2 sm:grid-cols-2">
+                {forms.map((f) => {
+                  const on = spec.leadFormId === f.id
+                  return (
+                    <button key={f.id} type="button" onClick={() => set({ leadFormId: f.id, leadFormName: f.name })} aria-pressed={on}
+                      className={`rounded-2xl p-4 text-left ring-1 ring-inset transition hover:-translate-y-px ${on ? 'bg-violet-600 text-white ring-violet-600 shadow-lg' : 'bg-white ring-black/[0.08]'}`}>
+                      <p className="font-semibold">{on ? '✓ ' : ''}{f.name}</p>
+                      <p className={`text-xs ${on ? 'text-white/85' : 'text-stone'}`}>{f.status === 'ACTIVE' ? 'Active' : f.status} · {f.leads} leads so far</p>
+                    </button>
+                  )
+                })}
+                {!forms.length && <p className="text-sm text-stone">No lead forms on your Page yet.</p>}
+              </div>
+            )}
+            <div className="rounded-2xl bg-violet-50 p-4">
+              <p className="text-sm font-semibold text-violet-900">PRDS standard form</p>
+              <p className="mt-1 text-xs text-violet-900/80">Name, phone, email, city, service needed, plot size, budget and start time. Links to your privacy policy. Creating it is free.</p>
+              {admin
+                ? <button type="button" className="a-btn mt-3" disabled={busy === 'form-create'} onClick={() => loadForms(true)}>{busy === 'form-create' ? 'Creating…' : 'Create this form on my Page'}</button>
+                : <p className="mt-2 text-xs text-stone">An admin can create it.</p>}
+            </div>
+            <Next onClick={() => setStep('review')} />
+          </Panel>
+        )}
+
+        {step === 'review' && (
+          <Panel title="Check and send">
+            {problems.length > 0 ? (
+              <ul className="space-y-1 rounded-2xl bg-amber-50 p-4 text-sm text-amber-900">
+                {problems.map((p) => <li key={p}>• {p}</li>)}
+              </ul>
+            ) : <p className="rounded-2xl bg-emerald-50 p-4 text-sm font-medium text-emerald-900">Everything is ready. Sending creates the campaign on Meta, paused. It spends nothing until a super admin approves it.</p>}
+            <dl className="grid gap-2 text-sm sm:grid-cols-2 lg:grid-cols-4">
+              {[
+                ['Areas', spec.areas.map((a) => `${a.name} (${a.radiusKm} km)`).join(', ') || '—'],
+                ['People', `Ages ${spec.ageMin}–${spec.ageMax} · ${[spec.facebook && 'Facebook', spec.instagram && 'Instagram'].filter(Boolean).join(' + ')}`],
+                ['Budget', `${inr(spec.budgetInr)} total · about ${inr(Math.round(perDay))}/day`],
+                ['Dates', `${new Date(spec.startAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })} – ${new Date(spec.endAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}`],
+                ['Ads', `${spec.creatives.length} (${spec.creatives.filter((c) => c.imageHash).length} with images)`],
+                ['Lead form', spec.leadFormName || '—'],
+              ].map(([k, v]) => <div key={k} className="rounded-xl bg-neutral-50 px-3 py-2"><dt className="text-[0.7rem] uppercase tracking-wider text-stone">{k}</dt><dd>{v}</dd></div>)}
+            </dl>
+            <div>
+              <p className="mb-2 text-sm font-medium">Meta's preview</p>
+              <div className="flex flex-wrap gap-2">
+                {spec.creatives.map((c, i) => [['MOBILE_FEED_STANDARD', 'Facebook feed'], ['INSTAGRAM_STANDARD', 'Instagram feed'], ['INSTAGRAM_STORY', 'Instagram story']].map(([f, l]) => (
+                  <button key={`${i}-${f}`} type="button" disabled={!c.imageHash} onClick={() => showPreview(i, f)}
+                    className={`rounded-full px-3 py-1 text-xs font-medium ring-1 ring-inset disabled:opacity-40 ${preview?.index === i && preview.format === f ? 'bg-ink text-white ring-ink' : 'bg-white ring-black/[0.08]'}`}>{c.name}: {l}</button>
+                )))}
+              </div>
+              {preview && (
+                <div className="mt-3 flex justify-center rounded-2xl bg-neutral-100 p-4">
+                  {preview.src ? <iframe title="Ad preview" src={preview.src} className="h-[640px] w-[360px] rounded-xl bg-white" sandbox="allow-scripts allow-same-origin" /> : <Spinner />}
+                </div>
+              )}
+            </div>
+            <div className="flex flex-wrap justify-end gap-2">
+              <button type="button" className="a-btn" disabled={!!busy} onClick={() => save(false)}>Save draft</button>
+              <button type="button" className="a-btn-primary" disabled={!!busy || problems.length > 0} onClick={() => save(true)}>{busy === 'push' ? 'Sending…' : 'Send to Meta (paused)'}</button>
+            </div>
+          </Panel>
+        )}
+      </fieldset>
+    </>
+  )
+}
+
+function Panel({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="space-y-4 rounded-3xl bg-white p-5 shadow-[0_1px_3px_rgba(0,0,0,0.05)] ring-1 ring-black/[0.05] sm:p-7">
+      <h2 className="text-lg font-semibold">{title}</h2>
+      {children}
+    </section>
+  )
+}
+
+function Field({ label, count, warn, children }: { label: string; count?: string; warn?: boolean; children: ReactNode }) {
+  return (
+    <label className="block text-sm">
+      <span className="mb-1 flex justify-between gap-2 font-medium">{label}{count && <span className={`text-[0.7rem] font-normal ${warn ? 'text-amber-700' : 'text-stone'}`}>{count}</span>}</span>
+      {children}
+    </label>
+  )
+}
+
+const Next = ({ onClick }: { onClick: () => void }) => (
+  <div className="flex justify-end"><button type="button" className="a-btn-primary" onClick={onClick}>Next<Glyph d={ICON.arrow} className="h-4 w-4" /></button></div>
+)
+
+/** Same checks as the server (functions/src/metaCore.ts validateSpec), so problems show while editing. */
+/** True when a step still has something to finish (drives the amber "!" in the step bar). */
+function stepTodo(id: Step, s: Spec): boolean {
+  if (id === 'audience') return !s.areas.length || (!s.facebook && !s.instagram)
+  if (id === 'budget') return !(s.budgetInr >= 100) || !(s.endAt > s.startAt) || s.endAt - s.startAt > 92 * 86400000 || s.endAt < Date.now()
+  if (id === 'ads') return !s.creatives.length || s.creatives.some((c) => !c.imageHash || !c.primaryText.trim() || !c.headline.trim())
+  if (id === 'form') return !s.leadFormId
+  return false
+}
+
+function check(s: Spec): string[] {
+  const p: string[] = []
+  if (!s.name.trim()) p.push('Give the campaign a name.')
+  if (!s.areas.length) p.push('Choose at least one area.')
+  if (!s.facebook && !s.instagram) p.push('Show the ads on Facebook, Instagram or both.')
+  if (!(s.budgetInr >= 100)) p.push('The budget must be at least ₹100.')
+  if (!(s.endAt > s.startAt)) p.push('The end date must be after the start date.')
+  else if (s.endAt - s.startAt > 92 * 86400000) p.push('Run the campaign for at most three months at a time.')
+  if (s.endAt < Date.now()) p.push('The end date has already passed.')
+  if (!s.creatives.length) p.push('Add at least one ad (image and text).')
+  s.creatives.forEach((c, i) => {
+    if (!c.imageHash) p.push(`Ad ${i + 1} needs an image.`)
+    if (!c.primaryText.trim()) p.push(`Ad ${i + 1} needs its main text.`)
+    if (!c.headline.trim()) p.push(`Ad ${i + 1} needs a headline.`)
+  })
+  if (!s.leadFormId) p.push('Choose the lead form.')
+  return p
+}

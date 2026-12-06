@@ -3,6 +3,7 @@
 //  - campaign details saved just after the enquiry are added to that lead;
 //  - once a day, in-app reminders for follow-ups due and leads not contacted within 24 hours.
 // Nothing here sends a message to a customer, rejects a lead or deletes anything.
+import './init.js'
 import { getFirestore, FieldValue, Timestamp, type Transaction } from 'firebase-admin/firestore'
 import { onDocumentCreated } from 'firebase-functions/firestore'
 import { onSchedule } from 'firebase-functions/scheduler'
@@ -11,7 +12,7 @@ import { cleanAttribution, istDay, leadCode, leadFromEnquiry, remindersFor, sour
 
 const SYSTEM = { by: 'system', byName: 'Website' }
 
-async function nextNumber(tx: Transaction): Promise<number> {
+export async function nextNumber(tx: Transaction): Promise<number> {
   const ref = getFirestore().doc('marketingCounters/leads')
   const snap = await tx.get(ref)
   const n = snap.exists ? Number(snap.get('next')) || 1 : 1
@@ -20,7 +21,7 @@ async function nextNumber(tx: Transaction): Promise<number> {
 }
 
 /** The earliest other lead with the same phone (10 digits) or email. Flags only; never merges. */
-async function findDuplicate(phoneKey: string, emailKey: string): Promise<string | null> {
+export async function findDuplicate(phoneKey: string, emailKey: string): Promise<string | null> {
   const col = getFirestore().collection('marketingLeads')
   const found: { id: string; n: number }[] = []
   if (phoneKey.length >= 10) (await col.where('phoneKey', '==', phoneKey).limit(5).get()).forEach((d) => found.push({ id: d.id, n: Number(d.get('leadNumber')) }))
