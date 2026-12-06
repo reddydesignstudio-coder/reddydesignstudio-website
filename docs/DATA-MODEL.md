@@ -39,6 +39,13 @@ Roles come from the optional `role` field on `admins/{uid}` (`super_admin`, `adm
 | `marketingMetaState/summary` | This month's Meta spend and results, committed budget, live campaign count | Same as campaigns | Server only |
 | `marketingMetaState/leads` | Internal cursor for the lead-form poll | Same as campaigns | Server only |
 | `marketingLeadLinks/meta-{leadId}` | Which CRM lead a Meta lead became (each only once) | As other lead links | Server only |
+| `marketingLeads/{id}.ai` | AI rating suggestion: `temperature`, `score`, `reasons`, `askNext`, `model`, `applied` | As the lead | Server only (rules keep it unchanged on browser edits) |
+| `marketingAssistantChats/{id}` | A person's chat: `uid`, `title`, `turns`, `costInr`; `messages/{id}` holds what is shown | Only the person who started it (team roles) | Server only |
+| `marketingAssistantChats/{id}/private/history` | Claude's full transcript (append-only) | Nobody | Server only |
+| `marketingIdeas/{id}` | Idea library: `kind` (post, reel, story, image, ad, festival), `platforms`, `title`, `caption`, `hashtags`, `visualBrief`, `aspectRatio`, `suggestedDate`, `status` (suggested, approved, rejected) | `super_admin`, `admin`, `marketing`, `viewer` | Server only (decisions through a Cloud Function) |
+| `marketingReports/{id}` | Reports and plans written by the assistant (`markdown`, `status: draft`) | Same as ideas | Server only |
+| `marketingSettings/assistant` | `autoQualify` (rate new leads automatically) | Every admin role | `super_admin`, `admin` |
+| `marketingAssistantUsage/{uid-hour}` | Messages per person per hour (rate limit) | Nobody | Server only |
 
 ## Field details
 

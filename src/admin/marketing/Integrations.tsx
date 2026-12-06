@@ -6,6 +6,7 @@ import { Badge, Card, FieldWrap, PageTitle, Spinner, errorText, useConfirm, useT
 import { callServer, serverMissing, type BudgetStatus, type IntegrationStatus } from './server'
 import { formatDateTime, inr } from './format'
 import MetaCard from './ads/MetaCard'
+import AssistantSettingsCard from './assistant/SettingsCard'
 
 /** Shown when the marketing server is not deployed yet. Mirrors functions/src/config.ts. */
 const CATALOGUE: Omit<IntegrationStatus, 'status' | 'account' | 'lastTestedAt' | 'lastError'>[] = [
@@ -82,7 +83,9 @@ export default function Integrations() {
   const test = async (id: string) => {
     setTesting(id)
     try {
-      const r = await callServer<{ id: string }, { ok: boolean; message: string }>('marketingTestIntegration', { id })
+      const r = id === 'claude'
+        ? await callServer<void, { ok: boolean; message: string }>('marketingClaudeTest')
+        : await callServer<{ id: string }, { ok: boolean; message: string }>('marketingTestIntegration', { id })
       toast(r.message, r.ok ? 'ok' : 'error')
       await loadStatus()
     } catch (e) {
@@ -141,7 +144,7 @@ export default function Integrations() {
               </div>
               <div className="flex shrink-0 items-center gap-2">
                 <Badge tone={TONE[i.status]}>{LABEL[i.status]}</Badge>
-                {canTest && i.phase <= 2 && (
+                {canTest && (i.phase <= 2 || i.id === 'claude') && (
                   <button type="button" className="a-btn" disabled={offline || testing === i.id} onClick={() => test(i.id)}>
                     {testing === i.id ? 'Testing…' : 'Test connection'}
                   </button>
@@ -153,6 +156,7 @@ export default function Integrations() {
       </Card>
 
       {role !== 'marketing' && role !== 'viewer' && <MetaCard offline={offline} onTested={loadStatus} />}
+      {canTest && <AssistantSettingsCard />}
 
       <Card
         title="Monthly spending limits"

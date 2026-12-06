@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { Badge, Card, FieldWrap, Spinner, errorText, useToast } from '../../components/ui'
 import { formatDateTime } from '../format'
+import { api as aiApi } from '../assistant/data'
+import { serverMissing } from '../server'
 import { getLead, isLeadManager, listActivities, listAssignees, updateLead } from './data'
 import { SOURCES, STATUSES, TEMPERATURES, leadCode, statusLabel, type Activity, type Lead, type LeadStatus, type Temperature } from './model'
 import { dateInput, fromDateInput, shortDate, useActor } from './shared'
@@ -19,6 +21,7 @@ const ACT: Record<Activity['type'], { d: string; cls: string }> = {
   contacted: { d: ICON.phone, cls: 'bg-teal-600' },
   edited: { d: ICON.edit, cls: 'bg-stone' },
   duplicate: { d: ICON.copy, cls: 'bg-orange-500' },
+  ai: { d: 'M12 3v4m0 10v4M3 12h4m10 0h4M6 6l2.5 2.5m7 7L18 18M6 18l2.5-2.5m7-7L18 6', cls: 'bg-gradient-to-br from-indigo-500 to-fuchsia-500' },
 }
 
 const DETAILS: { key: keyof Lead; label: string; max: number; long?: boolean }[] = [
@@ -213,6 +216,9 @@ export default function LeadDetail() {
                 })}
               </div>
             </div>
+            <AiRating lead={lead} busy={busy} canAsk={isLeadManager(actor.role)}
+              onUse={(t) => save({ temperature: t }, { type: 'edited', text: `Rating set to ${t.toLowerCase()} (AI suggestion accepted).` })}
+              onAsked={() => load().catch(() => undefined)} />
             <div className="grid gap-4 sm:grid-cols-2">
               <FieldWrap id="ld-follow" label="Next follow-up" help={lead.followUpAt ? `${shortDate(lead.followUpAt)} (${relDay(lead.followUpAt)})` : 'None set'}>
                 <input id="ld-follow" type="date" className="a-input" disabled={busy} defaultValue={dateInput(lead.followUpAt)} key={lead.followUpAt ?? 'none'}
@@ -337,5 +343,48 @@ export default function LeadDetail() {
         </div>
       </div>
     </>
+  )
+}
+
+/** The AI's suggested rating, with reasons and questions for the first call. The team's own rating always wins. */
+function AiRating({ lead, busy, canAsk, onUse, onAsked }: { lead: Lead; busy: boolean; canAsk: boolean; onUse: (t: Temperature) => void; onAsked: () => void }) {
+  const toast = useToast()
+  const [asking, setAsking] = useState(false)
+  const ai = lead.ai
+  const ask = async () => {
+    setAsking(true)
+    try { const r = await aiApi.qualify(lead.id); toast(`AI suggests ${r.temperature}.`); onAsked() }
+    catch (e) { toast(serverMissing(e) ? 'AI rating needs the marketing server and Claude key (after Blaze).' : errorText(e), 'error') }
+    finally { setAsking(false) }
+  }
+  if (!ai) {
+    return canAsk ? (
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-gradient-to-r from-indigo-50 to-fuchsia-50 px-4 py-3 text-sm">
+        <span className="text-ink/80">No AI rating yet.</span>
+        <button type="button" className="a-btn" disabled={asking} onClick={ask}>{asking ? 'Asking…' : 'Ask AI to rate'}</button>
+      </div>
+    ) : null
+  }
+  const st = tempStyle(ai.temperature)
+  return (
+    <div className="rounded-2xl bg-gradient-to-br from-indigo-50 via-white to-fuchsia-50 p-4 ring-1 ring-indigo-100">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="flex items-center gap-2 text-sm font-medium">
+          <span className="rounded-full bg-gradient-to-r from-indigo-500 to-fuchsia-500 px-2 py-0.5 text-[0.7rem] font-semibold uppercase tracking-wider text-white">AI</span>
+          Suggests <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ring-inset ${st.cls}`}>{st.icon} {st.label}</span>
+          <span className="text-xs text-stone">{ai.score}/100</span>
+        </p>
+        <div className="flex gap-2">
+          {lead.temperature !== ai.temperature && <button type="button" className="a-btn" disabled={busy} onClick={() => onUse(ai.temperature)}>Use this rating</button>}
+          {canAsk && <button type="button" className="text-sm text-stone hover:text-ink" disabled={asking} onClick={ask}>{asking ? 'Asking…' : 'Ask again'}</button>}
+        </div>
+      </div>
+      <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-black/[0.06]"><div className="h-full rounded-full bg-gradient-to-r from-sky-400 via-amber-400 to-rose-500" style={{ width: `${ai.score}%` }} /></div>
+      <div className="mt-3 grid gap-3 text-sm sm:grid-cols-2">
+        {ai.reasons.length > 0 && <div><p className="text-xs font-medium text-stone">Why</p><ul className="mt-1 list-disc space-y-0.5 pl-4">{ai.reasons.map((r) => <li key={r}>{r}</li>)}</ul></div>}
+        {ai.askNext.length > 0 && <div><p className="text-xs font-medium text-stone">Ask on the first call</p><ul className="mt-1 list-disc space-y-0.5 pl-4">{ai.askNext.map((r) => <li key={r}>{r}</li>)}</ul></div>}
+      </div>
+      <p className="mt-2 text-xs text-stone">A suggestion only. The AI never rejects or closes a lead; your rating above is the one that counts.</p>
+    </div>
   )
 }
