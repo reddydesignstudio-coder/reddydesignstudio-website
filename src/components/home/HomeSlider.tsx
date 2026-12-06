@@ -29,7 +29,7 @@ interface Transition {
 
 /**
  * Full-screen home slider: one photo at a time behind a large outlined circle, the project
- * name in the middle, an "All Works" button on the circle and a ring that fills as the slide plays.
+ * name in the middle, an "All Projects" button on the circle and a ring that fills as the slide plays.
  * Slides change with a water ripple that spreads from the centre (a quick fade when motion is reduced).
  */
 export function HomeSlider({ slides, tagline, quote, quoteAuthor, social, showAllWorks }: { slides: Slide[]; tagline: string; quote: string; quoteAuthor: string; social: SocialLink[]; showAllWorks: boolean }) {
@@ -131,7 +131,7 @@ export function HomeSlider({ slides, tagline, quote, quoteAuthor, social, showAl
         </p>
       </div>
 
-      {/* The circle, the title and the All Works button */}
+      {/* The circle, the title and the All Projects button */}
       <div className="absolute inset-0 flex items-center justify-center pt-[7svh]">
         <div className="relative aspect-square w-[min(84vw,68svh)]">
           {/* One line, drawn by hand each time a new slide comes in */}
@@ -148,14 +148,14 @@ export function HomeSlider({ slides, tagline, quote, quoteAuthor, social, showAl
           {showAllWorks && (
             <Link
               to="/projects"
-              className="all-works absolute left-[15%] top-[70%] flex h-[96px] w-[96px] -translate-x-1/2 items-center justify-center rounded-full text-[0.8rem] sm:left-[6%] sm:h-[118px] sm:w-[118px] sm:text-sm"
+              className="all-works absolute left-[15%] top-[70%] flex h-[96px] w-[96px] -translate-x-1/2 items-center justify-center whitespace-nowrap rounded-full text-[0.7rem] sm:left-[6%] sm:h-[118px] sm:w-[118px] sm:text-[0.8rem]"
               {...stop}
             >
               <svg viewBox="0 0 100 100" className="absolute inset-0 h-full w-full overflow-visible" aria-hidden="true">
                 <path d={WORKS_RING_1} pathLength={1} fill="none" stroke="#C8705A" strokeWidth="1.7" strokeLinecap="round" className="hand-draw" style={{ ['--draw' as string]: '1.1s', ['--delay' as string]: '0.6s' }} />
                 <path d={WORKS_RING_2} pathLength={1} fill="none" stroke="#C8705A" strokeWidth="1.1" strokeLinecap="round" className="hand-draw" style={{ ['--draw' as string]: '1s', ['--delay' as string]: '1.4s' }} />
               </svg>
-              <span className="relative">All Works</span>
+              <span className="relative">All Projects</span>
             </Link>
           )}
         </div>

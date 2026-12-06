@@ -6,6 +6,7 @@ import { DEFAULT_ABOUT, DEFAULT_HOME } from '../lib/defaults'
 import { paragraphs } from '../lib/format'
 import { useSeo } from '../lib/seo'
 import { Loading } from '../components/ui/Bits'
+import { AwardBadge, isAward } from '../components/about/AwardBadge'
 import { Reveal } from '../components/ui/Reveal'
 import { CircularProcess } from '../components/about/CircularProcess'
 import { TestimonialsSection } from '../components/home/TestimonialsSection'
@@ -83,7 +84,10 @@ export default function About() {
               <dl className="mt-6 grid grid-cols-2 gap-x-8 gap-y-7">
                 {c.stats.map((st, i) => (
                   <div key={i} className="border-t border-bone/20 pt-4">
-                    <dt className="font-display text-3xl font-light sm:text-4xl">{st.title}</dt>
+                    <dt className="flex items-center gap-3 font-display text-3xl font-light sm:text-4xl">
+                      {isAward(st.title, st.description) && <AwardBadge className="h-11 w-11 shrink-0 text-[#C8A26B] sm:h-12 sm:w-12" />}
+                      <span>{st.title}</span>
+                    </dt>
                     <dd className="mt-2 text-[0.7rem] uppercase leading-relaxed tracking-[0.14em] text-bone/70">{st.description}</dd>
                   </div>
                 ))}

@@ -3,6 +3,7 @@ import type { ProcessStage } from '../../lib/types'
 import { useReducedMotion } from '../../hooks/useReducedMotion'
 import { handCircle } from '../../lib/handDrawn'
 import { Reveal } from '../ui/Reveal'
+import { StageSketch } from './StageSketch'
 
 const STEP_MS = 3600
 const R = 46
@@ -75,12 +76,14 @@ export function CircularProcess({ heading, intro, stages }: { heading: string; i
 
           {/* The active stage, in the middle */}
           <div className="absolute inset-[16%] flex flex-col items-center justify-center text-center" aria-live="polite">
-            <div key={active} className="process-in">
-              <p className="font-display text-6xl font-light tabular-nums sm:text-7xl" style={{ color: CLAY }}>
+            <div key={active} className="process-in flex flex-col items-center">
+              {/* A small sketch of what happens at this stage, drawn line by line */}
+              <StageSketch title={stage.title} index={active} className="h-12 w-12 text-bone/90 sm:h-20 sm:w-20" />
+              <p className="mt-1 font-display text-4xl font-light tabular-nums sm:text-5xl" style={{ color: CLAY }}>
                 {String(active + 1).padStart(2, '0')}
               </p>
-              <h3 className="mt-2 text-lg leading-snug sm:text-2xl">{stage.title}</h3>
-              <p className="mx-auto mt-2 line-clamp-4 max-w-[17rem] text-[0.8rem] leading-relaxed text-bone/65 sm:text-sm">{stage.description}</p>
+              <h3 className="mt-1 text-base leading-snug sm:mt-2 sm:text-2xl">{stage.title}</h3>
+              <p className="mx-auto mt-2 line-clamp-3 max-w-[17rem] text-[0.75rem] leading-relaxed text-bone/65 sm:line-clamp-4 sm:text-sm">{stage.description}</p>
             </div>
           </div>
 
