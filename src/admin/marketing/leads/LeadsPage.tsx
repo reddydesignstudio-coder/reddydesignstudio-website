@@ -1,13 +1,16 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
-import { Empty, PageTitle, Spinner, errorText, useToast } from '../../components/ui'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { PageTitle, Spinner, errorText, useToast } from '../../components/ui'
+import Board from './Board'
 import { isLeadManager, listLeads, syncEnquiries, updateLead } from './data'
-import { SOURCES, STATUSES, TEMPERATURES, leadCode, needsAttention, sourceLabel, statusLabel, type Lead, type LeadStatus } from './model'
+import LeadList, { type SortKey } from './LeadList'
+import { Glyph, ICON } from './look'
+import { SOURCES, STATUSES, TEMPERATURES, leadCode, needsAttention, statusLabel, type Lead, type LeadStatus } from './model'
 import NewLead from './NewLead'
-import { AttentionBadge, StatusBadge, downloadLeads, shortDate, useActor } from './shared'
+import Pipeline from './Pipeline'
+import { downloadLeads, useActor } from './shared'
 
 type View = 'table' | 'board'
-type SortKey = 'createdAt' | 'leadNumber' | 'fullName' | 'status' | 'followUpAt'
 
 export default function LeadsPage() {
   const actor = useActor()
@@ -16,13 +19,14 @@ export default function LeadsPage() {
   const [leads, setLeads] = useState<Lead[] | null>(null)
   const [syncing, setSyncing] = useState(false)
   const [adding, setAdding] = useState(false)
-  const [view, setView] = useState<View>(() => (localStorage.getItem('prds-leads-view') as View) || 'table')
+  const [view, setView] = useState<View>(() => (localStorage.getItem('prds-leads-view') as View) || 'board')
   const [q, setQ] = useState('')
   const [status, setStatus] = useState('')
   const [source, setSource] = useState('')
   const [temp, setTemp] = useState('')
   const [owner, setOwner] = useState('')
   const [attention, setAttention] = useState(false)
+  const [hot, setHot] = useState(false)
   const [sort, setSort] = useState<{ key: SortKey; desc: boolean }>({ key: 'createdAt', desc: true })
   const synced = useRef(false)
   const manager = isLeadManager(actor?.role ?? null)
@@ -78,6 +82,7 @@ export default function LeadsPage() {
       if (temp && (l.temperature ?? '') !== (temp === 'none' ? '' : temp)) return false
       if (owner && (owner === 'none' ? l.assignedTo : l.assignedTo !== owner)) return false
       if (attention && !needsAttention(l)) return false
+      if (hot && (l.temperature !== 'HOT' || l.status === 'WON' || l.status === 'LOST')) return false
       if (!words.length) return true
       const hay = [leadCode(l.leadNumber), l.fullName, l.phone, l.email, l.location, l.projectType, l.campaign, l.message, ...(l.services ?? [])].join(' ').toLowerCase()
       return words.every((w) => hay.includes(w))
@@ -90,9 +95,7 @@ export default function LeadsPage() {
       const y = val(b)
       return (typeof x === 'string' ? x.localeCompare(String(y)) : Number(x) - Number(y)) * dir
     })
-  }, [leads, q, status, source, temp, owner, attention, sort])
-
-  const due = useMemo(() => (leads ?? []).filter((l) => needsAttention(l)).length, [leads])
+  }, [leads, q, status, source, temp, owner, attention, hot, sort])
 
   const move = async (lead: Lead, to: LeadStatus) => {
     if (!actor || lead.status === to) return
@@ -100,6 +103,7 @@ export default function LeadsPage() {
     setLeads((ls) => ls!.map((l) => (l.id === lead.id ? { ...l, status: to } : l)))
     try {
       await updateLead(lead, { status: to }, actor, { type: 'status', text: `Status changed from ${statusLabel(lead.status)} to ${statusLabel(to)}.` })
+      toast(to === 'WON' ? `🎉 ${lead.fullName} is won. Congratulations!` : `${lead.fullName} moved to ${statusLabel(to)}.`)
     } catch (e) {
       setLeads(before)
       toast(errorText(e), 'error')
@@ -109,27 +113,23 @@ export default function LeadsPage() {
   if (!actor || !leads) return <Spinner />
 
   const sortBy = (key: SortKey) => setSort((s) => ({ key, desc: s.key === key ? !s.desc : key === 'createdAt' }))
-  const th = (key: SortKey, label: string) => (
-    <th scope="col" className="px-3 py-2 text-left font-medium" aria-sort={sort.key === key ? (sort.desc ? 'descending' : 'ascending') : 'none'}>
-      <button type="button" className="hover:underline" onClick={() => sortBy(key)}>
-        {label}{sort.key === key ? (sort.desc ? ' ↓' : ' ↑') : ''}
-      </button>
-    </th>
-  )
+  const filtered = !!(q || status || source || temp || owner || attention || hot)
+  const clear = () => { setQ(''); setStatus(''); setSource(''); setTemp(''); setOwner(''); setAttention(false); setHot(false) }
+  const sel = (on: boolean) => `a-input w-auto min-w-0 cursor-pointer pr-8 ${on ? 'border-clay bg-clay/5 font-medium text-clay' : ''}`
 
   return (
-    <>
+    <div className="space-y-0">
       <PageTitle
         title="Leads"
         intro={manager
-          ? 'Every enquiry in one place. Website enquiries are brought in automatically when you open this page; leads are never rejected or deleted automatically.'
+          ? 'Every enquiry in one place. Website enquiries come in automatically when you open this page. Leads are never rejected or deleted automatically.'
           : 'The leads assigned to you.'}
         actions={
           <>
-            <button type="button" className="a-btn-primary" onClick={() => setAdding(true)}>Add lead</button>
+            <button type="button" className="a-btn-primary" onClick={() => setAdding(true)}><Glyph d={ICON.plus} className="h-4 w-4" />Add lead</button>
             {manager && (
               <button type="button" className="a-btn" disabled={syncing} onClick={() => sync(leads, false)}>
-                {syncing ? 'Checking enquiries…' : 'Bring in website enquiries'}
+                <span className={syncing ? 'animate-spin' : ''} aria-hidden="true">↻</span>{syncing ? 'Checking…' : 'Bring in website enquiries'}
               </button>
             )}
             <button type="button" className="a-btn" disabled={!shown.length} onClick={() => downloadLeads(shown)}>Download for Excel</button>
@@ -137,143 +137,74 @@ export default function LeadsPage() {
         }
       />
 
-      {due > 0 && (
-        <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-5 py-4 text-sm text-amber-900">
-          <p><strong>{due}</strong> {due === 1 ? 'lead needs' : 'leads need'} attention: a follow-up is due, or a new lead has not been contacted for 24 hours.</p>
-          <button type="button" className="a-btn" onClick={() => setAttention((a) => !a)}>{attention ? 'Show all leads' : 'Show only these'}</button>
-        </div>
-      )}
+      <Pipeline leads={leads} status={status} onStatus={setStatus}
+        attention={attention} onAttention={() => setAttention((a) => !a)} hot={hot} onHot={() => setHot((h) => !h)} />
 
-      <div className="mb-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-6">
-        <label className="sr-only" htmlFor="lq">Search</label>
-        <input id="lq" className="a-input lg:col-span-2" placeholder="Search name, phone, email, ID…" value={q} onChange={(e) => setQ(e.target.value)} />
-        <select aria-label="Status" className="a-input" value={status} onChange={(e) => setStatus(e.target.value)}>
-          <option value="">All statuses</option>
+      <div className="sticky top-16 z-10 -mx-1 mb-4 flex flex-wrap items-center gap-2 rounded-2xl bg-[#f6f3ee]/90 px-1 py-2 backdrop-blur">
+        <div className="relative min-w-[12rem] flex-1">
+          <Glyph d={ICON.search} className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-stone" />
+          <label className="sr-only" htmlFor="lq">Search</label>
+          <input id="lq" className="a-input pl-9" placeholder="Search name, phone, email, ID…" value={q} onChange={(e) => setQ(e.target.value)} />
+        </div>
+        <select aria-label="Stage" className={sel(!!status)} value={status} onChange={(e) => setStatus(e.target.value)}>
+          <option value="">All stages</option>
           {STATUSES.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
         </select>
-        <select aria-label="Source" className="a-input" value={source} onChange={(e) => setSource(e.target.value)}>
+        <select aria-label="Source" className={sel(!!source)} value={source} onChange={(e) => setSource(e.target.value)}>
           <option value="">All sources</option>
           {SOURCES.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
         </select>
-        <select aria-label="Temperature" className="a-input" value={temp} onChange={(e) => setTemp(e.target.value)}>
-          <option value="">Hot, warm and cold</option>
+        <select aria-label="Rating" className={sel(!!temp)} value={temp} onChange={(e) => setTemp(e.target.value)}>
+          <option value="">Any rating</option>
           {TEMPERATURES.map((t) => <option key={t} value={t}>{t[0] + t.slice(1).toLowerCase()}</option>)}
           <option value="none">Not rated</option>
         </select>
-        {manager ? (
-          <select aria-label="Assigned to" className="a-input" value={owner} onChange={(e) => setOwner(e.target.value)}>
+        {manager && (
+          <select aria-label="Assigned to" className={sel(!!owner)} value={owner} onChange={(e) => setOwner(e.target.value)}>
             <option value="">Anyone</option>
             <option value="none">Not assigned</option>
             {owners.map(([uid, name]) => <option key={uid} value={uid}>{name}</option>)}
           </select>
-        ) : <span />}
-      </div>
-
-      <div className="mb-4 flex items-center justify-between gap-3">
-        <p className="text-sm text-stone">{shown.length} of {leads.length} leads</p>
-        <div className="inline-flex rounded-xl border border-black/[0.12] p-0.5" role="group" aria-label="View">
-          {(['table', 'board'] as View[]).map((v) => (
+        )}
+        <div className="ml-auto inline-flex rounded-xl bg-white p-1 shadow-sm ring-1 ring-black/[0.06]" role="group" aria-label="View">
+          {(['board', 'table'] as View[]).map((v) => (
             <button key={v} type="button" aria-pressed={view === v} onClick={() => setView(v)}
-              className={`rounded-lg px-3 py-1.5 text-sm ${view === v ? 'bg-ink text-white' : 'text-ink'}`}>
-              {v === 'table' ? 'Table' : 'Board'}
+              className={`rounded-lg px-3.5 py-1.5 text-sm font-medium transition ${view === v ? 'bg-gradient-to-r from-ink to-charcoal text-white shadow' : 'text-stone hover:text-ink'}`}>
+              {v === 'table' ? 'List' : 'Board'}
             </button>
           ))}
         </div>
       </div>
 
+      {filtered && (
+        <p className="mb-3 flex items-center gap-2 text-sm text-stone">
+          Showing <strong className="text-ink">{shown.length}</strong> of {leads.length} leads
+          <button type="button" className="rounded-full bg-white px-2.5 py-0.5 text-xs font-medium text-clay shadow-sm ring-1 ring-black/[0.06] hover:bg-clay hover:text-white" onClick={clear}>Clear filters ✕</button>
+        </p>
+      )}
+
       {!leads.length ? (
-        <Empty title="No leads yet">
-          {manager ? 'Website enquiries will appear here as they arrive. You can also add a lead by hand.' : 'Leads assigned to you will appear here.'}
-        </Empty>
-      ) : view === 'table' ? (
-        <div className="overflow-x-auto rounded-2xl border border-black/[0.06] bg-white">
-          <table className="min-w-full text-sm">
-            <thead className="bg-neutral-50 text-stone">
-              <tr>
-                {th('leadNumber', 'ID')}
-                {th('fullName', 'Name')}
-                <th scope="col" className="px-3 py-2 text-left font-medium">Contact</th>
-                <th scope="col" className="px-3 py-2 text-left font-medium">Source</th>
-                {th('status', 'Status')}
-                <th scope="col" className="px-3 py-2 text-left font-medium">Assigned</th>
-                {th('followUpAt', 'Follow-up')}
-                {th('createdAt', 'Received')}
-              </tr>
-            </thead>
-            <tbody>
-              {shown.map((l) => (
-                <tr key={l.id} className="cursor-pointer border-t border-black/[0.06] hover:bg-neutral-50" onClick={() => navigate(l.id)}>
-                  <td className="whitespace-nowrap px-3 py-2.5"><Link to={l.id} className="font-medium underline-offset-2 hover:underline" onClick={(e) => e.stopPropagation()}>{leadCode(l.leadNumber)}</Link></td>
-                  <td className="px-3 py-2.5">
-                    <div className="font-medium">{l.fullName}</div>
-                    <div className="mt-1 flex flex-wrap gap-1">
-                      <AttentionBadge lead={l} />
-                      {l.duplicateOf && <span className="text-xs text-amber-800">Possible duplicate</span>}
-                      {l.temperature && <span className="text-xs text-stone">{l.temperature[0] + l.temperature.slice(1).toLowerCase()}</span>}
-                    </div>
-                  </td>
-                  <td className="px-3 py-2.5 text-stone"><div>{l.phone}</div><div className="max-w-[14rem] truncate">{l.email}</div></td>
-                  <td className="whitespace-nowrap px-3 py-2.5">{sourceLabel(l.source)}{l.campaign && <div className="max-w-[10rem] truncate text-xs text-stone">{l.campaign}</div>}</td>
-                  <td className="whitespace-nowrap px-3 py-2.5"><StatusBadge status={l.status} /></td>
-                  <td className="whitespace-nowrap px-3 py-2.5 text-stone">{l.assignedName || '—'}</td>
-                  <td className="whitespace-nowrap px-3 py-2.5 text-stone">{shortDate(l.followUpAt) || '—'}</td>
-                  <td className="whitespace-nowrap px-3 py-2.5 text-stone">{shortDate(l.createdAt)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-sky-50 via-white to-fuchsia-50 px-6 py-14 text-center ring-1 ring-black/[0.05]">
+          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-sky-500 to-indigo-500 text-white shadow-lg">
+            <Glyph d={ICON.users} className="h-7 w-7" />
+          </div>
+          <p className="font-display text-xl">No leads yet</p>
+          <p className="mx-auto mt-2 max-w-md text-sm text-stone">
+            {manager ? 'Website enquiries will appear here as they arrive. You can also add a lead by hand, for example from a phone call.' : 'Leads assigned to you will appear here.'}
+          </p>
+          <button type="button" className="a-btn-primary mt-5" onClick={() => setAdding(true)}><Glyph d={ICON.plus} className="h-4 w-4" />Add your first lead</button>
         </div>
+      ) : !shown.length ? (
+        <div className="rounded-2xl bg-white px-6 py-10 text-center text-sm text-stone ring-1 ring-black/[0.05]">
+          No leads match these filters. <button type="button" className="font-medium text-clay underline" onClick={clear}>Clear filters</button>
+        </div>
+      ) : view === 'table' ? (
+        <LeadList leads={shown} sort={sort} onSort={sortBy} />
       ) : (
         <Board leads={shown} onMove={move} />
       )}
 
       {adding && <NewLead actor={actor} leads={leads} onCancel={() => setAdding(false)} onDone={(id) => navigate(id)} />}
-    </>
-  )
-}
-
-/** Kanban board: drag a card to another column, or use its status menu (works on phones and keyboards). */
-function Board({ leads, onMove }: { leads: Lead[]; onMove: (l: Lead, to: LeadStatus) => void }) {
-  const [over, setOver] = useState<string | null>(null)
-  const byId = new Map(leads.map((l) => [l.id, l]))
-  const drop = (to: LeadStatus) => (e: DragEvent) => {
-    e.preventDefault()
-    setOver(null)
-    const l = byId.get(e.dataTransfer.getData('text/plain'))
-    if (l) onMove(l, to)
-  }
-  return (
-    <div className="flex gap-3 overflow-x-auto pb-4">
-      {STATUSES.map((s) => {
-        const col = leads.filter((l) => l.status === s.id)
-        return (
-          <section key={s.id} aria-label={s.label}
-            onDragOver={(e) => { e.preventDefault(); setOver(s.id) }}
-            onDragLeave={() => setOver((o) => (o === s.id ? null : o))}
-            onDrop={drop(s.id)}
-            className={`w-64 shrink-0 rounded-2xl border p-2 ${over === s.id ? 'border-clay bg-clay/5' : 'border-black/[0.06] bg-neutral-50'}`}>
-            <h2 className="flex items-center justify-between px-2 py-1.5 text-xs font-semibold uppercase tracking-wider text-stone">
-              {s.label}<span>{col.length}</span>
-            </h2>
-            <div className="space-y-2">
-              {col.map((l) => (
-                <article key={l.id} draggable onDragStart={(e) => e.dataTransfer.setData('text/plain', l.id)}
-                  className="cursor-grab rounded-xl border border-black/[0.06] bg-white p-3 text-sm shadow-sm active:cursor-grabbing">
-                  <Link to={l.id} className="font-medium hover:underline">{l.fullName}</Link>
-                  <p className="text-xs text-stone">{leadCode(l.leadNumber)} · {sourceLabel(l.source)}</p>
-                  {l.followUpAt && <p className="mt-1 text-xs text-stone">Follow up {shortDate(l.followUpAt)}</p>}
-                  <div className="mt-1"><AttentionBadge lead={l} /></div>
-                  <label className="sr-only" htmlFor={`mv-${l.id}`}>Move {l.fullName}</label>
-                  <select id={`mv-${l.id}`} className="mt-2 w-full rounded-lg border border-black/[0.12] bg-white px-2 py-1 text-xs"
-                    value={l.status} onChange={(e) => onMove(l, e.target.value as LeadStatus)}>
-                    {STATUSES.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}
-                  </select>
-                </article>
-              ))}
-            </div>
-          </section>
-        )
-      })}
     </div>
   )
 }

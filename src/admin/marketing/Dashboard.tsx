@@ -3,12 +3,13 @@ import { Link } from 'react-router-dom'
 import { listEnquiries } from '../api'
 import type { Enquiry } from '../../lib/types'
 import { useAuth } from '../../context/AuthContext'
-import { Badge, PageTitle, Spinner, errorText, useToast } from '../components/ui'
+import { PageTitle, Spinner, errorText, useToast } from '../components/ui'
 import { callServer, type BudgetStatus } from './server'
 import { BUDGET_FIELDS, loadBudgets } from './Integrations'
 import { inr } from './format'
 import { isLeadManager, listLeads } from './leads/data'
-import { STATUSES, type Lead } from './leads/model'
+import { STATUSES, needsAttention, type Lead } from './leads/model'
+import { Glyph, ICON } from './leads/look'
 import { useActor } from './leads/shared'
 
 /** Leads currently at this stage or further along (Lost leads are not counted). */
@@ -164,45 +165,142 @@ export default function MarketingDashboard() {
     URL.revokeObjectURL(url)
   }
 
+  const inCrm = leads.crm
+  const hero = [
+    { label: 'Website enquiries', value: String(leads.total), sub: leads.change ?? 'All time', d: ICON.users, cls: 'from-sky-500 to-indigo-500', to: '/admin/enquiries' },
+    { label: 'Not yet replied', value: String(leads.fresh), sub: leads.fresh ? 'Enquiries still marked New' : 'All replied', d: ICON.bell, cls: leads.fresh ? 'from-rose-500 to-red-600' : 'from-emerald-500 to-teal-500', to: '/admin/enquiries' },
+    { label: 'Leads in the CRM', value: inCrm ? String(inCrm.length) : '—', sub: inCrm ? `${inCrm.filter((l) => needsAttention(l)).length} need attention` : crmNote, d: ICON.star, cls: 'from-fuchsia-600 to-pink-500', to: '/admin/marketing/leads' },
+    { label: 'Won clients', value: inCrm ? String(inCrm.filter((l) => l.status === 'WON').length) : '—', sub: 'Leads marked Won in this period', d: ICON.trophy, cls: 'from-emerald-500 to-green-600', to: '/admin/marketing/leads' },
+  ]
+  const funnel = inCrm ? [
+    { label: 'All leads', n: inCrm.length, cls: 'bg-sky-500' },
+    { label: 'Qualified or further', n: reached(inCrm, 'QUALIFIED'), cls: 'bg-indigo-500' },
+    { label: 'Site visit stage or further', n: reached(inCrm, 'SITE_VISIT_SCHEDULED'), cls: 'bg-amber-500' },
+    { label: 'Proposal sent or further', n: reached(inCrm, 'PROPOSAL_SENT'), cls: 'bg-fuchsia-600' },
+    { label: 'Won', n: inCrm.filter((l) => l.status === 'WON').length, cls: 'bg-emerald-600' },
+  ] : null
+  const top = Math.max(1, funnel?.[0].n ?? 1)
+
+  // Everything not connected yet, grouped by the phase that connects it (keeps the page short).
+  const pending = new Map<string, string[]>()
+  for (const sec of sections) for (const m of sec.metrics) if (m.value === null && m.pending?.startsWith('Phase')) pending.set(m.pending, [...(pending.get(m.pending) ?? []), m.label])
+  const phases = [...pending.entries()].sort((a, b) => Number(a[0].slice(6)) - Number(b[0].slice(6)))
+  const PHASE_NAME: Record<string, string> = { 'Phase 4': 'Meta ads', 'Phase 6': 'AI images', 'Phase 7': 'Social media', 'Phase 8': 'Reels and video', 'Phase 9': 'WhatsApp' }
+  const PHASE_CLS = ['from-blue-500 to-indigo-500', 'from-amber-500 to-orange-500', 'from-pink-500 to-fuchsia-600', 'from-violet-500 to-purple-600', 'from-green-500 to-emerald-600']
+
+  const providers = spend?.providers ?? BUDGET_FIELDS.map((f) => ({ provider: f.key, label: f.label, capInr: Number(budgets[f.key]) || 0, spentInr: 0 }))
+  const adsSpent = spend ? spend.providers.find((p) => p.provider === 'metaAds')?.spentInr ?? 0 : null
+
   return (
     <>
       <PageTitle
         title="Marketing dashboard"
-        intro="Only real, connected data is shown. Anything not connected yet says so, with the phase that connects it."
+        intro="Only real, connected data is shown. Anything not connected yet says which phase connects it."
         actions={
           <>
-            <label className="sr-only" htmlFor="range">Period</label>
-            <select id="range" className="a-input w-auto" value={range} onChange={(e) => setRange(e.target.value as Range)}>
-              {RANGES.map((r) => <option key={r.id} value={r.id}>{r.label}</option>)}
-            </select>
+            <div className="inline-flex flex-wrap rounded-xl bg-white p-1 shadow-sm ring-1 ring-black/[0.06]" role="group" aria-label="Period">
+              {RANGES.map((r) => (
+                <button key={r.id} type="button" aria-pressed={range === r.id} onClick={() => setRange(r.id)}
+                  className={`rounded-lg px-3 py-1.5 text-sm font-medium transition ${range === r.id ? 'bg-gradient-to-r from-ink to-charcoal text-white shadow' : 'text-stone hover:text-ink'}`}>
+                  {r.label}
+                </button>
+              ))}
+            </div>
             <button type="button" className="a-btn" onClick={download}>Download CSV</button>
           </>
         }
       />
-      {sections.map((s) => (
-        <section key={s.title} className="mb-8">
-          <div className="mb-3 flex items-baseline justify-between gap-4">
-            <h2 className="text-[0.68rem] font-semibold uppercase tracking-[0.2em] text-stone">{s.title}</h2>
-            {s.note && <p className="text-xs text-stone">{s.note}</p>}
+
+      <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {hero.map((t) => (
+          <Link key={t.label} to={t.to}
+            className={`group relative overflow-hidden rounded-2xl bg-gradient-to-br p-5 text-white shadow-md transition duration-200 hover:-translate-y-0.5 hover:shadow-xl ${t.cls}`}>
+            <span className="absolute -right-5 -top-5 h-24 w-24 rounded-full bg-white/15 transition-transform duration-300 group-hover:scale-125" aria-hidden="true" />
+            <span className="relative flex items-center gap-2 text-xs font-medium text-white/90"><Glyph d={t.d} className="h-4 w-4" />{t.label}</span>
+            <span className="relative mt-2 block font-display text-4xl font-medium leading-none">{t.value}</span>
+            <span className="relative mt-2 block truncate text-xs text-white/85">{t.sub}</span>
+          </Link>
+        ))}
+      </div>
+
+      <div className="mb-6 grid gap-6 lg:grid-cols-[1.4fr_1fr]">
+        <section className="rounded-3xl bg-white p-5 shadow-[0_1px_3px_rgba(0,0,0,0.05)] ring-1 ring-black/[0.05] sm:p-6">
+          <div className="mb-4 flex items-baseline justify-between gap-3">
+            <h2 className="font-semibold">Lead pipeline</h2>
+            <p className="text-xs text-stone">Leads received in this period, by how far they have got</p>
           </div>
-          <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4">
-            {s.metrics.map((m) => (
-              <div key={m.label} className="rounded-2xl border border-black/[0.06] bg-white p-4 shadow-[0_1px_3px_rgba(0,0,0,0.04)]">
-                <p className="text-xs text-stone">{m.label}</p>
-                {m.value !== null ? (
-                  <p className="mt-1 font-display text-2xl">{m.value}</p>
-                ) : (
-                  <p className="mt-2"><Badge>Not connected{m.pending ? ` · ${m.pending}` : ''}</Badge></p>
-                )}
-                {m.change && <p className="mt-1 text-xs text-stone">{m.change}</p>}
+          {funnel ? (
+            <ul className="space-y-3">
+              {funnel.map((f) => (
+                <li key={f.label} title={`${f.label}: ${f.n} (${Math.round((f.n / top) * 100)}%)`}>
+                  <div className="mb-1 flex items-baseline justify-between text-sm">
+                    <span className="flex items-center gap-2"><span className={`h-2.5 w-2.5 rounded-full ${f.cls}`} aria-hidden="true" />{f.label}</span>
+                    <span><strong className="font-semibold">{f.n}</strong><span className="ml-1.5 text-xs text-stone">{inCrm!.length ? `${Math.round((f.n / top) * 100)}%` : ''}</span></span>
+                  </div>
+                  <div className="h-2.5 overflow-hidden rounded-full bg-neutral-100">
+                    <div className={`h-full rounded-full transition-[width] duration-700 ease-out ${f.cls}`} style={{ width: `${(f.n / top) * 100}%` }} />
+                  </div>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-sm text-stone">Lead stages are {crmNote}.</p>
+          )}
+          {inCrm && !inCrm.length && <p className="mt-4 rounded-xl bg-sky-50 px-3 py-2 text-xs text-sky-900">No leads in this period yet. The bars fill in as leads move through the stages.</p>}
+        </section>
+
+        <section className="rounded-3xl bg-white p-5 shadow-[0_1px_3px_rgba(0,0,0,0.05)] ring-1 ring-black/[0.05] sm:p-6">
+          <h2 className="mb-4 font-semibold">Ad budget this month</h2>
+          <div className="rounded-2xl bg-gradient-to-br from-blue-50 to-indigo-50 p-4">
+            <p className="text-xs font-medium text-indigo-900/70">Facebook and Instagram ads</p>
+            <p className="mt-1 font-display text-3xl">{inr(adsBudget)}<span className="ml-1 text-sm text-stone">limit</span></p>
+            <div className="mt-3 h-2.5 overflow-hidden rounded-full bg-white">
+              <div className="h-full rounded-full bg-gradient-to-r from-blue-500 to-indigo-500" style={{ width: `${adsSpent === null || !adsBudget ? 0 : Math.min(100, (adsSpent / adsBudget) * 100)}%` }} />
+            </div>
+            <p className="mt-2 text-xs text-stone">
+              {adsSpent === null ? 'Spend appears here once Meta ads are connected (Phase 4). Ads never start without your approval.' : `${inr(adsSpent)} spent · ${inr(Math.max(0, adsBudget - adsSpent))} left`}
+            </p>
+          </div>
+          <p className="mt-4 text-xs text-stone">Change limits in <Link className="font-medium text-clay underline" to="/admin/marketing/integrations">Integrations &amp; settings</Link>.</p>
+        </section>
+      </div>
+
+      <section className="mb-6 rounded-3xl bg-white p-5 shadow-[0_1px_3px_rgba(0,0,0,0.05)] ring-1 ring-black/[0.05] sm:p-6">
+        <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="font-semibold">Spending this month</h2>
+          <p className="text-xs text-stone">{spend ? `Recorded by the server for ${spend.month}.` : 'Spending is recorded once the marketing server is deployed.'} Total limit {inr(totalBudget)}{totalSpent !== null ? ` · spent ${inr(totalSpent)}` : ''}</p>
+        </div>
+        <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {providers.filter((p) => p.capInr > 0).map((p) => {
+            const pct = p.capInr ? Math.min(100, (p.spentInr / p.capInr) * 100) : 0
+            const bar = pct >= (spend?.alertAtPercent ?? 80) ? 'bg-red-500' : pct >= 50 ? 'bg-amber-500' : 'bg-emerald-500'
+            return (
+              <li key={p.provider} className="rounded-2xl bg-neutral-50 p-3">
+                <p className="truncate text-xs text-stone">{p.label}</p>
+                <p className="mt-0.5 text-sm"><strong className="font-semibold">{spend ? inr(p.spentInr) : '—'}</strong><span className="text-stone"> of {inr(p.capInr)}</span></p>
+                <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white"><div className={`h-full rounded-full ${bar}`} style={{ width: `${pct}%` }} /></div>
+              </li>
+            )
+          })}
+        </ul>
+      </section>
+
+      {phases.length > 0 && (
+        <section className="rounded-3xl bg-white p-5 shadow-[0_1px_3px_rgba(0,0,0,0.05)] ring-1 ring-black/[0.05] sm:p-6">
+          <h2 className="font-semibold">Coming in later phases</h2>
+          <p className="mb-4 text-xs text-stone">These numbers appear here automatically once each connection is built, tested and approved by you.</p>
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+            {phases.map(([phase, labels], i) => (
+              <div key={phase} className="overflow-hidden rounded-2xl ring-1 ring-black/[0.06]">
+                <p className={`bg-gradient-to-r px-3 py-2 text-xs font-semibold text-white ${PHASE_CLS[i % PHASE_CLS.length]}`}>{phase} · {PHASE_NAME[phase] ?? ''}</p>
+                <ul className="flex flex-wrap gap-1 p-3">
+                  {labels.map((l) => <li key={l} className="rounded-full bg-neutral-100 px-2 py-0.5 text-[0.7rem] text-stone">{l}</li>)}
+                </ul>
               </div>
             ))}
           </div>
         </section>
-      ))}
-      <p className="text-sm text-stone">
-        Spending limits and connections: <Link className="underline" to="/admin/marketing/integrations">Integrations &amp; settings</Link>
-      </p>
+      )}
     </>
   )
 }

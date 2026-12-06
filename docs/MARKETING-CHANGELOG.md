@@ -19,6 +19,23 @@ Status words: **Complete** (built and tested), **Awaiting credentials**, **Await
 | WhatsApp manager | 9 | Planned · awaiting WhatsApp number setup |
 | Campaign analytics, reports, automation centre | 10 | Planned |
 
+## 2026-12-06 — CRM and dashboard redesign
+
+Requested after Phase 3 went live: the board scrolled sideways and the screens felt plain.
+
+- **Board**: five colour-coded lanes (New, In talks, Site visit, Proposal, Closed) that fit one screen with no
+  sideways scrolling; lanes with two stages show both as drop areas. Cards show avatar, source, hot/warm/cold,
+  attention alerts, one-tap call/WhatsApp/email and a "Next stage" button; ⋯ menu moves to any stage. Phones get lane tabs.
+- **Leads page**: clickable headline tiles (open, need attention, hot, won) and a pipeline bar with stage chips that filter.
+  The list view drops columns instead of scrolling sideways, and becomes cards on phones. Board is the default view.
+- **Lead page**: colour header, clickable stage tracker, Mark as lost / Reopen, Hot/Warm/Cold buttons,
+  quick follow-up dates (tomorrow, 3 days, next week), and a colour history timeline.
+- **Marketing dashboard**: four headline tiles, a lead pipeline chart, ad budget card, spending bars, and the
+  not-yet-connected figures grouped by phase in one compact card instead of 20 empty tiles.
+- Marketing pages use the full screen width (other admin pages unchanged).
+- Stage colours were checked for colour-blind separation; every colour also has a text label.
+- No data, rules or server changes.
+
 ## 2026-12-06 — Phase 3: Lead CRM and website enquiries
 
 - Website: the enquiry form now also records where the visitor came from (first page, the page

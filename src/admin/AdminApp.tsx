@@ -225,7 +225,8 @@ export default function AdminApp() {
                 </a>
               </header>
             <main className="px-4 py-8 sm:px-8 sm:py-10">
-              <div className="mx-auto max-w-5xl">
+              {/* Marketing pages (boards, dashboards) use the full width so nothing needs sideways scrolling. */}
+              <div className={`mx-auto ${location.pathname.startsWith('/admin/marketing') ? 'max-w-[90rem]' : 'max-w-5xl'}`}>
                 <Suspense fallback={<Spinner />}>
                   <Routes>
                     <Route index element={role && SITE.includes(role) ? <Overview /> : <Navigate to="/admin/marketing/dashboard" replace />} />
