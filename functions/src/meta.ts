@@ -23,7 +23,7 @@ import {
 
 const TOKEN = defineSecret('META_SYSTEM_USER_TOKEN')
 const APP_SECRET = defineSecret('META_APP_SECRET')
-const secrets = [TOKEN, APP_SECRET]
+export const secrets = [TOKEN, APP_SECRET]
 
 const TEAM = ['super_admin', 'admin', 'marketing'] as const
 const db = () => getFirestore()
@@ -45,7 +45,7 @@ function token(): string {
   return t
 }
 
-async function graph<T = Record<string, unknown>>(method: 'GET' | 'POST' | 'DELETE', path: string, params: Record<string, unknown> = {}, accessToken = token()): Promise<T> {
+export async function graph<T = Record<string, unknown>>(method: 'GET' | 'POST' | 'DELETE', path: string, params: Record<string, unknown> = {}, accessToken = token()): Promise<T> {
   const all: Record<string, string> = { access_token: accessToken }
   const secret = APP_SECRET.value()
   if (secret) all.appsecret_proof = createHmac('sha256', secret).update(accessToken).digest('hex')
@@ -61,7 +61,7 @@ async function graph<T = Record<string, unknown>>(method: 'GET' | 'POST' | 'DELE
   return json as T
 }
 
-async function pageToken(pageId: string): Promise<string> {
+export async function pageToken(pageId: string): Promise<string> {
   const r = await graph<{ access_token?: string }>('GET', pageId, { fields: 'access_token' })
   if (!r.access_token) throw new MetaError('The system user cannot act for the Facebook Page. Give it access to the Page in Business Settings.')
   return r.access_token
@@ -492,5 +492,13 @@ export const marketingMetaLeadsPoll = onSchedule({ schedule: 'every 15 minutes',
     if (r.added) logger.info(`Added ${r.added} Meta leads.`)
   } catch (e) {
     logger.warn('Meta leads could not be fetched', (e as Error).message)
+  }
+  // Phase 7: approved posts whose time has come are published here too (one scheduler job keeps within the free tier).
+  try {
+    const { publishDuePosts } = await import('./social.js')
+    const n = await publishDuePosts()
+    if (n) logger.info(`Published ${n} scheduled posts.`)
+  } catch (e) {
+    logger.warn('Scheduled posts could not be published', (e as Error).message)
   }
 })

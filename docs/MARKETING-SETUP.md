@@ -114,6 +114,20 @@ npx firebase-tools functions:secrets:set ANTHROPIC_API_KEY --project <website-pr
   with their prices. Rupee costs use `USD_TO_INR` (92, slightly above market so the ledger never under-counts).
 - The Claude monthly limit in Integrations stops every Claude call once reached, including automatic lead rating.
 
+### Publishing to Facebook and Instagram (Phase 7)
+
+Uses the same Meta token as Phase 4. Before the first publish:
+
+1. developers.facebook.com → PRDS Marketing Manager → Use cases: add **Manage everything on your Page** and
+   **Manage messaging & content on Instagram**, so the app has `pages_manage_posts`, `pages_read_engagement`,
+   `instagram_basic` and `instagram_content_publish`. Then generate a new system user token with these added and store it again
+   (`functions:secrets:set META_SYSTEM_USER_TOKEN`).
+2. Business settings → System users → prds-server: the Page needs **Content**, the Instagram account **Content**.
+3. Integrations → Meta: the Instagram account ID must be saved.
+
+Approved posts are published by `marketingMetaLeadsPoll` (every 15 minutes), so a scheduled post goes out within
+15 minutes of its time. "Publish now" posts immediately.
+
 ### Gemini image generation (Phase 6)
 
 1. In Google AI Studio (aistudio.google.com), create an API key in a Google Cloud project **with billing on**

@@ -18,7 +18,7 @@ import {
   redact, specFromAssistant, summarise, type LeadFilter, type LeadRow,
 } from './assistantCore.js'
 
-const claudeKey = defineSecret('ANTHROPIC_API_KEY')
+export const claudeKey = defineSecret('ANTHROPIC_API_KEY')
 const TEAM: Role[] = ['super_admin', 'admin', 'marketing']
 const db = () => getFirestore()
 const ms = (v: unknown): number | null => (v instanceof Timestamp ? v.toMillis() : typeof v === 'number' ? v : null)
@@ -28,7 +28,7 @@ function client() {
 }
 
 /** One Claude call inside the monthly limit: reserve, call, then record the real cost (or cancel the reservation). */
-async function paidCall(params: Anthropic.MessageCreateParamsNonStreaming, reserveInr: number, who: { uid: string; purpose: string }) {
+export async function paidCall(params: Anthropic.MessageCreateParamsNonStreaming, reserveInr: number, who: { uid: string; purpose: string }) {
   let reservation: { id: string }
   try {
     reservation = await reserveSpend('claude', reserveInr, who)
