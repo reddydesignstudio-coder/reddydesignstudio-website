@@ -5,6 +5,7 @@ import { useAuth } from '../../context/AuthContext'
 import { Badge, Card, FieldWrap, PageTitle, Spinner, errorText, useConfirm, useToast } from '../components/ui'
 import { callServer, serverMissing, type BudgetStatus, type IntegrationStatus } from './server'
 import { formatDateTime, inr } from './format'
+import MetaCard from './ads/MetaCard'
 
 /** Shown when the marketing server is not deployed yet. Mirrors functions/src/config.ts. */
 const CATALOGUE: Omit<IntegrationStatus, 'status' | 'account' | 'lastTestedAt' | 'lastError'>[] = [
@@ -150,6 +151,8 @@ export default function Integrations() {
           ))}
         </ul>
       </Card>
+
+      {role !== 'marketing' && role !== 'viewer' && <MetaCard offline={offline} onTested={loadStatus} />}
 
       <Card
         title="Monthly spending limits"

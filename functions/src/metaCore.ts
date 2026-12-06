@@ -1,0 +1,302 @@
+// Pure helpers for Meta (Facebook and Instagram) ads: validation, the exact API payloads, budget maths
+// and turning a Meta lead into a CRM lead. No network or database here, so all of it is unit tested.
+import { emailKey, phoneKey, type LeadSource } from './leadsCore.js'
+
+/** Marketing API version. v27.0 was released 4 Nov 2026; check docs/MARKETING-SETUP.md before changing. */
+export const GRAPH_VERSION = 'v27.0'
+
+export const CTAS = ['GET_QUOTE', 'SIGN_UP', 'LEARN_MORE', 'CONTACT_US', 'APPLY_NOW'] as const
+export type Cta = (typeof CTAS)[number]
+
+export interface AreaSpec {
+  name: string
+  latitude: number
+  longitude: number
+  radiusKm: number
+}
+
+export interface CreativeSpec {
+  name: string
+  imageHash: string
+  imageUrl: string
+  primaryText: string
+  headline: string
+  description: string
+  cta: Cta
+}
+
+export interface CampaignSpec {
+  name: string
+  areas: AreaSpec[]
+  ageMin: number
+  ageMax: number
+  facebook: boolean
+  instagram: boolean
+  /** Total for the whole campaign, in rupees. Meta never spends more than this. */
+  budgetInr: number
+  startAt: number
+  endAt: number
+  creatives: CreativeSpec[]
+  leadFormId: string
+  leadFormName: string
+}
+
+export interface MetaIds {
+  adAccountId: string
+  pageId: string
+  instagramUserId: string
+}
+
+const str = (v: unknown, max: number) => String(v ?? '').trim().slice(0, max)
+const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : Number.NaN)
+
+/** Cleans a campaign from the browser and lists every problem in plain words. Nothing reaches Meta unless this passes. */
+export function validateSpec(input: unknown, now = Date.now()): { spec: CampaignSpec; problems: string[] } {
+  const d = (input ?? {}) as Record<string, unknown>
+  const problems: string[] = []
+  const areas = (Array.isArray(d.areas) ? d.areas : []).slice(0, 10).map((a) => {
+    const x = (a ?? {}) as Record<string, unknown>
+    return { name: str(x.name, 80), latitude: num(x.latitude), longitude: num(x.longitude), radiusKm: Math.round(num(x.radiusKm)) }
+  })
+  const creatives = (Array.isArray(d.creatives) ? d.creatives : []).slice(0, 5).map((c, i) => {
+    const x = (c ?? {}) as Record<string, unknown>
+    return {
+      name: str(x.name, 80) || `Creative ${i + 1}`,
+      imageHash: str(x.imageHash, 100),
+      imageUrl: str(x.imageUrl, 1000),
+      primaryText: str(x.primaryText, 2200),
+      headline: str(x.headline, 255),
+      description: str(x.description, 255),
+      cta: (CTAS as readonly string[]).includes(String(x.cta)) ? (x.cta as Cta) : 'GET_QUOTE',
+    }
+  })
+  const spec: CampaignSpec = {
+    name: str(d.name, 200),
+    areas,
+    ageMin: Math.round(num(d.ageMin)),
+    ageMax: Math.round(num(d.ageMax)),
+    facebook: d.facebook !== false,
+    instagram: d.instagram !== false,
+    budgetInr: Math.round(num(d.budgetInr) * 100) / 100,
+    startAt: Math.round(num(d.startAt)),
+    endAt: Math.round(num(d.endAt)),
+    creatives,
+    leadFormId: str(d.leadFormId, 40),
+    leadFormName: str(d.leadFormName, 200),
+  }
+  if (!spec.name) problems.push('Give the campaign a name.')
+  if (!areas.length) problems.push('Choose at least one area to show the ads in.')
+  for (const a of areas) {
+    if (!(a.latitude >= -90 && a.latitude <= 90 && a.longitude >= -180 && a.longitude <= 180)) problems.push(`"${a.name || 'An area'}" has no valid map position.`)
+    if (!(a.radiusKm >= 1 && a.radiusKm <= 80)) problems.push(`"${a.name || 'An area'}" needs a radius between 1 and 80 km.`)
+  }
+  if (!(spec.ageMin >= 18 && spec.ageMin <= 65)) problems.push('The youngest age must be between 18 and 65.')
+  if (!(spec.ageMax >= spec.ageMin && spec.ageMax <= 65)) problems.push('The oldest age must be between the youngest age and 65.')
+  if (!spec.facebook && !spec.instagram) problems.push('Show the ads on Facebook, Instagram or both.')
+  if (!(spec.budgetInr >= 100)) problems.push('The campaign budget must be at least ₹100.')
+  if (!(spec.startAt > 0 && spec.endAt > spec.startAt)) problems.push('Choose a start date and an end date after it.')
+  else {
+    if (spec.endAt < now + 3600000) problems.push('The end date has already passed.')
+    if (spec.endAt - spec.startAt < 86400000) problems.push('Run the campaign for at least one day.')
+    if (spec.endAt - spec.startAt > 92 * 86400000) problems.push('Run the campaign for at most three months at a time.')
+  }
+  if (!creatives.length) problems.push('Add at least one ad (image and text).')
+  creatives.forEach((c, i) => {
+    const n = `Ad ${i + 1}`
+    if (!c.imageHash) problems.push(`${n} needs an image uploaded to Meta.`)
+    if (!c.primaryText) problems.push(`${n} needs its main text.`)
+    if (!c.headline) problems.push(`${n} needs a headline.`)
+  })
+  if (!/^\d{5,25}$/.test(spec.leadFormId)) problems.push('Choose the lead form people fill in.')
+  return { spec, problems }
+}
+
+/** Rupees to Meta's budget units (the smallest unit of the account currency: paise for INR). */
+export const toMinor = (inr: number) => String(Math.round(inr * 100))
+export const fromMinor = (v: unknown) => (Number(v) || 0) / 100
+
+/** Campaign: Leads objective, always created paused. */
+export function campaignPayload(spec: CampaignSpec) {
+  return {
+    name: spec.name,
+    objective: 'OUTCOME_LEADS',
+    buying_type: 'AUCTION',
+    special_ad_categories: [],
+    is_adset_budget_sharing_enabled: false,
+    status: 'PAUSED',
+  }
+}
+
+/** Ad set: who sees the ads, where, for how long and the total budget. Always paused. */
+export function adSetPayload(spec: CampaignSpec, campaignId: string, ids: MetaIds) {
+  const platforms = [spec.facebook && 'facebook', spec.instagram && 'instagram'].filter(Boolean) as string[]
+  return {
+    name: `${spec.name} · ad set`,
+    campaign_id: campaignId,
+    lifetime_budget: toMinor(spec.budgetInr),
+    start_time: new Date(spec.startAt).toISOString(),
+    end_time: new Date(spec.endAt).toISOString(),
+    billing_event: 'IMPRESSIONS',
+    optimization_goal: 'LEAD_GENERATION',
+    bid_strategy: 'LOWEST_COST_WITHOUT_CAP',
+    destination_type: 'ON_AD',
+    promoted_object: { page_id: ids.pageId },
+    targeting: {
+      age_min: spec.ageMin,
+      age_max: spec.ageMax,
+      geo_locations: {
+        custom_locations: spec.areas.map((a) => ({ latitude: a.latitude, longitude: a.longitude, radius: a.radiusKm, distance_unit: 'kilometer' })),
+        location_types: ['home', 'recent'],
+      },
+      publisher_platforms: platforms,
+      // Keep the chosen ages and areas exactly as set (Advantage+ audience would widen them).
+      targeting_automation: { advantage_audience: 0 },
+    },
+    status: 'PAUSED',
+  }
+}
+
+/** Ad creative: image, text and the lead form behind the button. */
+export function creativePayload(c: CreativeSpec, spec: CampaignSpec, ids: MetaIds) {
+  return {
+    name: `${spec.name} · ${c.name}`,
+    object_story_spec: {
+      page_id: ids.pageId,
+      ...(spec.instagram && ids.instagramUserId ? { instagram_user_id: ids.instagramUserId } : {}),
+      link_data: {
+        message: c.primaryText,
+        name: c.headline,
+        description: c.description || undefined,
+        image_hash: c.imageHash,
+        link: 'https://fb.me/',
+        call_to_action: { type: c.cta, value: { lead_gen_form_id: spec.leadFormId } },
+      },
+    },
+  }
+}
+
+export const adPayload = (name: string, adSetId: string, creativeId: string) => ({ name, adset_id: adSetId, creative: { creative_id: creativeId }, status: 'PAUSED' })
+
+/** The standard PRDS lead form (Instant Form). Created on the Page; it costs nothing. */
+export function leadFormPayload(siteUrl = 'https://reddydesignstudio.com') {
+  const opts = (xs: string[]) => xs.map((v, i) => ({ key: `o${i + 1}`, value: v }))
+  return {
+    name: `PRDS design consultation ${new Date().toISOString().slice(0, 10)}`,
+    locale: 'EN_US',
+    questions: [
+      { type: 'FULL_NAME', key: 'full_name' },
+      { type: 'PHONE', key: 'phone_number' },
+      { type: 'EMAIL', key: 'email' },
+      { type: 'CITY', key: 'city' },
+      { type: 'CUSTOM', key: 'service', label: 'Which service do you need?', options: opts(['Architectural design', 'Interior design', 'Turnkey construction', 'Landscaping', 'Not sure yet']) },
+      { type: 'CUSTOM', key: 'plot_size', label: 'Plot size', options: opts(['Up to 200 sq yd', '200–400 sq yd', '400–800 sq yd', 'Above 800 sq yd', 'No plot yet']) },
+      { type: 'CUSTOM', key: 'budget', label: 'Approximate budget', options: opts(['Under ₹50 lakh', '₹50 lakh – ₹1 crore', '₹1 – 2 crore', 'Above ₹2 crore', 'Not decided']) },
+      { type: 'CUSTOM', key: 'timeline', label: 'When do you plan to start?', options: opts(['Within 3 months', '3–6 months', '6–12 months', 'Just exploring']) },
+    ],
+    privacy_policy: { url: `${siteUrl}/privacy`, link_text: 'Privacy policy' },
+    follow_up_action_url: siteUrl,
+    context_card: {
+      title: 'Design consultation',
+      style: 'PARAGRAPH_STYLE',
+      content: ['Tell us about your project and our team will call you to discuss your home.'],
+    },
+    thank_you_page: { title: 'Thank you!', body: 'Our team will call you shortly. YOUR PERSONALITY! YOUR SPACE! OUR INSPIRATION!', button_type: 'VIEW_WEBSITE', button_text: 'Visit our website', website_url: siteUrl },
+  }
+}
+
+/** Ad statuses Meta may be spending on. */
+export const LIVE_STATUSES = ['ACTIVE', 'IN_PROCESS', 'WITH_ISSUES', 'PENDING_REVIEW', 'PREAPPROVED', 'PENDING_BILLING_INFO']
+
+export interface Commitment {
+  /** Spend already recorded for this month (from Meta Insights). */
+  monthSpendInr: number
+  /** For each live campaign: its budget and what it has already spent. */
+  live: { budgetInr: number; spentInr: number }[]
+}
+
+/**
+ * The most Meta could still charge this month, counting every live campaign's unspent budget in full.
+ * Deliberately pessimistic: a campaign that runs into next month is counted against this month.
+ */
+export function committedInr(c: Commitment): number {
+  const unspent = c.live.reduce((s, x) => s + Math.max(0, x.budgetInr - x.spentInr), 0)
+  return Math.round((c.monthSpendInr + unspent) * 100) / 100
+}
+
+export function canActivate(c: Commitment, budgetInr: number, capInr: number): { ok: boolean; committedInr: number; remainingInr: number; reason?: string } {
+  const committed = committedInr(c)
+  const remaining = Math.max(0, Math.round((capInr - committed) * 100) / 100)
+  if (capInr <= 0) return { ok: false, committedInr: committed, remainingInr: 0, reason: 'The monthly ad budget is ₹0. A super admin must set it first.' }
+  if (budgetInr > remaining) {
+    return { ok: false, committedInr: committed, remainingInr: remaining, reason: `This campaign's budget of ₹${budgetInr} is more than the ₹${remaining} left in this month's ad budget of ₹${capInr}. Lower its budget, or wait for next month.` }
+  }
+  return { ok: true, committedInr: committed, remainingInr: Math.round((remaining - budgetInr) * 100) / 100 }
+}
+
+/** What the hourly guard should do with this month's spend. */
+export function guardAction(spendInr: number, capInr: number, alertAtPercent: number): 'pause_all' | 'warn' | 'ok' {
+  if (capInr > 0 && spendInr >= capInr * 0.98) return 'pause_all'
+  if (capInr > 0 && spendInr >= (capInr * alertAtPercent) / 100) return 'warn'
+  return 'ok'
+}
+
+/** Insights row → numbers we show. Leads are Meta's "lead" actions. */
+export function parseInsights(row: Record<string, unknown> | undefined) {
+  const r = row ?? {}
+  const actions = Array.isArray(r.actions) ? (r.actions as { action_type: string; value: string }[]) : []
+  const leadAction = actions.find((a) => a.action_type === 'lead') ?? actions.find((a) => a.action_type === 'onsite_conversion.lead_grouped')
+  const spendInr = Number(r.spend) || 0
+  const leads = Number(leadAction?.value) || 0
+  return {
+    spendInr,
+    impressions: Number(r.impressions) || 0,
+    reach: Number(r.reach) || 0,
+    clicks: Number(r.clicks) || 0,
+    leads,
+    costPerLeadInr: leads ? Math.round((spendInr / leads) * 100) / 100 : null,
+  }
+}
+
+export interface MetaLead {
+  id: string
+  created_time?: string
+  field_data?: { name: string; values: string[] }[]
+  ad_id?: string
+  ad_name?: string
+  campaign_id?: string
+  campaign_name?: string
+  form_id?: string
+  platform?: string
+  is_organic?: boolean
+}
+
+/** A Meta form lead → CRM lead fields (same shape the website enquiries use). */
+export function leadFromMeta(l: MetaLead) {
+  const f = new Map((l.field_data ?? []).map((x) => [x.name.toLowerCase(), (x.values ?? []).join(', ')]))
+  const get = (...keys: string[]) => keys.map((k) => f.get(k)).find((v) => v) ?? ''
+  const fullName = get('full_name', 'name') || [get('first_name'), get('last_name')].filter(Boolean).join(' ') || 'Unknown'
+  const phone = get('phone_number', 'phone')
+  const email = get('email')
+  const known = new Set(['full_name', 'name', 'first_name', 'last_name', 'phone_number', 'phone', 'email', 'city', 'service', 'plot_size', 'budget', 'timeline'])
+  const extra = [...f.entries()].filter(([k]) => !known.has(k)).map(([k, v]) => `${k.replace(/_/g, ' ')}: ${v}`)
+  const source: LeadSource = l.platform === 'ig' ? 'instagram' : 'facebook'
+  return {
+    fullName: fullName.slice(0, 120),
+    phone: phone.slice(0, 40),
+    phoneKey: phoneKey(phone),
+    email: email.slice(0, 200),
+    emailKey: emailKey(email),
+    location: get('city').slice(0, 200),
+    services: get('service') ? [get('service').slice(0, 100)] : [],
+    projectType: '',
+    plotSize: get('plot_size').slice(0, 60),
+    constructionArea: '',
+    budget: get('budget').slice(0, 120),
+    startDate: get('timeline').slice(0, 60),
+    message: [`From a ${source === 'instagram' ? 'Instagram' : 'Facebook'} lead form${l.is_organic ? ' (organic, not from an ad)' : ''}.`, ...extra].join('\n').slice(0, 4000),
+    source,
+    campaign: (l.campaign_name ?? '').slice(0, 150),
+    attribution: { metaLeadId: l.id, metaFormId: l.form_id ?? null, metaAdId: l.ad_id ?? null, metaAdName: l.ad_name ?? null, metaCampaignId: l.campaign_id ?? null },
+    enquiryId: null,
+  }
+}

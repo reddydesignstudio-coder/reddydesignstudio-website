@@ -27,13 +27,18 @@ Roles come from the optional `role` field on `admins/{uid}` (`super_admin`, `adm
 | `marketingCostLedger/{id}` | Every paid call: `provider`, `month` (IST), `amountInr`, `status` (reserved, settled, cancelled) | `super_admin`, `admin`, `viewer` | Server only |
 | `marketingCostLocks/{id}` | Internal: keeps two paid calls from passing the cap together | Nobody | Server only |
 | `marketingAuditLogs/{id}` | Who changed what, when (e.g. spending limits) | `super_admin`, `admin` | Server only |
-| `marketingApprovals/{id}` | Actions waiting for a person (from Phase 4) | `super_admin`, `admin`, `marketing` | Server only |
+| `marketingApprovals/{id}` | Actions waiting for a person, e.g. `activate-{campaignId}` (status pending → approved) | `super_admin`, `admin`, `marketing` | Server only |
 | `enquiryAttribution/{enquiryId}` | Where a website enquiry came from: first page, page before enquiring, referrer, UTM tags, Meta/Google click flags. Saved by the visitor's browser right after the enquiry | Every admin role | Visitors: create once, for an enquiry that exists |
 | `marketingLeads/{PRDS-L-0001}` | Lead CRM: contact details, requirement, `source`, `campaign`, `attribution`, `enquiryId`, `status` (NEW → WON/LOST), `temperature`, `assignedTo`, `followUpAt`, `lastContactAt`, `duplicateOf` | `super_admin`, `admin`, `marketing`; `sales` only leads assigned to them | Same roles; `sales` cannot reassign. Only `super_admin` can delete |
 | `marketingLeads/{id}/activities/{id}` | History: created, status, note, assigned, follow-up, contacted, edited, duplicate | As the lead | Add only; never edited or deleted |
 | `marketingCounters/leads` | Next lead number (`next`), only ever +1 | Lead roles | Lead roles, +1 at a time |
 | `marketingLeadLinks/{enquiryId}` | Which lead an enquiry became, so each enquiry becomes exactly one lead | `super_admin`, `admin`, `marketing` | Create once, only pointing at a lead made from that enquiry |
 | `marketingNotifications/{id}` | In-app reminders: new lead, follow-up due, not contacted in 24 h | Lead roles | Server creates; people can only mark as read |
+| `marketingSettings/meta` | Meta IDs: `adAccountId` (act_…), `pageId`, `instagramUserId`. No secrets | Every admin role | Server only (super admin through the Integrations page) |
+| `marketingCampaigns/{id}` | Meta campaigns: `spec` (audience, budget, dates, ads, lead form), `state` (DRAFT, READY, ACTIVE, PAUSED, ARCHIVED), `meta` IDs and status, `insights`. `ext-{metaId}` = made directly in Meta (read-only) | `super_admin`, `admin`, `marketing`, `viewer` | Server only |
+| `marketingMetaState/summary` | This month's Meta spend and results, committed budget, live campaign count | Same as campaigns | Server only |
+| `marketingMetaState/leads` | Internal cursor for the lead-form poll | Same as campaigns | Server only |
+| `marketingLeadLinks/meta-{leadId}` | Which CRM lead a Meta lead became (each only once) | As other lead links | Server only |
 
 ## Field details
 

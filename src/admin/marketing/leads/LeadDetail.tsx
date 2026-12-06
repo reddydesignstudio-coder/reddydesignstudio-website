@@ -95,6 +95,7 @@ export default function LeadDetail() {
   }
 
   const attr = lead.attribution
+  const meta = attr as (typeof attr & { metaLeadId?: string; metaFormId?: string | null; metaAdName?: string | null }) | null
   const flags = [attr?.fromMetaClick && 'Meta ad click', attr?.fromGoogleClick && 'Google ad click'].filter(Boolean)
   const tone = toneOf(lead.status)
   const at = PATH.findIndex((s) => s.id === lead.status)
@@ -292,6 +293,10 @@ export default function LeadDetail() {
           <Card title="Where they came from">
             {attr ? (
               <dl className="space-y-2 text-sm">
+                {meta?.metaLeadId && (
+                  <div><dt className="text-xs text-stone">Meta lead form</dt>
+                    <dd>{meta.metaAdName ? `Ad “${meta.metaAdName}”` : 'Ad not named by Meta'}{meta.metaFormId ? ` · form ${meta.metaFormId}` : ''}</dd></div>
+                )}
                 {attr.landingPage && <div><dt className="text-xs text-stone">First page visited</dt><dd className="break-all">{attr.landingPage}</dd></div>}
                 {attr.sourcePage && <div><dt className="text-xs text-stone">Page before enquiring</dt><dd className="break-all">{attr.sourcePage}</dd></div>}
                 {attr.referrer && <div><dt className="text-xs text-stone">Referring site</dt><dd className="break-all">{attr.referrer}</dd></div>}

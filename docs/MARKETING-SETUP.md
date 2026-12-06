@@ -59,7 +59,8 @@ npx firebase-tools deploy --project <website-project-id> --only firestore:rules,
 - The rules can be deployed on their own before Blaze (`--only firestore:rules`); the Lead CRM
   and enquiry tracking need them. Deploy rules before, or together with, merging the Phase 3
   pull request.
-- The daily lead reminder uses one Cloud Scheduler job (3 jobs per billing account are free).
+- Scheduled jobs: daily lead reminder, hourly Meta budget guard, Meta lead poll every 15 minutes.
+  That is exactly the 3 Cloud Scheduler jobs a billing account gets free; a 4th job costs about $0.10 a month.
 
 ## 4. Roles
 
@@ -80,3 +81,19 @@ A misspelt role gives no access at all, never full access.
 API keys are stored only in Google Secret Manager and added phase by phase with
 `npx firebase-tools functions:secrets:set NAME`. Never put a key in this repository, in
 `.env` files that are committed, or in GitHub Actions variables (those are public in the built site).
+
+### Meta (Phase 4)
+
+Run these yourself; paste the values only into the terminal prompt, never into chat or a file:
+
+```bash
+npx firebase-tools functions:secrets:set META_SYSTEM_USER_TOKEN --project <website-project-id>
+npx firebase-tools functions:secrets:set META_APP_SECRET --project <website-project-id>
+```
+
+- Token: the `prds-server` system user token (Business settings → System users). App secret:
+  developers.facebook.com → PRDS Marketing Manager → App settings → Basic.
+- Then deploy functions, open Admin Panel → Integrations, save the IDs and press **Test Meta connection**.
+- Optional extra safety: set an account spending limit in Meta (Billing → Payment settings).
+- API version: Graph v27.0 (`functions/src/metaCore.ts`, `GRAPH_VERSION`). Meta retires a version
+  about two years after release; update the constant and run the tests when it does.

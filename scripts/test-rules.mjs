@@ -308,3 +308,22 @@ test('an enquiry link can only point at a lead made from that enquiry; notificat
   await assertSucceeds(updateDoc(doc(db, 'marketingNotifications', 'n1'), { readAt: serverTimestamp() }))
   await assertFails(getDoc(doc(as('viewer-uid'), 'marketingNotifications', 'n1')))
 })
+
+test('Meta ad campaigns and spend are readable by the team and viewers, and writable only by the server', async () => {
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    await setDoc(doc(ctx.firestore(), 'marketingCampaigns', 'c1'), { name: 'Villa', state: 'READY', spec: { budgetInr: 2000 } })
+    await setDoc(doc(ctx.firestore(), 'marketingMetaState', 'summary'), { capInr: 2000 })
+  })
+  for (const uid of ['admin-uid', 'marketing-uid', 'viewer-uid']) {
+    const db = env.authenticatedContext(uid).firestore()
+    await assertSucceeds(getDoc(doc(db, 'marketingCampaigns', 'c1')))
+    await assertSucceeds(getDoc(doc(db, 'marketingMetaState', 'summary')))
+  }
+  await assertFails(getDoc(doc(env.authenticatedContext('sales-uid').firestore(), 'marketingCampaigns', 'c1')))
+  const owner = env.authenticatedContext('admin-uid').firestore()
+  // Not even a super admin can activate or re-budget a campaign from the browser.
+  await assertFails(updateDoc(doc(owner, 'marketingCampaigns', 'c1'), { state: 'ACTIVE' }))
+  await assertFails(setDoc(doc(owner, 'marketingCampaigns', 'c2'), { name: 'x' }))
+  await assertFails(setDoc(doc(owner, 'marketingMetaState', 'summary'), { capInr: 99999 }))
+  await assertFails(setDoc(doc(owner, 'marketingSettings', 'meta'), { adAccountId: 'act_1', pageId: '2' }))
+})
