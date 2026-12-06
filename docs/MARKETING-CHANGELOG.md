@@ -29,7 +29,12 @@ Status words: **Complete** (built and tested), **Awaiting credentials**, **Await
 - The person adds the PRDS logo (full, white or dark mark), corner and tagline in the browser for free, then saves to
   Cloudinary (library) or discards. `marketingImageDecide` records it; only Cloudinary addresses are accepted.
 - Integrations: Image generation **Test connection** (free). New rules for `marketingImages` (read-only for the team).
-- Tests: 7 unit, 6 end-to-end against a fake Gemini server, 1 rules test.
+- Your own photos: **Upload photos** in the library adds site photos or images from other AI tools (Cloudinary, free).
+  The team writes these entries directly (rules allow only source upload/design, Cloudinary URLs, cost 0, own uid).
+- **Design a branded post**: any photo becomes a 4:5, 1:1 or 9:16 post with logo, studio name, services and tagline on
+  top, the photo, a headline and description in the middle, and @reddydesignstudio and +91 88860 23222 at the bottom.
+  Charcoal or ivory colours. Drawn in the browser (free); saved to the library or downloaded.
+- Tests: 7 unit, 6 end-to-end against a fake Gemini server, rules tests for the library.
 
 ## 2026-12-06 — "Dream space quiz" lead form
 

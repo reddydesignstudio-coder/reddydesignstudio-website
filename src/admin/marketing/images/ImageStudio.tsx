@@ -2,11 +2,13 @@
 // Each image costs real money (Gemini), so nothing is made without that press. The person then adds the
 // PRDS logo and tagline here in the browser (free), and saves it to the library or discards it.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useAuth } from '../../../context/AuthContext'
+import PostDesigner, { type DesignSource } from './PostDesigner'
 import { PageTitle, Spinner, errorText, useToast } from '../../components/ui'
 import { uploadImage, uploadsConfigured } from '../../../lib/images'
 import { serverMissing } from '../server'
 import { Glyph, ICON } from '../leads/look'
-import { ESTIMATE_INR, KINDS, RATIOS, TAGLINE, api, listImages, type Generated, type Kind, type Ratio, type Size, type StudioImage } from './data'
+import { ESTIMATE_INR, KINDS, RATIOS, TAGLINE, addToLibrary, api, listImages, type Generated, type Kind, type Ratio, type Size, type StudioImage } from './data'
 
 type LogoStyle = 'full' | 'white' | 'dark' | 'none'
 type Corner = 'left' | 'right'
@@ -75,7 +77,37 @@ async function shrink(file: File): Promise<{ mimeType: string; data: string; pre
   } finally { URL.revokeObjectURL(url) }
 }
 
+type Tab = 'ai' | 'design'
+
 export default function ImageStudio() {
+  const toast = useToast()
+  const [tab, setTab] = useState<Tab>('ai')
+  const [library, setLibrary] = useState<StudioImage[] | null>(null)
+  const [source, setSource] = useState<DesignSource | null>(null)
+  const loadLibrary = useCallback(() => {
+    listImages().then(setLibrary).catch((e) => { setLibrary([]); toast(errorText(e), 'error') })
+  }, [toast])
+  useEffect(loadLibrary, [loadLibrary])
+
+  return (
+    <>
+      <PageTitle
+        title="AI image studio"
+        intro="Make images with AI, or bring your own site photos and images from other tools. Turn any of them into a branded post with your logo, services, a short description, Instagram and phone. Only AI images cost money, and only when you press Make image."
+      />
+      <div className="mb-5 flex flex-wrap gap-1.5" role="tablist" aria-label="Studio sections">
+        {([['ai', 'Make with AI'], ['design', 'Design a branded post']] as const).map(([id, label]) => (
+          <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}
+            className={`rounded-full px-4 py-1.5 text-sm font-medium transition ${tab === id ? 'bg-ink text-white shadow' : 'bg-white text-ink ring-1 ring-black/10 hover:ring-black/25'}`}>{label}</button>
+        ))}
+      </div>
+      {tab === 'ai' ? <AiMaker onSaved={loadLibrary} /> : <PostDesigner source={source} library={library ?? []} onSaved={loadLibrary} />}
+      <Library items={library} onChange={loadLibrary} onDesign={(i) => { setSource({ url: i.url!, kind: i.kind, idea: i.idea, fromId: i.id }); setTab('design'); window.scrollTo({ top: 0, behavior: 'smooth' }) }} />
+    </>
+  )
+}
+
+function AiMaker({ onSaved }: { onSaved: () => void }) {
   const toast = useToast()
   const [kind, setKind] = useState<Kind>('interior')
   const [idea, setIdea] = useState('')
@@ -87,15 +119,9 @@ export default function ImageStudio() {
   const [made, setMade] = useState<(Generated & { ratio: Ratio }) | null>(null)
   const [brand, setBrand] = useState<Brand>({ logo: 'full', corner: 'right', tagline: false })
   const [preview, setPreview] = useState<string | null>(null)
-  const [library, setLibrary] = useState<StudioImage[] | null>(null)
   const [offline, setOffline] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
   const k = KINDS.find((x) => x.id === kind)!
-
-  const loadLibrary = useCallback(() => {
-    listImages().then(setLibrary).catch((e) => { setLibrary([]); toast(errorText(e), 'error') })
-  }, [toast])
-  useEffect(loadLibrary, [loadLibrary])
 
   const raw = made ? `data:${made.mimeType};base64,${made.data}` : null
   useEffect(() => {
@@ -127,7 +153,7 @@ export default function ImageStudio() {
       await api.decide(made.id, 'saved', up.src, brand.logo !== 'none' || brand.tagline)
       toast('Saved to the image library.')
       setMade(null)
-      loadLibrary()
+      onSaved()
     } catch (e) { toast(errorText(e), 'error') } finally { setBusy(null) }
   }
 
@@ -146,10 +172,6 @@ export default function ImageStudio() {
 
   return (
     <>
-      <PageTitle
-        title="AI image studio"
-        intro="Describe an image and choose its shape. Each image is made by Google's Nano Banana 2.1 and costs a few rupees, counted against your monthly image limit. You add the PRDS logo here for free, then save it to the library or discard it."
-      />
       {offline && (
         <p className="mb-4 rounded-2xl bg-amber-50 p-4 text-sm text-amber-900 ring-1 ring-amber-200">
           Images can be made once the marketing server is deployed and a Gemini API key is stored. Until then you can explore the options below.
@@ -292,20 +314,38 @@ export default function ImageStudio() {
           )}
         </section>
       </div>
-
-      <Library items={library} />
     </>
   )
 }
 
-function Library({ items }: { items: StudioImage[] | null }) {
+const SOURCE_LABEL = { ai: 'AI', upload: 'Your photo', design: 'Branded post' } as const
+
+function Library({ items, onChange, onDesign }: { items: StudioImage[] | null; onChange: () => void; onDesign: (i: StudioImage) => void }) {
   const toast = useToast()
+  const { user } = useAuth()
+  const [uploading, setUploading] = useState<string | null>(null)
+  const [upKind, setUpKind] = useState<Kind>('interior')
+  const upload = async (files: FileList | null) => {
+    if (!files?.length || !user) return
+    const list = [...files].slice(0, 20)
+    let done = 0
+    try {
+      for (const f of list) {
+        setUploading(`Uploading ${done + 1} of ${list.length}…`)
+        const up = await uploadImage(f)
+        const r = up.width && up.height ? (up.width / up.height > 1.2 ? '16:9' : up.width / up.height < 0.7 ? '9:16' : up.width / up.height < 0.95 ? '4:5' : '1:1') : ''
+        await addToLibrary({ source: 'upload', kind: upKind, idea: f.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').slice(0, 200), ratio: r, url: up.src, branded: false, uid: user.uid })
+        done++
+      }
+      toast(`${done} photo${done === 1 ? '' : 's'} added to the library.`)
+    } catch (e) { toast(`${done} added. ${errorText(e)}`, 'error') } finally { setUploading(null); onChange() }
+  }
   const [filter, setFilter] = useState<Kind | 'all'>('all')
   const saved = useMemo(() => (items ?? []).filter((i) => i.status === 'saved' && i.url), [items])
   const shown = filter === 'all' ? saved : saved.filter((i) => i.kind === filter)
   const spent = useMemo(() => {
     const month = new Date().toISOString().slice(0, 7)
-    return (items ?? []).filter((i) => new Date(i.createdAt).toISOString().slice(0, 7) === month).reduce((s, i) => s + (i.costInr || 0), 0)
+    return (items ?? []).filter((i) => i.source === 'ai' && new Date(i.createdAt).toISOString().slice(0, 7) === month).reduce((s, i) => s + (i.costInr || 0), 0)
   }, [items])
 
   return (
@@ -313,8 +353,20 @@ function Library({ items }: { items: StudioImage[] | null }) {
       <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 className="font-display text-2xl text-ink">Image library</h2>
-          <p className="text-sm text-stone">{items ? `${saved.length} saved · ₹${spent.toFixed(2)} spent on images this month` : 'Loading…'}</p>
+          <p className="text-sm text-stone">{items ? `${saved.length} saved · ₹${spent.toFixed(2)} spent on AI images this month` : 'Loading…'}</p>
         </div>
+        <div className="flex flex-wrap items-center gap-2 rounded-2xl bg-white p-2 shadow-sm ring-1 ring-black/5">
+          <label htmlFor="up-kind" className="pl-1 text-xs text-stone">Add photos as</label>
+          <select id="up-kind" className="a-input !w-auto !py-1 text-xs" value={upKind} onChange={(e) => setUpKind(e.target.value as Kind)}>
+            {KINDS.map((k) => <option key={k.id} value={k.id}>{k.label}</option>)}
+          </select>
+          <input id="lib-upload" type="file" multiple accept="image/jpeg,image/png,image/webp" className="sr-only" disabled={!!uploading || !uploadsConfigured} onChange={(e) => { upload(e.target.files); e.target.value = '' }} />
+          <label htmlFor="lib-upload" className={`a-btn-primary cursor-pointer py-1.5 text-sm ${uploading || !uploadsConfigured ? 'pointer-events-none opacity-50' : ''}`}>
+            <Glyph d={ICON.plus} className="h-4 w-4" /> {uploading ?? 'Upload photos'}
+          </label>
+        </div>
+      </div>
+      <div className="mb-3 flex flex-wrap gap-1.5">
         <div className="flex flex-wrap gap-1.5">
           {([{ id: 'all', label: 'All' }, ...KINDS] as { id: Kind | 'all'; label: string }[]).map((x) => (
             <button key={x.id} type="button" aria-pressed={filter === x.id} onClick={() => setFilter(x.id)}
@@ -334,15 +386,22 @@ function Library({ items }: { items: StudioImage[] | null }) {
                   <img src={i.url!} alt={i.idea} loading="lazy" className="aspect-square w-full object-cover transition group-hover:scale-[1.02]" />
                 </a>
                 <div className="space-y-1.5 p-3">
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex flex-wrap items-center gap-1.5">
                     <span className={`rounded-full bg-gradient-to-r ${kk?.cls ?? ''} px-2 py-0.5 text-[0.65rem] font-semibold text-white`}>{kk?.label}</span>
-                    <span className="text-[0.65rem] text-stone">{i.ratio} · {day(i.createdAt)}</span>
+                    <span className="text-[0.65rem] text-stone">{SOURCE_LABEL[i.source] ?? 'AI'} · {day(i.createdAt)}</span>
                   </div>
                   <p className="line-clamp-2 text-xs text-ink/80">{i.idea}</p>
-                  <button type="button" className="inline-flex items-center gap-1 text-xs font-medium text-violet-700 hover:underline"
-                    onClick={() => navigator.clipboard?.writeText(i.url!).then(() => toast('Link copied.'))}>
-                    <Glyph d={ICON.copy} className="h-3.5 w-3.5" /> Copy link
-                  </button>
+                  <div className="flex flex-wrap gap-x-3 gap-y-1">
+                    {i.source !== 'design' && (
+                      <button type="button" className="inline-flex items-center gap-1 text-xs font-medium text-rose-700 hover:underline" onClick={() => onDesign(i)}>
+                        <Glyph d={ICON.edit} className="h-3.5 w-3.5" /> Design a post
+                      </button>
+                    )}
+                    <button type="button" className="inline-flex items-center gap-1 text-xs font-medium text-violet-700 hover:underline"
+                      onClick={() => navigator.clipboard?.writeText(i.url!).then(() => toast('Link copied.'))}>
+                      <Glyph d={ICON.copy} className="h-3.5 w-3.5" /> Copy link
+                    </button>
+                  </div>
                 </div>
               </li>
             )

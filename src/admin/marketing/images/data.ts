@@ -1,6 +1,6 @@
 // AI image studio: the library is read from Firestore (written only by the server); making an image and
 // recording save/discard go through Cloud Functions, which hold the Gemini key and the monthly image limit.
-import { collection, getDocs, limit, orderBy, query } from 'firebase/firestore/lite'
+import { addDoc, collection, getDocs, limit, orderBy, query, serverTimestamp } from 'firebase/firestore/lite'
 import { getDb } from '../../../lib/firebase'
 import { callServer } from '../server'
 
@@ -9,8 +9,9 @@ export type Ratio = '1:1' | '4:5' | '9:16' | '16:9'
 export type Size = '1K' | '2K'
 export type ImageStatus = 'new' | 'saved' | 'discarded' | 'failed'
 
+export type Source = 'ai' | 'upload' | 'design'
 export interface StudioImage {
-  id: string; kind: Kind; idea: string; text: string; ratio: Ratio; size: Size; status: ImageStatus
+  id: string; source: Source; kind: Kind; idea: string; text: string; ratio: Ratio; size: Size; status: ImageStatus
   url: string | null; branded: boolean; costInr: number; createdAt: number
 }
 export interface GenerateRequest {
@@ -52,7 +53,26 @@ export async function listImages(): Promise<StudioImage[]> {
   const db = getDb()
   if (!db) throw new Error('Firebase is not set up yet.')
   const snap = await getDocs(query(collection(db, 'marketingImages'), orderBy('createdAt', 'desc'), limit(300)))
-  return snap.docs.map((d) => ({ ...(d.data() as Omit<StudioImage, 'id' | 'createdAt'>), id: d.id, createdAt: millis(d.get('createdAt')) }))
+  return snap.docs.map((d) => ({ ...(d.data() as Omit<StudioImage, 'id' | 'createdAt' | 'source'>), source: (d.get('source') as Source) ?? 'ai', id: d.id, createdAt: millis(d.get('createdAt')) }))
+}
+
+/** Adds your own photo or a designed post (already on Cloudinary) to the library. Free; no server needed. */
+export async function addToLibrary(e: { source: 'upload' | 'design'; kind: Kind; idea: string; ratio: string; url: string; branded: boolean; uid: string; fromId?: string }): Promise<string> {
+  const db = getDb()
+  if (!db) throw new Error('Firebase is not set up yet.')
+  const ref = await addDoc(collection(db, 'marketingImages'), {
+    source: e.source, kind: e.kind, idea: e.idea.slice(0, 800), ratio: e.ratio, status: 'saved', url: e.url, branded: e.branded,
+    costInr: 0, uid: e.uid, createdAt: serverTimestamp(), ...(e.fromId ? { fromId: e.fromId } : {}),
+  })
+  return ref.id
+}
+
+/** Brand details printed on designed posts. */
+export const BRAND = {
+  name: 'PRASHANTH REDDY DESIGN STUDIO',
+  services: ['Architecture', 'Interiors', 'Landscape', 'Turnkey', 'Furniture'],
+  instagram: '@reddydesignstudio',
+  phone: '+91 88860 23222',
 }
 
 export const api = {
