@@ -300,8 +300,8 @@ export default function CampaignEditor() {
               </div>
             )}
             <div className="rounded-2xl bg-violet-50 p-4">
-              <p className="text-sm font-semibold text-violet-900">PRDS standard form</p>
-              <p className="mt-1 text-xs text-violet-900/80">Name, phone, email, city, service needed, plot size, budget and start time. Links to your privacy policy. Creating it is free.</p>
+              <p className="text-sm font-semibold text-violet-900">Dream space quiz</p>
+              <p className="mt-1 text-xs text-violet-900/80">Six quick taps (what we're designing, style, stage, help needed, budget, start time), then city, name, phone and the best time to call. Meta adds a review step so leads are more serious. Links to your privacy policy. Creating it is free.</p>
               {admin
                 ? <button type="button" className="a-btn mt-3" disabled={busy === 'form-create'} onClick={() => loadForms(true)}>{busy === 'form-create' ? 'Creating…' : 'Create this form on my Page'}</button>
                 : <p className="mt-2 text-xs text-stone">An admin can create it.</p>}
