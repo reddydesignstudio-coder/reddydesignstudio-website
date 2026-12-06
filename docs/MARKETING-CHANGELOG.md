@@ -13,11 +13,28 @@ Status words: **Complete** (built and tested), **Awaiting credentials**, **Await
 | Lead management CRM | 3 | Complete in the Admin Panel. Automatic lead creation and daily reminders need the server deployed (Blaze); until then managers bring enquiries in by opening Leads |
 | Facebook / Instagram ads | 4 | Complete and tested against a simulated Meta server. **Awaiting credentials**: needs Blaze, the server deployed, and the Meta token and app secret stored in Secret Manager |
 | AI marketing assistant | 5 | Complete and tested against a simulated Claude API. **Needs paid API**: Blaze, the server deployed, and a prepaid Claude API key in Secret Manager |
-| AI image studio | 6 | Planned · needs paid API (Gemini) |
+| AI image studio | 6 | Complete and tested against a simulated Gemini API. **Needs paid API**: Blaze, the server deployed, and a Gemini API key in Secret Manager |
 | Social content studio, content calendar | 7 | Planned · awaiting Meta credentials |
 | AI reel & video studio | 8 | Planned · needs paid API (Kling, Sarvam) |
 | WhatsApp manager | 9 | Planned · awaiting WhatsApp number setup |
 | Campaign analytics, reports, automation centre | 10 | Planned |
+
+## 2026-12-06 — Phase 6: AI image studio (Nano Banana 2.1)
+
+- Admin Panel → AI & content → AI image studio: pick a kind (architecture, interiors, landscape, furniture, festival, other),
+  describe it (with ready ideas), choose 1:1, 4:5, 9:16 or 16:9, Standard (1K) or High (2K), optionally a starting photo
+  and, for festivals, greeting words.
+- Server `marketingImageGenerate`: Gemini key from Secret Manager, 20 images per person per hour, reserve then real cost
+  against the monthly image limit (₹400 by default). Refused images still record the tokens Google charged.
+- The person adds the PRDS logo (full, white or dark mark), corner and tagline in the browser for free, then saves to
+  Cloudinary (library) or discards. `marketingImageDecide` records it; only Cloudinary addresses are accepted.
+- Integrations: Image generation **Test connection** (free). New rules for `marketingImages` (read-only for the team).
+- Your own photos: **Upload photos** in the library adds site photos or images from other AI tools (Cloudinary, free).
+  The team writes these entries directly (rules allow only source upload/design, Cloudinary URLs, cost 0, own uid).
+- **Design a branded post**: any photo becomes a 4:5, 1:1 or 9:16 post with logo, studio name, services and tagline on
+  top, the photo, a headline and description in the middle, and @reddydesignstudio and +91 88860 23222 at the bottom.
+  Charcoal or ivory colours. Drawn in the browser (free); saved to the library or downloaded.
+- Tests: 7 unit, 6 end-to-end against a fake Gemini server, rules tests for the library.
 
 ## 2026-12-06 — "Dream space quiz" lead form
 

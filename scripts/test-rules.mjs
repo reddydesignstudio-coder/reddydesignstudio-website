@@ -367,3 +367,25 @@ test('assistant chats are private; ideas and reports are server-written drafts',
   await assertFails(setDoc(doc(as('site-admin-uid'), 'marketingSettings', 'assistant'), { autoQualify: 'yes', updatedAt: serverTimestamp(), updatedBy: 'site-admin-uid' }))
   await assertFails(setDoc(doc(mine, 'marketingSettings', 'assistant'), { autoQualify: true, updatedAt: serverTimestamp(), updatedBy: 'marketing-uid' }))
 })
+
+test('the image library is read-only for the team and closed to sales', async () => {
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    await setDoc(doc(ctx.firestore(), 'marketingImages', 'img1'), { kind: 'interior', status: 'saved', url: 'https://res.cloudinary.com/x/image/upload/a.jpg' })
+  })
+  for (const uid of ['admin-uid', 'marketing-uid', 'viewer-uid']) await assertSucceeds(getDoc(doc(as(uid), 'marketingImages', 'img1')))
+  await assertFails(getDoc(doc(as('sales-uid'), 'marketingImages', 'img1')))
+  await assertFails(updateDoc(doc(admin(), 'marketingImages', 'img1'), { status: 'discarded' }))
+  await assertFails(setDoc(doc(as('marketing-uid'), 'marketingImages', 'img2'), { kind: 'interior', status: 'saved' }))
+  // The team can add their own photos and designed posts, stored on Cloudinary, at no cost.
+  const up = (o = {}) => ({ source: 'upload', kind: 'interior', idea: 'Site photo, Kokapet villa', ratio: '4:5', status: 'saved',
+    url: 'https://res.cloudinary.com/prds/image/upload/v1/site.jpg', branded: false, costInr: 0, uid: 'marketing-uid', createdAt: serverTimestamp(), ...o })
+  await assertSucceeds(setDoc(doc(as('marketing-uid'), 'marketingImages', 'up1'), up()))
+  await assertSucceeds(setDoc(doc(as('marketing-uid'), 'marketingImages', 'up2'), up({ source: 'design', branded: true, fromId: 'up1' })))
+  await assertFails(setDoc(doc(as('marketing-uid'), 'marketingImages', 'up3'), up({ source: 'ai' })))
+  await assertFails(setDoc(doc(as('marketing-uid'), 'marketingImages', 'up4'), up({ url: 'https://evil.example.com/a.jpg' })))
+  await assertFails(setDoc(doc(as('marketing-uid'), 'marketingImages', 'up5'), up({ costInr: 5 })))
+  await assertFails(setDoc(doc(as('marketing-uid'), 'marketingImages', 'up6'), up({ uid: 'someone-else' })))
+  await assertFails(setDoc(doc(as('viewer-uid'), 'marketingImages', 'up7'), up({ uid: 'viewer-uid' })))
+  await assertFails(setDoc(doc(as('sales-uid'), 'marketingImages', 'up8'), up({ uid: 'sales-uid' })))
+  await assertFails(updateDoc(doc(as('marketing-uid'), 'marketingImages', 'up1'), { idea: 'changed' }))
+})

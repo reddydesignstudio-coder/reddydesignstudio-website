@@ -277,6 +277,26 @@ service cloud.firestore {
       allow read: if hasRole(['super_admin', 'admin', 'marketing', 'viewer']);
       allow write: if false;
     }
+    // Phase 6: AI image studio. AI images are written only by the server (marketingImageGenerate / marketingImageDecide).
+    // The team may add their own photos ('upload') and branded posts ('design'), stored on Cloudinary, as new saved entries.
+    match /marketingImages/{id} {
+      allow read: if hasRole(['super_admin', 'admin', 'marketing', 'viewer']);
+      allow create: if hasRole(['super_admin', 'admin', 'marketing'])
+        && request.resource.data.keys().hasOnly(['source', 'kind', 'idea', 'ratio', 'status', 'url', 'branded', 'costInr', 'uid', 'createdAt', 'fromId'])
+        && request.resource.data.source in ['upload', 'design']
+        && request.resource.data.kind in ['exterior', 'interior', 'landscape', 'furniture', 'festival', 'other']
+        && request.resource.data.idea is string && request.resource.data.idea.size() <= 800
+        && request.resource.data.ratio is string && request.resource.data.ratio.size() <= 10
+        && request.resource.data.status == 'saved'
+        && request.resource.data.url is string && request.resource.data.url.size() < 500
+        && request.resource.data.url.matches('^https://res[.]cloudinary[.]com/[A-Za-z0-9_-]+/image/upload/.+')
+        && request.resource.data.branded is bool
+        && request.resource.data.costInr == 0
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.createdAt == request.time
+        && (!('fromId' in request.resource.data) || request.resource.data.fromId is string);
+      allow update, delete: if false;
+    }
     // Anything else is closed.
     match /{document=**} {
       allow read, write: if false;
