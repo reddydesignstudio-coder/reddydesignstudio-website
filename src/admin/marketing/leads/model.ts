@@ -57,6 +57,8 @@ export interface Lead {
   lastContactAt: number | null
   status: LeadStatus
   temperature: Temperature | null
+  /** AI rating suggestion, written only by the server (Phase 5). */
+  ai?: { temperature: Temperature; score: number; reasons: string[]; askNext: string[]; applied: boolean } | null
   duplicateOf: string | null
   createdAt: number
   updatedAt: number
@@ -66,7 +68,7 @@ export interface Lead {
 
 export interface Activity {
   id: string
-  type: 'created' | 'status' | 'note' | 'assigned' | 'followup' | 'contacted' | 'edited' | 'duplicate'
+  type: 'created' | 'status' | 'note' | 'assigned' | 'followup' | 'contacted' | 'edited' | 'duplicate' | 'ai'
   text: string
   by: string
   byName: string

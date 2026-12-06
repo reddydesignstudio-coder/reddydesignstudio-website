@@ -22,7 +22,7 @@ const TEAM: AdminRole[] = ['super_admin', 'admin', 'marketing']
 export const MARKETING_MODULES: MarketingModule[] = [
   { slug: 'dashboard', label: 'Marketing dashboard', icon: 'chart', phase: 2, status: 'available', roles: ALL,
     summary: 'Leads, advertising, social media, creative production and spending in one view. Shows connected data only.', needs: [] },
-  { slug: 'assistant', label: 'AI marketing assistant', icon: 'spark', phase: 5, status: 'planned', roles: TEAM,
+  { slug: 'assistant', label: 'AI marketing assistant', icon: 'spark', phase: 5, status: 'available', roles: TEAM,
     summary: 'Ask in plain language: create an ad, list today’s leads, prepare a monthly report. Claude drafts and proposes; publishing, spending and bulk messages wait for approval.',
     needs: ['Claude API account with prepaid credits'] },
   { slug: 'facebook-ads', label: 'Facebook ads', icon: 'megaphone', phase: 4, status: 'available', roles: TEAM,

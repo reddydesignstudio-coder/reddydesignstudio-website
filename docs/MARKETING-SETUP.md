@@ -97,3 +97,19 @@ npx firebase-tools functions:secrets:set META_APP_SECRET --project <website-proj
 - Optional extra safety: set an account spending limit in Meta (Billing → Payment settings).
 - API version: Graph v27.0 (`functions/src/metaCore.ts`, `GRAPH_VERSION`). Meta retires a version
   about two years after release; update the constant and run the tests when it does.
+
+### Claude (Phase 5)
+
+1. Create an account at console.anthropic.com, buy prepaid credits (for example $5) and leave auto-reload **off**.
+   Optionally set a monthly spend limit there too.
+2. Create an API key and store it yourself (paste it only at the terminal prompt):
+
+```bash
+npx firebase-tools functions:secrets:set ANTHROPIC_API_KEY --project <website-project-id>
+```
+
+3. After deploying functions, Integrations → Claude API → **Test connection** (lists models; costs nothing).
+
+- Models: `claude-sonnet-5-5` (chat) and `claude-haiku-5-5` (lead rating), set in `functions/src/assistantCore.ts`
+  with their prices. Rupee costs use `USD_TO_INR` (92, slightly above market so the ledger never under-counts).
+- The Claude monthly limit in Integrations stops every Claude call once reached, including automatic lead rating.

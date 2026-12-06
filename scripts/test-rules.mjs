@@ -327,3 +327,43 @@ test('Meta ad campaigns and spend are readable by the team and viewers, and writ
   await assertFails(setDoc(doc(owner, 'marketingMetaState', 'summary'), { capInr: 99999 }))
   await assertFails(setDoc(doc(owner, 'marketingSettings', 'meta'), { adAccountId: 'act_1', pageId: '2' }))
 })
+
+test('AI ratings on leads are server-only; people can still edit the lead and its temperature', async () => {
+  await seedLead('L9')
+  await env.withSecurityRulesDisabled((ctx) => updateDoc(doc(ctx.firestore(), 'marketingLeads', 'L9'), { ai: { temperature: 'HOT', score: 80, reasons: ['Budget'] } }))
+  const db = as('marketing-uid')
+  const upd = (extra) => updateDoc(doc(db, 'marketingLeads', 'L9'), { updatedAt: serverTimestamp(), updatedBy: 'marketing-uid', ...extra })
+  await assertSucceeds(upd({ temperature: 'COLD' }))
+  await assertFails(upd({ ai: { temperature: 'COLD' } }))
+  await assertFails(setDoc(doc(db, 'marketingLeads', 'L9', 'activities', 'x1'), { type: 'ai', text: 'fake', by: 'marketing-uid', byName: 'M', at: serverTimestamp() }))
+})
+
+test('assistant chats are private; ideas and reports are server-written drafts', async () => {
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    const f = ctx.firestore()
+    await setDoc(doc(f, 'marketingAssistantChats', 'chat1'), { uid: 'marketing-uid', title: 'Leads today' })
+    await setDoc(doc(f, 'marketingAssistantChats', 'chat1', 'messages', 'm1'), { role: 'user', text: 'hi' })
+    await setDoc(doc(f, 'marketingAssistantChats', 'chat1', 'private', 'history'), { messages: [] })
+    await setDoc(doc(f, 'marketingIdeas', 'i1'), { title: 'Diwali greeting', status: 'suggested' })
+    await setDoc(doc(f, 'marketingReports', 'r1'), { title: 'December', markdown: '#' })
+  })
+  const mine = as('marketing-uid')
+  await assertSucceeds(getDoc(doc(mine, 'marketingAssistantChats', 'chat1')))
+  await assertSucceeds(getDoc(doc(mine, 'marketingAssistantChats', 'chat1', 'messages', 'm1')))
+  await assertFails(getDoc(doc(mine, 'marketingAssistantChats', 'chat1', 'private', 'history')))
+  await assertFails(getDoc(doc(admin(), 'marketingAssistantChats', 'chat1')))
+  await assertFails(getDoc(doc(admin(), 'marketingAssistantChats', 'chat1', 'messages', 'm1')))
+  await assertFails(setDoc(doc(mine, 'marketingAssistantChats', 'chat2'), { uid: 'marketing-uid' }))
+  await assertFails(setDoc(doc(mine, 'marketingAssistantChats', 'chat1', 'messages', 'm2'), { role: 'assistant', text: 'fake' }))
+  for (const uid of ['admin-uid', 'marketing-uid', 'viewer-uid']) {
+    await assertSucceeds(getDoc(doc(as(uid), 'marketingIdeas', 'i1')))
+    await assertSucceeds(getDoc(doc(as(uid), 'marketingReports', 'r1')))
+  }
+  await assertFails(getDoc(doc(as('sales-uid'), 'marketingIdeas', 'i1')))
+  await assertFails(updateDoc(doc(admin(), 'marketingIdeas', 'i1'), { status: 'approved' }))
+  await assertFails(setDoc(doc(admin(), 'marketingReports', 'r2'), { title: 'x' }))
+  // Automatic lead rating can be switched off by an admin, with a valid value only.
+  await assertSucceeds(setDoc(doc(as('site-admin-uid'), 'marketingSettings', 'assistant'), { autoQualify: false, updatedAt: serverTimestamp(), updatedBy: 'site-admin-uid' }))
+  await assertFails(setDoc(doc(as('site-admin-uid'), 'marketingSettings', 'assistant'), { autoQualify: 'yes', updatedAt: serverTimestamp(), updatedBy: 'site-admin-uid' }))
+  await assertFails(setDoc(doc(mine, 'marketingSettings', 'assistant'), { autoQualify: true, updatedAt: serverTimestamp(), updatedBy: 'marketing-uid' }))
+})

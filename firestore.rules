@@ -142,7 +142,11 @@ service cloud.firestore {
     // ---------- PRDS AI Marketing Manager ----------
     match /marketingSettings/{docId} {
       allow read: if isAdmin();
-      allow create, update: if docId == 'budgets' && hasRole(['super_admin']) && validBudgets(request.resource.data);
+      allow create, update: if (docId == 'budgets' && hasRole(['super_admin']) && validBudgets(request.resource.data))
+        || (docId == 'assistant' && hasRole(['super_admin', 'admin'])
+            && request.resource.data.keys().hasOnly(['autoQualify', 'updatedAt', 'updatedBy'])
+            && request.resource.data.autoQualify is bool
+            && request.resource.data.updatedAt == request.time && request.resource.data.updatedBy == request.auth.uid);
       allow delete: if false;
     }
     // Connection status, written only by Cloud Functions after a real test.
@@ -167,7 +171,7 @@ service cloud.firestore {
                                'projectType', 'plotSize', 'constructionArea', 'budget', 'startDate', 'message', 'source',
                                'campaign', 'attribution', 'enquiryId', 'assignedTo', 'assignedName', 'followUpAt',
                                'lastContactAt', 'status', 'temperature', 'duplicateOf', 'createdAt', 'updatedAt',
-                               'createdBy', 'updatedBy'])
+                               'createdBy', 'updatedBy', 'ai'])
         && str(d.fullName, 1, 120)
         && str(d.get('phone', ''), 0, 40) && str(d.get('email', ''), 0, 200)
         && str(d.get('location', ''), 0, 200) && str(d.get('budget', ''), 0, 120)
@@ -187,12 +191,14 @@ service cloud.firestore {
     }
     match /marketingLeads/{id} {
       allow read: if leadManager() || (hasRole(['sales']) && resource.data.get('assignedTo', null) == request.auth.uid);
-      allow create: if leadStaff() && validLead(request.resource.data)
+      allow create: if leadStaff() && validLead(request.resource.data) && !('ai' in request.resource.data)
         && request.resource.data.createdAt == request.time && request.resource.data.createdBy == request.auth.uid
         && (leadManager() || request.resource.data.get('assignedTo', null) == request.auth.uid);
       allow update: if mayTouchLead(resource.data) && validLead(request.resource.data)
         && request.resource.data.leadNumber == resource.data.leadNumber
         && request.resource.data.createdAt == resource.data.createdAt
+        // The AI rating is written only by the server; people change "temperature" instead.
+        && request.resource.data.get('ai', null) == resource.data.get('ai', null)
         && (leadManager() || request.resource.data.get('assignedTo', null) == resource.data.get('assignedTo', null));
       // Leads are never deleted automatically; only a super admin can remove one (e.g. a test).
       allow delete: if hasRole(['super_admin']);
@@ -247,6 +253,28 @@ service cloud.firestore {
     // Actions waiting for a person (publishing, ad activation, budget increases, bulk messages).
     match /marketingApprovals/{id} {
       allow read: if hasRole(['super_admin', 'admin', 'marketing']);
+      allow write: if false;
+    }
+
+    // ---------- AI marketing assistant (Phase 5) ----------
+    // Chats are private to the person who started them. Claude's full transcript (private/history)
+    // is server-only. Ideas and reports are drafts written by the server; people approve or reject
+    // ideas through a Cloud Function.
+    match /marketingAssistantChats/{chatId} {
+      allow read: if hasRole(['super_admin', 'admin', 'marketing']) && resource.data.uid == request.auth.uid;
+      allow write: if false;
+      match /messages/{messageId} {
+        allow read: if hasRole(['super_admin', 'admin', 'marketing'])
+          && get(/databases/$(database)/documents/marketingAssistantChats/$(chatId)).data.uid == request.auth.uid;
+        allow write: if false;
+      }
+    }
+    match /marketingIdeas/{id} {
+      allow read: if hasRole(['super_admin', 'admin', 'marketing', 'viewer']);
+      allow write: if false;
+    }
+    match /marketingReports/{id} {
+      allow read: if hasRole(['super_admin', 'admin', 'marketing', 'viewer']);
       allow write: if false;
     }
     // Anything else is closed.

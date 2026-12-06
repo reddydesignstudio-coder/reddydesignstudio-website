@@ -87,3 +87,4 @@ export {
   marketingMetaPush, marketingMetaApprove, marketingMetaPause, marketingMetaArchive, marketingMetaUploadImage, marketingMetaLeadForms,
   marketingMetaPreview, marketingMetaLeadsNow, marketingMetaLeadsPoll,
 } from './meta.js'
+export { marketingAssistantChat, marketingIdeaDecide, marketingLeadQualify, marketingLeadQualifyOnCreate, marketingClaudeTest } from './assistant.js'

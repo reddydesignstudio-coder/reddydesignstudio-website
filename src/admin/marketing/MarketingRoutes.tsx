@@ -8,6 +8,7 @@ const Dashboard = lazy(() => import('./Dashboard'))
 const Integrations = lazy(() => import('./Integrations'))
 const LeadsPage = lazy(() => import('./leads/LeadsPage'))
 const LeadDetail = lazy(() => import('./leads/LeadDetail'))
+const AssistantPage = lazy(() => import('./assistant/AssistantPage'))
 const AdsPage = lazy(() => import('./ads/AdsPage'))
 const CampaignEditor = lazy(() => import('./ads/CampaignEditor'))
 
@@ -20,6 +21,7 @@ function ModulePage() {
   if (m.slug === 'dashboard') return <Dashboard />
   if (m.slug === 'integrations') return <Integrations />
   if (m.slug === 'leads') return <LeadsPage />
+  if (m.slug === 'assistant') return <AssistantPage />
   if (m.slug === 'facebook-ads') return <AdsPage />
   if (m.slug === 'instagram-ads') return <AdsPage instagram />
   return <PlannedModule module={m} />

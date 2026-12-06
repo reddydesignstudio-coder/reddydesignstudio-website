@@ -12,12 +12,34 @@ Status words: **Complete** (built and tested), **Awaiting credentials**, **Await
 | Roles and permissions | 2 | Complete in rules, server and menu |
 | Lead management CRM | 3 | Complete in the Admin Panel. Automatic lead creation and daily reminders need the server deployed (Blaze); until then managers bring enquiries in by opening Leads |
 | Facebook / Instagram ads | 4 | Complete and tested against a simulated Meta server. **Awaiting credentials**: needs Blaze, the server deployed, and the Meta token and app secret stored in Secret Manager |
-| AI marketing assistant | 5 | Planned · needs paid API (Claude) |
+| AI marketing assistant | 5 | Complete and tested against a simulated Claude API. **Needs paid API**: Blaze, the server deployed, and a prepaid Claude API key in Secret Manager |
 | AI image studio | 6 | Planned · needs paid API (Gemini) |
 | Social content studio, content calendar | 7 | Planned · awaiting Meta credentials |
 | AI reel & video studio | 8 | Planned · needs paid API (Kling, Sarvam) |
 | WhatsApp manager | 9 | Planned · awaiting WhatsApp number setup |
 | Campaign analytics, reports, automation centre | 10 | Planned |
+
+## 2026-12-07 — Phase 5: AI marketing assistant (Claude)
+
+- **Assistant page** (AI marketing assistant menu item): chat in plain language, with starter questions from the
+  brief grouped as Leads, Ads, Content and Plans & reports. Each answer shows what Claude looked at or saved
+  (with links) and its cost. Chats are private to the person who started them.
+- **What Claude can do**: read leads (never phone numbers or emails), lead counts, ad results synced from Meta and
+  spending limits; save drafts only: a campaign draft (never sent to Meta), content ideas (posts, Reel scripts,
+  Stories, image concepts, festival greetings) and written reports. There is no tool to publish, activate,
+  change a budget, send a message or delete.
+- **Idea library**: approve, reject or undo each suggestion; copy captions. Approved ideas feed the content
+  calendar (Phase 7) and image/reel studios (Phases 6 and 8).
+- **Reports**: drafts written by the assistant, readable and downloadable (.md). PDF/Excel arrive in Phase 10.
+- **AI lead qualification**: new leads are rated Hot, Warm or Cold with a score, reasons and questions for the
+  first call (Claude Haiku 5.5, about ₹0.05 a lead). It only fills an empty rating; the team's rating always
+  wins and leads are never rejected. "Ask AI to rate" and "Use this rating" on the lead page. Switch automatic
+  rating off in Integrations.
+- **Cost and safety**: Claude Sonnet 5.5 for chat; every call reserves its cost against the Claude monthly limit
+  (₹500) first and records the real cost from token usage; at most 6 steps per answer, 30 messages per chat,
+  30 messages per person per hour. The key lives in Secret Manager only.
+- Integrations: "Test connection" for Claude lists the available models (free, no message sent).
+- Tests: 27 unit, 25 rules, 26 end-to-end (emulators with a fake Claude API and fake Meta; no credits used).
 
 ## 2026-12-06 — Phase 4: Facebook and Instagram ads (Meta Marketing API v27.0)
 
