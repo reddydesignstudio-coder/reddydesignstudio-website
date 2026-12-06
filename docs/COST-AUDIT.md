@@ -18,6 +18,10 @@ Checked on 2 December 2026 against each provider's own pricing pages. Prices and
 | Icons (Simple Icons) | Social media icons | Open source (CC0) | None | No |
 | Google Search Console | Submit the sitemap | Free | None | No |
 
+## PRDS AI Marketing Manager (approved 6 December 2026)
+
+The owner approved moving the website's Firebase project to Blaze for the marketing server, with a ₹500 budget alert and a spend cap on Cloud Functions. Paid AI and messaging services are capped per month in the Admin Panel (Integrations & settings) and checked on the server before every call. Setup: [MARKETING-SETUP.md](MARKETING-SETUP.md).
+
 ## Not used, because they would need payment or billing
 
 - **Firebase Storage**: since 3 February 2026 it needs the paid Blaze plan. Replaced by Cloudinary.

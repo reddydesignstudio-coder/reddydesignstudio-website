@@ -1,0 +1,29 @@
+import { lazy } from 'react'
+import { Link, Navigate, Route, Routes, useParams } from 'react-router-dom'
+import { useAuth } from '../../context/AuthContext'
+import { canOpen, moduleBySlug } from './modules'
+import PlannedModule from './PlannedModule'
+
+const Dashboard = lazy(() => import('./Dashboard'))
+const Integrations = lazy(() => import('./Integrations'))
+
+function ModulePage() {
+  const { slug = '' } = useParams()
+  const { role } = useAuth()
+  const m = moduleBySlug(slug)
+  if (!m) return <p>Page not found. <Link className="underline" to="/admin/marketing/dashboard">Back to the marketing dashboard</Link></p>
+  if (!canOpen(m, role)) return <p>Your role does not include {m.label}. Ask a super admin if you need it.</p>
+  if (m.slug === 'dashboard') return <Dashboard />
+  if (m.slug === 'integrations') return <Integrations />
+  return <PlannedModule module={m} />
+}
+
+/** Everything under /admin/marketing. */
+export default function MarketingRoutes() {
+  return (
+    <Routes>
+      <Route index element={<Navigate to="dashboard" replace />} />
+      <Route path=":slug" element={<ModulePage />} />
+    </Routes>
+  )
+}

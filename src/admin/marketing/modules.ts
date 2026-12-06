@@ -1,0 +1,59 @@
+import type { AdminRole } from '../../context/AuthContext'
+
+/** Status shown on every module, so nothing looks finished before it is. */
+export type ModuleStatus = 'available' | 'planned'
+
+export interface MarketingModule {
+  slug: string
+  label: string
+  icon: string
+  /** Development phase that delivers the working module (see docs/MARKETING-CHANGELOG.md). */
+  phase: number
+  status: ModuleStatus
+  roles: AdminRole[]
+  summary: string
+  /** What must be in place before it can work: accounts, keys, approvals. */
+  needs: string[]
+}
+
+const ALL: AdminRole[] = ['super_admin', 'admin', 'marketing', 'sales', 'viewer']
+const TEAM: AdminRole[] = ['super_admin', 'admin', 'marketing']
+
+export const MARKETING_MODULES: MarketingModule[] = [
+  { slug: 'dashboard', label: 'Marketing dashboard', icon: 'chart', phase: 2, status: 'available', roles: ALL,
+    summary: 'Leads, advertising, social media, creative production and spending in one view. Shows connected data only.', needs: [] },
+  { slug: 'assistant', label: 'AI marketing assistant', icon: 'spark', phase: 5, status: 'planned', roles: TEAM,
+    summary: 'Ask in plain language: create an ad, list today’s leads, prepare a monthly report. Claude drafts and proposes; publishing, spending and bulk messages wait for approval.',
+    needs: ['Claude API account with prepaid credits'] },
+  { slug: 'facebook-ads', label: 'Facebook ads', icon: 'megaphone', phase: 4, status: 'planned', roles: TEAM,
+    summary: 'Campaigns, ad sets and ads through the official Meta Marketing API. Everything is created paused; only a super admin can activate it, inside the monthly budget.',
+    needs: ['Meta Business Portfolio and ad account with payment method', 'Meta developer app and system user', 'Business verification (if Meta asks)'] },
+  { slug: 'instagram-ads', label: 'Instagram ads', icon: 'megaphone', phase: 4, status: 'planned', roles: TEAM,
+    summary: 'Instagram placements and Instagram lead forms, managed together with Facebook ads.', needs: ['Instagram professional account linked to the Facebook Page'] },
+  { slug: 'images', label: 'AI image studio', icon: 'image', phase: 6, status: 'planned', roles: TEAM,
+    summary: 'Photorealistic architecture, interiors, landscaping and furniture images in 1:1, 4:5, 9:16 and 16:9, with optional PRDS logo and tagline.',
+    needs: ['Gemini API on the Google Cloud billing account'] },
+  { slug: 'video', label: 'AI reel & video studio', icon: 'video', phase: 8, status: 'planned', roles: TEAM,
+    summary: 'Script, storyboard, AI video clips, voiceover, subtitles, music and branding, assembled into 1080 × 1920 reels. Cost shown before any paid clip.',
+    needs: ['Kling API credits', 'Sarvam voiceover account', 'Licensed royalty-free music'] },
+  { slug: 'social', label: 'Social content studio', icon: 'share', phase: 7, status: 'planned', roles: TEAM,
+    summary: 'Captions, hashtags, post drafts and approved publishing to Instagram and Facebook.', needs: ['Instagram professional account', 'Meta app permissions for publishing'] },
+  { slug: 'calendar', label: 'Content calendar', icon: 'calendar', phase: 7, status: 'planned', roles: TEAM,
+    summary: 'Monthly, weekly and daily planning with drag-and-drop scheduling and a media library.', needs: [] },
+  { slug: 'leads', label: 'Lead management CRM', icon: 'users', phase: 3, status: 'planned', roles: ['super_admin', 'admin', 'marketing', 'sales'],
+    summary: 'Every enquiry from the website, Facebook, Instagram, WhatsApp and referrals in one place, with lead IDs, statuses, Kanban, follow-ups and duplicate detection.', needs: [] },
+  { slug: 'whatsapp', label: 'WhatsApp manager', icon: 'chat', phase: 9, status: 'planned', roles: ['super_admin', 'admin', 'sales'],
+    summary: 'Official WhatsApp Business Platform inbox, approved welcome and follow-up messages, and human handover. No unsolicited bulk messages.',
+    needs: ['Phone number registered on the WhatsApp Business Platform', 'Meta-approved display name and message templates'] },
+  { slug: 'analytics', label: 'Campaign analytics', icon: 'chart', phase: 10, status: 'planned', roles: ALL,
+    summary: 'Spend, reach, clicks, leads, cost per lead and cost per qualified lead, from Meta Insights and Google Analytics.', needs: ['Meta ads connected', 'Google Analytics 4 property'] },
+  { slug: 'reports', label: 'Marketing reports', icon: 'report', phase: 10, status: 'planned', roles: ALL,
+    summary: 'Weekly and monthly reports with a Claude summary, problems found and recommendations. PDF and Excel export.', needs: ['Claude API', 'Meta ads connected'] },
+  { slug: 'automation', label: 'Automation centre', icon: 'bolt', phase: 10, status: 'planned', roles: ['super_admin', 'admin'],
+    summary: 'The seven approved workflows, each switchable on and off, with a log of every run.', needs: [] },
+  { slug: 'integrations', label: 'Integrations & settings', icon: 'plug', phase: 2, status: 'available', roles: ['super_admin', 'admin', 'marketing', 'viewer'],
+    summary: 'Connection status of every service, real connection tests and monthly spending limits.', needs: [] },
+]
+
+export const moduleBySlug = (slug: string) => MARKETING_MODULES.find((m) => m.slug === slug)
+export const canOpen = (m: MarketingModule, role: AdminRole | null) => Boolean(role && m.roles.includes(role))
