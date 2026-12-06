@@ -5,13 +5,49 @@ rules_version = '2';
 //  - Visitors can create an enquiry (checked field by field) but can never read one.
 //  - Only accounts listed in the "admins" collection can read drafts or change anything.
 //  - Nobody can add an admin from the website; admins are added in the Firebase console.
+//  - Each admin has an optional "role". No role means "super_admin", so admins added before
+//    roles existed keep full access. Website content is edited by super_admin and admin only.
+//  - Marketing collections ("marketing*") follow the role table in docs/DATA-MODEL.md.
+//    Server-only collections (integrations, cost ledger, audit log, approvals) can never be
+//    written from a browser; only Cloud Functions write them.
 service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() {
       return request.auth != null;
     }
     function isAdmin() {
-      return signedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+      return signedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+        && role() in ['super_admin', 'admin', 'marketing', 'sales', 'viewer'];
+    }
+    // super_admin | admin | marketing | sales | viewer. Missing role = super_admin.
+    function role() {
+      return get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.get('role', 'super_admin');
+    }
+    function hasRole(roles) {
+      return isAdmin() && role() in roles;
+    }
+    // Admins who may edit the public website (all admins before roles existed).
+    function isSiteAdmin() {
+      return hasRole(['super_admin', 'admin']);
+    }
+    function num(v, min, max) {
+      return (v is int || v is float) && v >= min && v <= max;
+    }
+    // Monthly spending limits in rupees. Only a super admin may change them, field by field.
+    function validBudgets(d) {
+      return d.keys().hasOnly(['metaAdsMonthlyInr', 'claudeMonthlyInr', 'imagesMonthlyInr', 'videoMonthlyInr',
+                               'voiceMonthlyInr', 'whatsappMonthlyInr', 'otherMonthlyInr', 'alertAtPercent',
+                               'updatedAt', 'updatedBy'])
+        && num(d.get('metaAdsMonthlyInr', 0), 0, 1000000)
+        && num(d.get('claudeMonthlyInr', 0), 0, 1000000)
+        && num(d.get('imagesMonthlyInr', 0), 0, 1000000)
+        && num(d.get('videoMonthlyInr', 0), 0, 1000000)
+        && num(d.get('voiceMonthlyInr', 0), 0, 1000000)
+        && num(d.get('whatsappMonthlyInr', 0), 0, 1000000)
+        && num(d.get('otherMonthlyInr', 0), 0, 1000000)
+        && num(d.get('alertAtPercent', 80), 10, 100)
+        && d.updatedAt == request.time
+        && d.updatedBy == request.auth.uid;
     }
     // A page counts as On unless the studio has switched it Off in Page visibility.
     function pageOn(key) {
@@ -47,40 +83,67 @@ service cloud.firestore {
     }
     match /admins/{uid} {
       allow get: if signedIn() && request.auth.uid == uid;
-      allow list: if isAdmin();
+      allow list: if isSiteAdmin();
       allow write: if false;
     }
     match /settings/{docId} {
       allow read: if docId in ['site', 'pages', 'social'] || isAdmin();
-      allow write: if isAdmin();
+      allow write: if isSiteAdmin();
     }
     match /content/{page} {
-      allow read: if isAdmin() || page == 'home' || pageOn(page);
-      allow write: if isAdmin();
+      allow read: if isSiteAdmin() || page == 'home' || pageOn(page);
+      allow write: if isSiteAdmin();
     }
     match /projects/{id} {
-      allow read: if isAdmin() || (resource.data.status == 'published' && pageOn('projects'));
-      allow write: if isAdmin();
+      allow read: if isSiteAdmin() || (resource.data.status == 'published' && pageOn('projects'));
+      allow write: if isSiteAdmin();
     }
     match /services/{id} {
-      allow read: if isAdmin() || (resource.data.visible == true && pageOn('services'));
-      allow write: if isAdmin();
+      allow read: if isSiteAdmin() || (resource.data.visible == true && pageOn('services'));
+      allow write: if isSiteAdmin();
     }
     match /team/{id} {
-      allow read: if isAdmin() || (resource.data.visible == true && pageOn('team'));
-      allow write: if isAdmin();
+      allow read: if isSiteAdmin() || (resource.data.visible == true && pageOn('team'));
+      allow write: if isSiteAdmin();
     }
     match /testimonials/{id} {
-      allow read: if isAdmin() || resource.data.visible == true;
-      allow write: if isAdmin();
+      allow read: if isSiteAdmin() || resource.data.visible == true;
+      allow write: if isSiteAdmin();
     }
     match /locations/{id} {
-      allow read: if isAdmin() || (resource.data.visible == true && pageOn('contact'));
-      allow write: if isAdmin();
+      allow read: if isSiteAdmin() || (resource.data.visible == true && pageOn('contact'));
+      allow write: if isSiteAdmin();
     }
     match /enquiries/{id} {
       allow create: if validEnquiry(request.resource.data);
-      allow read, update, delete: if isAdmin();
+      allow read: if isAdmin();
+      allow update, delete: if hasRole(['super_admin', 'admin', 'sales']);
+    }
+
+    // ---------- PRDS AI Marketing Manager ----------
+    match /marketingSettings/{docId} {
+      allow read: if isAdmin();
+      allow create, update: if docId == 'budgets' && hasRole(['super_admin']) && validBudgets(request.resource.data);
+      allow delete: if false;
+    }
+    // Connection status, written only by Cloud Functions after a real test.
+    match /marketingIntegrations/{id} {
+      allow read: if hasRole(['super_admin', 'admin', 'marketing']);
+      allow write: if false;
+    }
+    // Every paid call (AI, ads, messages) with its cost. Written only by Cloud Functions.
+    match /marketingCostLedger/{id} {
+      allow read: if hasRole(['super_admin', 'admin', 'viewer']);
+      allow write: if false;
+    }
+    match /marketingAuditLogs/{id} {
+      allow read: if hasRole(['super_admin', 'admin']);
+      allow write: if false;
+    }
+    // Actions waiting for a person (publishing, ad activation, budget increases, bulk messages).
+    match /marketingApprovals/{id} {
+      allow read: if hasRole(['super_admin', 'admin', 'marketing']);
+      allow write: if false;
     }
     // Anything else is closed.
     match /{document=**} {

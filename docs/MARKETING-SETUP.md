@@ -1,0 +1,78 @@
+# PRDS AI Marketing Manager — setup
+
+The marketing system lives in the existing Admin Panel (`/admin/marketing/...`) and adds a small
+server, **Cloud Functions**, in the website's Firebase project. The server holds every API key and
+makes every paid call; the browser never sees a key.
+
+Architecture and decisions: see the Phase 1 architecture document (shared in the project).
+What is finished and what is waiting: [MARKETING-CHANGELOG.md](MARKETING-CHANGELOG.md).
+
+## 1. Development and testing (free, nothing live)
+
+All development runs on the **Firebase emulators** on a computer, with fake accounts and no
+real money, customers or ads.
+
+```bash
+npm install
+npm install --prefix functions
+npm run test:rules        # database security rules (17 checks)
+npm test --prefix functions   # spending-cap logic (7 checks)
+npm run test:functions    # server functions end to end on the emulators (7 checks)
+```
+
+Java 21 is needed for the emulators. To click around the Admin Panel against the emulators:
+run `npx firebase-tools emulators:start --project demo-prds --only auth,firestore,functions`
+in one terminal and `VITE_USE_EMULATORS=1 npm run dev` (with the Firebase values in `.env.local`)
+in another.
+
+Later phases use Meta's test ad account and WhatsApp test number in this setup, never real ones.
+
+## 2. Moving the website's Firebase project to Blaze (owner, once)
+
+Cloud Functions need the Blaze (pay-as-you-go) plan. Expected Firebase cost at this size: ₹0–100
+a month. Approved by the owner on 6 Dec 2026.
+
+1. Firebase console → the website project → **Upgrade** → choose Blaze → link or create a billing
+   account.
+2. **Budget alert:** Google Cloud console → Billing → Budgets & alerts → Create budget → this
+   project, ₹500 a month, alerts at 50%, 80% and 100%. Alerts warn; they do not stop spending.
+3. **Spend cap on Cloud Functions** (Firebase preview feature): Firebase console → Settings →
+   Usage and billing → Details & settings → Service-level spend caps → Cloud Functions → ₹200.
+   At the cap the functions pause until the 1st of next month. Do the same for the Gemini API
+   when image generation is added (Phase 6).
+4. Never turn on auto-reload for prepaid providers (Claude, Kling): top them up by hand each month.
+
+## 3. Deploying the server and rules (after the owner approves the pull request)
+
+From a computer signed in with `npx firebase-tools login` as a project owner:
+
+```bash
+npm install --prefix functions
+npx firebase-tools deploy --project <website-project-id> --only firestore:rules,functions:marketing
+```
+
+- The new rules keep every existing admin working exactly as before (an admin with no `role` is a
+  super admin).
+- Functions run in `asia-south1` (Mumbai), at most 3 copies each, 256 MB, 60 seconds.
+- Merging the pull request publishes the new Admin Panel section through GitHub Pages as usual.
+  Until the server is deployed, the Integrations page says the server is not deployed.
+
+## 4. Roles
+
+Set in the Firebase console → Firestore → `admins/{uid}` → add a string field `role`:
+
+| Role | Can do |
+| --- | --- |
+| `super_admin` (or no role) | Everything, including spending limits and, later, approving ads and spending |
+| `admin` | Website editing and all marketing work, but not spending limits |
+| `marketing` | Content, campaigns and creative work; no website editing |
+| `sales` | Enquiries and assigned leads; WhatsApp |
+| `viewer` | Dashboard, analytics and reports, read only |
+
+A misspelt role gives no access at all, never full access.
+
+## 5. Secrets
+
+API keys are stored only in Google Secret Manager and added phase by phase with
+`npx firebase-tools functions:secrets:set NAME`. Never put a key in this repository, in
+`.env` files that are committed, or in GitHub Actions variables (those are public in the built site).

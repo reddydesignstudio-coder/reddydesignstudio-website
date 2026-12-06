@@ -7,9 +7,15 @@ import { clearPublicCache } from '../lib/data'
 // Sign-in code is only downloaded for people who use the admin area, keeping the public site fast.
 const SESSION_FLAG = 'prds-admin-session'
 
+/** Admin roles. An admin document without a role is a super admin (everyone added before roles existed). */
+export type AdminRole = 'super_admin' | 'admin' | 'marketing' | 'sales' | 'viewer'
+const ROLES: AdminRole[] = ['super_admin', 'admin', 'marketing', 'sales', 'viewer']
+
 interface AuthState {
   user: User | null
   isAdmin: boolean
+  /** The signed-in admin's role; null when not an admin. */
+  role: AdminRole | null
   ready: boolean
   signIn: () => Promise<void>
   signOut: () => Promise<void>
@@ -50,6 +56,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [wanted, setWanted] = useState(readFlag)
   const [user, setUser] = useState<User | null>(null)
   const [isAdmin, setIsAdmin] = useState(false)
+  const [role, setRole] = useState<AdminRole | null>(null)
   const [ready, setReady] = useState(!readFlag())
 
   const ensureLoaded = useCallback(() => setWanted(true), [])
@@ -68,17 +75,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           if (!alive) return
           setUser(u)
           let admin = false
+          let r: AdminRole | null = null
           if (u) {
             try {
               // Admin access is decided by the security rules: only a user listed in "admins" can read this.
               const snap = await getDoc(doc(getDb()!, 'admins', u.uid))
               admin = snap.exists()
+              if (admin) {
+                const value = snap.get('role')
+                r = value === undefined ? 'super_admin' : ROLES.includes(value) ? value : null
+                // An unknown role value gets no access rather than full access.
+                if (!r) admin = false
+              }
             } catch {
               admin = false
             }
           }
           if (!alive) return
           setIsAdmin(admin)
+          setRole(r)
           writeFlag(Boolean(u))
           clearPublicCache()
           setReady(true)
@@ -120,12 +135,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await mod.signOut(auth)
     writeFlag(false)
     setIsAdmin(false)
+    setRole(null)
     setUser(null)
     clearPublicCache()
   }, [])
 
   return (
-    <Ctx.Provider value={{ user, isAdmin, ready, signIn, signOut, ensureLoaded }}>{children}</Ctx.Provider>
+    <Ctx.Provider value={{ user, isAdmin, role, ready, signIn, signOut, ensureLoaded }}>{children}</Ctx.Provider>
   )
 }
 

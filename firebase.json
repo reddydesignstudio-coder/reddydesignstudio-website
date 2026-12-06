@@ -3,9 +3,19 @@
     "rules": "firestore.rules",
     "indexes": "firestore.indexes.json"
   },
+  "functions": [
+    {
+      "source": "functions",
+      "codebase": "marketing",
+      "runtime": "nodejs22",
+      "ignore": ["node_modules", ".git", "*.local", "src", "**/*.test.js", "**/*.map"],
+      "predeploy": ["npm --prefix \"$RESOURCE_DIR\" run build"]
+    }
+  ],
   "emulators": {
     "firestore": { "port": 8080 },
     "auth": { "port": 9099 },
+    "functions": { "port": 5001 },
     "ui": { "enabled": false }
   }
 }

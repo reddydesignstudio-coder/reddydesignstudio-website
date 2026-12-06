@@ -16,6 +16,19 @@ All content lives in Cloud Firestore. Photos are stored in Cloudinary; Firestore
 | `locations/location-1`, `location-2` | The two contact locations. | Everyone, if `visible` and the Contact page is On | Admins |
 | `enquiries/{id}` | Contact form submissions. | Admins only | Anyone may **create** one that passes validation; only admins can update or delete |
 
+## PRDS AI Marketing Manager collections
+
+Roles come from the optional `role` field on `admins/{uid}` (`super_admin`, `admin`, `marketing`, `sales`, `viewer`; none = `super_admin`). Website content can be changed by `super_admin` and `admin` only. Every admin role can read enquiries; `super_admin`, `admin` and `sales` can change them.
+
+| Collection | Purpose | Who can read | Who can write |
+|---|---|---|---|
+| `marketingSettings/budgets` | Monthly spending limits in rupees per service, and the alert percentage | Every admin role | `super_admin` only, validated field by field |
+| `marketingIntegrations/{id}` | Connection status after a real test | `super_admin`, `admin`, `marketing` | Server only |
+| `marketingCostLedger/{id}` | Every paid call: `provider`, `month` (IST), `amountInr`, `status` (reserved, settled, cancelled) | `super_admin`, `admin`, `viewer` | Server only |
+| `marketingCostLocks/{id}` | Internal: keeps two paid calls from passing the cap together | Nobody | Server only |
+| `marketingAuditLogs/{id}` | Who changed what, when (e.g. spending limits) | `super_admin`, `admin` | Server only |
+| `marketingApprovals/{id}` | Actions waiting for a person (from Phase 4) | `super_admin`, `admin`, `marketing` | Server only |
+
 ## Field details
 
 **projects** — `title` (string, required), `category` ("residential" or "commercial"), `status` ("draft" or "published"), `showInPortfolio` (bool), `featured` (bool), `featuredOrder` (number), `order` (number), `summary`, `story` (strings), `location` (string) + `showLocation` (bool), `builtUpAreaSqft` (number or null), `plotAreaSqyd` (number or null), `interiorAreaSqft` (number or null), `cost` (string) + `showCost` (bool), `services` (list of strings), `year`, `projectStatus` (strings), `cover` (image or null), `gallery` (list of images), `seoTitle`, `seoDescription` (strings).

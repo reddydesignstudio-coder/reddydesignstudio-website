@@ -12,6 +12,8 @@ The website and admin dashboard for **Prashanth Reddy Design Studio**, an archit
 | [docs/ADMIN-GUIDE.md](docs/ADMIN-GUIDE.md) | Using the dashboard: projects, photos, pages, locations, social links, enquiries, backups |
 | [docs/COST-AUDIT.md](docs/COST-AUDIT.md) | Every service used, its free limits, and what could ever cost money |
 | [docs/DATA-MODEL.md](docs/DATA-MODEL.md) | Database structure, security rules and the pre-launch security checklist |
+| [docs/MARKETING-SETUP.md](docs/MARKETING-SETUP.md) | PRDS AI Marketing Manager: testing, Blaze, deploying the server, roles, secrets |
+| [docs/MARKETING-CHANGELOG.md](docs/MARKETING-CHANGELOG.md) | What is finished and what is waiting in the marketing system |
 
 ## How it is built
 
@@ -52,6 +54,7 @@ npm run lint       # code checks
 npm run typecheck  # type checks
 npm run build      # production build into dist/
 npm run test:rules # security rules tests (needs Java for the Firebase emulator)
+npm run test:functions # marketing server tests on the emulators (needs Java)
 ```
 
 ## Content policy

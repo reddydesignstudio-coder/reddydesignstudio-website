@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
-import { NavLink, Route, Routes, Link, useLocation } from 'react-router-dom'
-import { useAuth } from '../context/AuthContext'
+import { NavLink, Navigate, Route, Routes, Link, useLocation } from 'react-router-dom'
+import { useAuth, type AdminRole } from '../context/AuthContext'
+import { MARKETING_MODULES } from './marketing/modules'
 import { firebaseConfigured } from '../lib/firebase'
 import { ConfirmProvider, Spinner, ToastProvider } from './components/ui'
 import { AdminIcon } from './components/AdminIcon'
@@ -20,11 +21,20 @@ const Social = lazy(() => import('./modules/Social'))
 const PagesVisibility = lazy(() => import('./modules/PagesVisibility'))
 const SiteSeo = lazy(() => import('./modules/SiteSeo'))
 const Settings = lazy(() => import('./modules/Settings'))
+const MarketingRoutes = lazy(() => import('./marketing/MarketingRoutes'))
 
-const NAV: { group: string; items: { to: string; label: string; icon: string }[] }[] = [
-  { group: '', items: [{ to: '/admin', label: 'Overview', icon: 'home' }] },
+const SITE: AdminRole[] = ['super_admin', 'admin']
+type NavItem = { to: string; label: string; icon: string; roles?: AdminRole[]; planned?: boolean }
+
+const NAV: { group: string; roles?: AdminRole[]; items: NavItem[] }[] = [
+  { group: '', roles: SITE, items: [{ to: '/admin', label: 'Overview', icon: 'home' }] },
+  {
+    group: 'PRDS AI Marketing Manager',
+    items: MARKETING_MODULES.map((m) => ({ to: `/admin/marketing/${m.slug}`, label: m.label, icon: m.icon, roles: m.roles, planned: m.status === 'planned' })),
+  },
   {
     group: 'Portfolio',
+    roles: SITE,
     items: [
       { to: '/admin/projects', label: 'Projects & galleries', icon: 'grid' },
       { to: '/admin/featured', label: 'Home page slider', icon: 'star' },
@@ -32,6 +42,7 @@ const NAV: { group: string; items: { to: string; label: string; icon: string }[]
   },
   {
     group: 'Pages',
+    roles: SITE,
     items: [
       { to: '/admin/content/home', label: 'Home page', icon: 'page' },
       { to: '/admin/services', label: 'Services', icon: 'tools' },
@@ -43,9 +54,10 @@ const NAV: { group: string; items: { to: string; label: string; icon: string }[]
       { to: '/admin/content/more', label: 'Other page text', icon: 'text' },
     ],
   },
-  { group: 'Enquiries', items: [{ to: '/admin/enquiries', label: 'Contact enquiries', icon: 'mail' }] },
+  { group: 'Enquiries', roles: ['super_admin', 'admin', 'marketing', 'sales'], items: [{ to: '/admin/enquiries', label: 'Contact enquiries', icon: 'mail' }] },
   {
     group: 'Settings',
+    roles: SITE,
     items: [
       { to: '/admin/pages', label: 'Page visibility', icon: 'eye' },
       { to: '/admin/social', label: 'Social media', icon: 'share' },
@@ -56,7 +68,7 @@ const NAV: { group: string; items: { to: string; label: string; icon: string }[]
 ]
 
 export default function AdminApp() {
-  const { ensureLoaded, ready, user, isAdmin, signIn, signOut } = useAuth()
+  const { ensureLoaded, ready, user, isAdmin, role, signIn, signOut } = useAuth()
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [menu, setMenu] = useState(false)
@@ -140,6 +152,9 @@ export default function AdminApp() {
     )
   }
 
+  const site = (el: React.ReactNode) =>
+    role && SITE.includes(role) ? el : <p>Your role does not include website editing. <Link className="underline" to="/admin/marketing/dashboard">Go to the marketing dashboard</Link></p>
+
   return (
     <ToastProvider>
       <ConfirmProvider>
@@ -158,7 +173,10 @@ export default function AdminApp() {
                 </span>
               </Link>
               <div className="flex-1 overflow-y-auto px-3 pb-6">
-                {NAV.map((g) => (
+                {NAV.filter((g) => !g.roles || (role && g.roles.includes(role)))
+                  .map((g) => ({ ...g, items: g.items.filter((i) => !i.roles || (role && i.roles.includes(role))) }))
+                  .filter((g) => g.items.length > 0)
+                  .map((g) => (
                   <div key={g.group} className="mb-4">
                     {g.group && <p className="mb-1.5 px-3 text-[0.62rem] font-semibold uppercase tracking-[0.2em] text-bone/40">{g.group}</p>}
                     <ul className="space-y-0.5">
@@ -175,7 +193,8 @@ export default function AdminApp() {
                               <>
                                 {isActive && <span className="absolute inset-y-2 left-0 w-[3px] rounded-full bg-clay-light" aria-hidden="true" />}
                                 <AdminIcon name={i.icon} className={`h-[18px] w-[18px] ${isActive ? 'text-clay-light' : 'text-bone/50 group-hover:text-bone/80'}`} />
-                                {i.label}
+                                <span className="flex-1">{i.label}</span>
+                                {i.planned && <span className="rounded-full border border-bone/15 px-1.5 text-[0.58rem] uppercase tracking-wider text-bone/40">Soon</span>}
                               </>
                             )}
                           </NavLink>
@@ -209,23 +228,24 @@ export default function AdminApp() {
               <div className="mx-auto max-w-5xl">
                 <Suspense fallback={<Spinner />}>
                   <Routes>
-                    <Route index element={<Overview />} />
-                    <Route path="projects" element={<ProjectsList />} />
-                    <Route path="projects/:id" element={<ProjectEditor />} />
-                    <Route path="featured" element={<Featured />} />
-                    <Route path="services" element={<ServicesAdmin />} />
-                    <Route path="services/:id" element={<ServiceEditor />} />
-                    <Route path="content/:page" element={<ContentEditor />} />
-                    <Route path="team" element={<CollectionAdmin kind="team" />} />
-                    <Route path="team/:id" element={<CollectionEditor kind="team" />} />
-                    <Route path="testimonials" element={<CollectionAdmin kind="testimonials" />} />
-                    <Route path="testimonials/:id" element={<CollectionEditor kind="testimonials" />} />
-                    <Route path="locations" element={<Locations />} />
+                    <Route index element={role && SITE.includes(role) ? <Overview /> : <Navigate to="/admin/marketing/dashboard" replace />} />
+                    <Route path="marketing/*" element={<MarketingRoutes />} />
+                    <Route path="projects" element={site(<ProjectsList />)} />
+                    <Route path="projects/:id" element={site(<ProjectEditor />)} />
+                    <Route path="featured" element={site(<Featured />)} />
+                    <Route path="services" element={site(<ServicesAdmin />)} />
+                    <Route path="services/:id" element={site(<ServiceEditor />)} />
+                    <Route path="content/:page" element={site(<ContentEditor />)} />
+                    <Route path="team" element={site(<CollectionAdmin kind="team" />)} />
+                    <Route path="team/:id" element={site(<CollectionEditor kind="team" />)} />
+                    <Route path="testimonials" element={site(<CollectionAdmin kind="testimonials" />)} />
+                    <Route path="testimonials/:id" element={site(<CollectionEditor kind="testimonials" />)} />
+                    <Route path="locations" element={site(<Locations />)} />
                     <Route path="enquiries" element={<Enquiries />} />
-                    <Route path="social" element={<Social />} />
-                    <Route path="pages" element={<PagesVisibility />} />
-                    <Route path="site" element={<SiteSeo />} />
-                    <Route path="settings" element={<Settings />} />
+                    <Route path="social" element={site(<Social />)} />
+                    <Route path="pages" element={site(<PagesVisibility />)} />
+                    <Route path="site" element={site(<SiteSeo />)} />
+                    <Route path="settings" element={site(<Settings />)} />
                     <Route path="*" element={<p>Page not found. <Link className="underline" to="/admin">Back to overview</Link></p>} />
                   </Routes>
                 </Suspense>
