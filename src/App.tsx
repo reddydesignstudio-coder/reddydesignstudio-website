@@ -1,5 +1,6 @@
-import { lazy, Suspense } from 'react'
-import { BrowserRouter, Route, Routes } from 'react-router-dom'
+import { lazy, Suspense, useEffect } from 'react'
+import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom'
+import { recordPageView } from './lib/attribution'
 import { AuthProvider } from './context/AuthContext'
 import { SiteProvider } from './context/SiteContext'
 import { Layout } from './components/layout/Layout'
@@ -21,9 +22,19 @@ const Contact = lazy(() => import('./pages/Contact'))
 const Privacy = lazy(() => import('./pages/Privacy'))
 const AdminApp = lazy(() => import('./admin/AdminApp'))
 
+/** Notes the visitor's landing page, campaign tags and recent pages for enquiry attribution. */
+function TrackPages() {
+  const { pathname, search } = useLocation()
+  useEffect(() => {
+    if (!pathname.startsWith('/admin')) recordPageView(pathname, search)
+  }, [pathname, search])
+  return null
+}
+
 export default function App() {
   return (
     <BrowserRouter basename={import.meta.env.BASE_URL}>
+      <TrackPages />
       <AuthProvider>
         <SiteProvider>
           <Suspense fallback={<Loading />}>

@@ -6,6 +6,8 @@ import PlannedModule from './PlannedModule'
 
 const Dashboard = lazy(() => import('./Dashboard'))
 const Integrations = lazy(() => import('./Integrations'))
+const LeadsPage = lazy(() => import('./leads/LeadsPage'))
+const LeadDetail = lazy(() => import('./leads/LeadDetail'))
 
 function ModulePage() {
   const { slug = '' } = useParams()
@@ -15,7 +17,15 @@ function ModulePage() {
   if (!canOpen(m, role)) return <p>Your role does not include {m.label}. Ask a super admin if you need it.</p>
   if (m.slug === 'dashboard') return <Dashboard />
   if (m.slug === 'integrations') return <Integrations />
+  if (m.slug === 'leads') return <LeadsPage />
   return <PlannedModule module={m} />
+}
+
+function LeadGuard() {
+  const { role } = useAuth()
+  const m = moduleBySlug('leads')!
+  if (!canOpen(m, role)) return <p>Your role does not include {m.label}. Ask a super admin if you need it.</p>
+  return <LeadDetail />
 }
 
 /** Everything under /admin/marketing. */
@@ -24,6 +34,7 @@ export default function MarketingRoutes() {
     <Routes>
       <Route index element={<Navigate to="dashboard" replace />} />
       <Route path=":slug" element={<ModulePage />} />
+      <Route path="leads/:id" element={<LeadGuard />} />
     </Routes>
   )
 }

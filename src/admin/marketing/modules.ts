@@ -40,7 +40,7 @@ export const MARKETING_MODULES: MarketingModule[] = [
     summary: 'Captions, hashtags, post drafts and approved publishing to Instagram and Facebook.', needs: ['Instagram professional account', 'Meta app permissions for publishing'] },
   { slug: 'calendar', label: 'Content calendar', icon: 'calendar', phase: 7, status: 'planned', roles: TEAM,
     summary: 'Monthly, weekly and daily planning with drag-and-drop scheduling and a media library.', needs: [] },
-  { slug: 'leads', label: 'Lead management CRM', icon: 'users', phase: 3, status: 'planned', roles: ['super_admin', 'admin', 'marketing', 'sales'],
+  { slug: 'leads', label: 'Lead management CRM', icon: 'users', phase: 3, status: 'available', roles: ['super_admin', 'admin', 'marketing', 'sales'],
     summary: 'Every enquiry from the website, Facebook, Instagram, WhatsApp and referrals in one place, with lead IDs, statuses, Kanban, follow-ups and duplicate detection.', needs: [] },
   { slug: 'whatsapp', label: 'WhatsApp manager', icon: 'chat', phase: 9, status: 'planned', roles: ['super_admin', 'admin', 'sales'],
     summary: 'Official WhatsApp Business Platform inbox, approved welcome and follow-up messages, and human handover. No unsolicited bulk messages.',

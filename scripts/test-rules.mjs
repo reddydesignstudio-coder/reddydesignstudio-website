@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs'
 import { test, after, before, beforeEach } from 'node:test'
 import { initializeTestEnvironment, assertFails, assertSucceeds } from '@firebase/rules-unit-testing'
-import { doc, getDoc, setDoc, addDoc, collection, getDocs, query, where, serverTimestamp, updateDoc, deleteDoc } from 'firebase/firestore'
+import { doc, getDoc, setDoc, addDoc, collection, getDocs, query, where, serverTimestamp, updateDoc, deleteDoc, writeBatch } from 'firebase/firestore'
 
 let env
 
@@ -212,4 +212,99 @@ test('an admin with an unknown role value gets no access at all', async () => {
   await assertFails(getDoc(doc(as('typo-uid'), 'enquiries', 'e1')))
   await assertFails(getDoc(doc(as('typo-uid'), 'marketingSettings', 'budgets')))
   await assertFails(setDoc(doc(as('typo-uid'), 'projects', 'x'), { title: 'X', status: 'draft' }))
+})
+
+// ---------- Enquiry attribution and Lead CRM ----------
+const attribution = (extra = {}) => ({
+  landingPage: '/projects?utm_source=facebook', referrer: '', utmSource: 'facebook', utmMedium: 'paid', utmCampaign: 'villa-dec',
+  utmContent: '', utmTerm: '', fromMetaClick: true, fromGoogleClick: false, firstSeenAt: 1765000000000, sourcePage: '/contact',
+  createdAt: serverTimestamp(), ...extra,
+})
+const lead = (uid, extra = {}) => ({
+  leadNumber: 1, fullName: 'Test Lead', phone: '+91 9876543210', phoneKey: '9876543210', email: 'lead@example.com', emailKey: 'lead@example.com',
+  location: 'Hyderabad', services: ['Interior Design'], projectType: 'Residential', plotSize: '', constructionArea: '2400 sq. ft.', budget: '',
+  startDate: '', message: 'Hello', source: 'website', campaign: '', attribution: null, enquiryId: null, assignedTo: null, assignedName: '',
+  followUpAt: null, lastContactAt: null, status: 'NEW', temperature: null, duplicateOf: null,
+  createdAt: serverTimestamp(), updatedAt: serverTimestamp(), createdBy: uid, updatedBy: uid, ...extra,
+})
+const seedLead = (id, extra = {}) => env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), 'marketingLeads', id), { ...lead('admin-uid'), createdAt: 1, updatedAt: 1, ...extra }))
+
+test('visitors can attach attribution once to an enquiry that exists; only admins read it', async () => {
+  await assertSucceeds(setDoc(doc(visitor(), 'enquiryAttribution', 'e1'), attribution()))
+  await assertFails(setDoc(doc(visitor(), 'enquiryAttribution', 'e1'), attribution()))
+  await assertFails(setDoc(doc(visitor(), 'enquiryAttribution', 'missing'), attribution()))
+  await assertFails(setDoc(doc(visitor(), 'enquiryAttribution', 'e1b'), attribution({ extra: 'x' })))
+  await assertFails(getDoc(doc(visitor(), 'enquiryAttribution', 'e1')))
+  await assertSucceeds(getDoc(doc(as('viewer-uid'), 'enquiryAttribution', 'e1')))
+})
+
+test('lead managers create numbered leads; viewers and strangers cannot touch leads', async () => {
+  const db = as('marketing-uid')
+  const b = writeBatch(db)
+  b.set(doc(db, 'marketingCounters', 'leads'), { next: 2 })
+  b.set(doc(db, 'marketingLeads', 'PRDS-L-0001'), lead('marketing-uid'))
+  b.set(doc(db, 'marketingLeads', 'PRDS-L-0001', 'activities', 'a1'), { type: 'created', text: 'Added', by: 'marketing-uid', byName: 'M', at: serverTimestamp() })
+  await assertSucceeds(b.commit())
+  await assertFails(setDoc(doc(db, 'marketingCounters', 'leads'), { next: 5 }))
+  await assertSucceeds(updateDoc(doc(db, 'marketingCounters', 'leads'), { next: 3 }))
+  await assertFails(setDoc(doc(db, 'marketingLeads', 'bad-status'), lead('marketing-uid', { status: 'REJECTED' })))
+  await assertFails(setDoc(doc(db, 'marketingLeads', 'bad-field'), lead('marketing-uid', { score: 99 })))
+  await assertFails(setDoc(doc(db, 'marketingLeads', 'other-author'), lead('admin-uid')))
+  await assertFails(setDoc(doc(as('viewer-uid'), 'marketingLeads', 'v'), lead('viewer-uid')))
+  await assertFails(getDoc(doc(as('viewer-uid'), 'marketingLeads', 'PRDS-L-0001')))
+  await assertFails(getDoc(doc(stranger(), 'marketingLeads', 'PRDS-L-0001')))
+  await assertFails(deleteDoc(doc(db, 'marketingLeads', 'PRDS-L-0001')))
+  await assertSucceeds(deleteDoc(doc(admin(), 'marketingLeads', 'PRDS-L-0001')))
+})
+
+test('lead updates keep the number and creation time; history cannot be edited', async () => {
+  await seedLead('L1')
+  const db = as('marketing-uid')
+  const upd = (extra) => updateDoc(doc(db, 'marketingLeads', 'L1'), { updatedAt: serverTimestamp(), updatedBy: 'marketing-uid', ...extra })
+  await assertSucceeds(upd({ status: 'QUALIFIED', temperature: 'HOT' }))
+  await assertFails(upd({ leadNumber: 7 }))
+  await assertFails(upd({ createdAt: 5 }))
+  await assertFails(upd({ temperature: 'LUKEWARM' }))
+  await assertFails(updateDoc(doc(db, 'marketingLeads', 'L1'), { status: 'WON' }))
+  await assertSucceeds(setDoc(doc(db, 'marketingLeads', 'L1', 'activities', 'n1'), { type: 'note', text: 'Called', by: 'marketing-uid', byName: 'M', at: serverTimestamp() }))
+  await assertFails(updateDoc(doc(db, 'marketingLeads', 'L1', 'activities', 'n1'), { text: 'changed' }))
+  await assertFails(deleteDoc(doc(admin(), 'marketingLeads', 'L1', 'activities', 'n1')))
+  await assertFails(setDoc(doc(db, 'marketingLeads', 'L1', 'activities', 'n2'), { type: 'note', text: 'x', by: 'admin-uid', byName: 'M', at: serverTimestamp() }))
+})
+
+test('sales staff see and update only their own leads and cannot reassign them', async () => {
+  await seedLead('mine', { assignedTo: 'sales-uid', assignedName: 'S' })
+  await seedLead('theirs', { assignedTo: 'marketing-uid' })
+  const db = as('sales-uid')
+  await assertSucceeds(getDoc(doc(db, 'marketingLeads', 'mine')))
+  await assertFails(getDoc(doc(db, 'marketingLeads', 'theirs')))
+  await assertSucceeds(getDocs(query(collection(db, 'marketingLeads'), where('assignedTo', '==', 'sales-uid'))))
+  await assertFails(getDocs(collection(db, 'marketingLeads')))
+  const upd = (id, extra) => updateDoc(doc(db, 'marketingLeads', id), { updatedAt: serverTimestamp(), updatedBy: 'sales-uid', ...extra })
+  await assertSucceeds(upd('mine', { status: 'CONTACTED' }))
+  await assertFails(upd('mine', { assignedTo: 'marketing-uid' }))
+  await assertFails(upd('theirs', { status: 'CONTACTED' }))
+  await assertSucceeds(setDoc(doc(db, 'marketingLeads', 'mine', 'activities', 'n1'), { type: 'note', text: 'x', by: 'sales-uid', byName: 'S', at: serverTimestamp() }))
+  await assertFails(setDoc(doc(db, 'marketingLeads', 'theirs', 'activities', 'n1'), { type: 'note', text: 'x', by: 'sales-uid', byName: 'S', at: serverTimestamp() }))
+  await assertSucceeds(setDoc(doc(db, 'marketingLeads', 'own-new'), lead('sales-uid', { assignedTo: 'sales-uid', leadNumber: 9 })))
+  await assertFails(setDoc(doc(db, 'marketingLeads', 'unassigned-new'), lead('sales-uid', { leadNumber: 10 })))
+})
+
+test('an enquiry link can only point at a lead made from that enquiry; notifications are server-written', async () => {
+  const db = as('marketing-uid')
+  const ok = writeBatch(db)
+  ok.set(doc(db, 'marketingLeads', 'L2'), lead('marketing-uid', { enquiryId: 'e1', leadNumber: 2 }))
+  ok.set(doc(db, 'marketingLeadLinks', 'e1'), { leadId: 'L2', at: serverTimestamp() })
+  await assertSucceeds(ok.commit())
+  await assertFails(setDoc(doc(db, 'marketingLeadLinks', 'e1'), { leadId: 'L2', at: serverTimestamp() }))
+  const bad = writeBatch(db)
+  bad.set(doc(db, 'marketingLeads', 'L3'), lead('marketing-uid', { enquiryId: 'other', leadNumber: 3 }))
+  bad.set(doc(db, 'marketingLeadLinks', 'e9'), { leadId: 'L3', at: serverTimestamp() })
+  await assertFails(bad.commit())
+  await assertFails(setDoc(doc(as('sales-uid'), 'marketingLeadLinks', 'e5'), { leadId: 'L2', at: serverTimestamp() }))
+  await env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), 'marketingNotifications', 'n1'), { text: 'Follow up', readAt: null }))
+  await assertFails(setDoc(doc(db, 'marketingNotifications', 'n2'), { text: 'x' }))
+  await assertFails(updateDoc(doc(db, 'marketingNotifications', 'n1'), { text: 'changed' }))
+  await assertSucceeds(updateDoc(doc(db, 'marketingNotifications', 'n1'), { readAt: serverTimestamp() }))
+  await assertFails(getDoc(doc(as('viewer-uid'), 'marketingNotifications', 'n1')))
 })

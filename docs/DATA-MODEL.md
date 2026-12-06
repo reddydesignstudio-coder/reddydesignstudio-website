@@ -28,6 +28,12 @@ Roles come from the optional `role` field on `admins/{uid}` (`super_admin`, `adm
 | `marketingCostLocks/{id}` | Internal: keeps two paid calls from passing the cap together | Nobody | Server only |
 | `marketingAuditLogs/{id}` | Who changed what, when (e.g. spending limits) | `super_admin`, `admin` | Server only |
 | `marketingApprovals/{id}` | Actions waiting for a person (from Phase 4) | `super_admin`, `admin`, `marketing` | Server only |
+| `enquiryAttribution/{enquiryId}` | Where a website enquiry came from: first page, page before enquiring, referrer, UTM tags, Meta/Google click flags. Saved by the visitor's browser right after the enquiry | Every admin role | Visitors: create once, for an enquiry that exists |
+| `marketingLeads/{PRDS-L-0001}` | Lead CRM: contact details, requirement, `source`, `campaign`, `attribution`, `enquiryId`, `status` (NEW → WON/LOST), `temperature`, `assignedTo`, `followUpAt`, `lastContactAt`, `duplicateOf` | `super_admin`, `admin`, `marketing`; `sales` only leads assigned to them | Same roles; `sales` cannot reassign. Only `super_admin` can delete |
+| `marketingLeads/{id}/activities/{id}` | History: created, status, note, assigned, follow-up, contacted, edited, duplicate | As the lead | Add only; never edited or deleted |
+| `marketingCounters/leads` | Next lead number (`next`), only ever +1 | Lead roles | Lead roles, +1 at a time |
+| `marketingLeadLinks/{enquiryId}` | Which lead an enquiry became, so each enquiry becomes exactly one lead | `super_admin`, `admin`, `marketing` | Create once, only pointing at a lead made from that enquiry |
+| `marketingNotifications/{id}` | In-app reminders: new lead, follow-up due, not contacted in 24 h | Lead roles | Server creates; people can only mark as read |
 
 ## Field details
 
