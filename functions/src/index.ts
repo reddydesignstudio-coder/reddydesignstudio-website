@@ -89,3 +89,4 @@ export {
 } from './meta.js'
 export { marketingAssistantChat, marketingIdeaDecide, marketingLeadQualify, marketingLeadQualifyOnCreate, marketingClaudeTest } from './assistant.js'
 export { marketingImageGenerate, marketingImageDecide, marketingGeminiTest } from './images.js'
+export { marketingPostApprove, marketingPostUnschedule, marketingPostCaption } from './social.js'

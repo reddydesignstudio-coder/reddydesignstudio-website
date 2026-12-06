@@ -389,3 +389,29 @@ test('the image library is read-only for the team and closed to sales', async ()
   await assertFails(setDoc(doc(as('sales-uid'), 'marketingImages', 'up8'), up({ uid: 'sales-uid' })))
   await assertFails(updateDoc(doc(as('marketing-uid'), 'marketingImages', 'up1'), { idea: 'changed' }))
 })
+
+test('social posts: the team writes drafts; approval and publishing are server-only', async () => {
+  const m = as('marketing-uid')
+  const draft = (o = {}) => ({ title: 'Villa at dusk', caption: 'Light and stone.', hashtags: ['hyderabad'], platforms: ['facebook', 'instagram'],
+    imageUrl: 'https://res.cloudinary.com/prds/image/upload/v1/a.jpg', imageId: 'img1', ratio: '4:5', kind: 'exterior', festival: '',
+    scheduledFor: null, status: 'draft', createdBy: 'marketing-uid', createdAt: serverTimestamp(), updatedBy: 'marketing-uid', updatedAt: serverTimestamp(), ...o })
+  await assertSucceeds(setDoc(doc(m, 'marketingPosts', 'p1'), draft()))
+  await assertSucceeds(updateDoc(doc(m, 'marketingPosts', 'p1'), { status: 'review', caption: 'Better.', updatedBy: 'marketing-uid', updatedAt: serverTimestamp() }))
+  await assertFails(updateDoc(doc(m, 'marketingPosts', 'p1'), { status: 'scheduled', updatedBy: 'marketing-uid', updatedAt: serverTimestamp() }))
+  await assertFails(updateDoc(doc(admin(), 'marketingPosts', 'p1'), { status: 'published', updatedBy: 'admin-uid', updatedAt: serverTimestamp() }))
+  await assertFails(setDoc(doc(m, 'marketingPosts', 'p2'), draft({ status: 'scheduled' })))
+  await assertFails(setDoc(doc(m, 'marketingPosts', 'p3'), draft({ imageUrl: 'https://evil.example.com/a.jpg' })))
+  await assertFails(setDoc(doc(m, 'marketingPosts', 'p4'), draft({ platforms: ['twitter'] })))
+  await assertFails(setDoc(doc(m, 'marketingPosts', 'p5'), draft({ results: { facebook: { id: 'x' } } })))
+  await assertFails(setDoc(doc(as('viewer-uid'), 'marketingPosts', 'p6'), draft({ createdBy: 'viewer-uid', updatedBy: 'viewer-uid' })))
+  await assertSucceeds(getDoc(doc(as('viewer-uid'), 'marketingPosts', 'p1')))
+  await assertFails(getDoc(doc(as('sales-uid'), 'marketingPosts', 'p1')))
+  // Once approved (server), the team can no longer edit or delete it.
+  await env.withSecurityRulesDisabled(async (ctx) => { await updateDoc(doc(ctx.firestore(), 'marketingPosts', 'p1'), { status: 'scheduled' }) })
+  await assertFails(updateDoc(doc(m, 'marketingPosts', 'p1'), { caption: 'Sneaky', updatedBy: 'marketing-uid', updatedAt: serverTimestamp() }))
+  await assertFails(deleteDoc(doc(m, 'marketingPosts', 'p1')))
+  // Studio events on the calendar.
+  await assertSucceeds(setDoc(doc(m, 'marketingCalendarEvents', 'e1'), { title: 'Studio anniversary', date: '2027-03-01', note: '', updatedBy: 'marketing-uid', updatedAt: serverTimestamp() }))
+  await assertFails(setDoc(doc(m, 'marketingCalendarEvents', 'e2'), { title: 'Bad date', date: 'March 1', note: '', updatedBy: 'marketing-uid', updatedAt: serverTimestamp() }))
+  await assertFails(setDoc(doc(as('viewer-uid'), 'marketingCalendarEvents', 'e3'), { title: 'x', date: '2027-03-01', note: '', updatedBy: 'viewer-uid', updatedAt: serverTimestamp() }))
+})

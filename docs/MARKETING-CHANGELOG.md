@@ -14,10 +14,27 @@ Status words: **Complete** (built and tested), **Awaiting credentials**, **Await
 | Facebook / Instagram ads | 4 | Complete and tested against a simulated Meta server. **Awaiting credentials**: needs Blaze, the server deployed, and the Meta token and app secret stored in Secret Manager |
 | AI marketing assistant | 5 | Complete and tested against a simulated Claude API. **Needs paid API**: Blaze, the server deployed, and a prepaid Claude API key in Secret Manager |
 | AI image studio | 6 | Complete and tested against a simulated Gemini API. **Needs paid API**: Blaze, the server deployed, and a Gemini API key in Secret Manager |
-| Social content studio, content calendar | 7 | Planned · awaiting Meta credentials |
+| Social content studio, content calendar | 7 | Complete and tested against simulated Meta and Claude APIs. **Awaiting credentials**: publishing needs Blaze, the server deployed and Meta publishing permissions; drafts and the calendar work now |
 | AI reel & video studio | 8 | Planned · needs paid API (Kling, Sarvam) |
 | WhatsApp manager | 9 | Planned · awaiting WhatsApp number setup |
 | Campaign analytics, reports, automation centre | 10 | Planned |
+
+## 2026-12-06 — Phase 7: social content studio and content calendar
+
+- **Social posts** (AI & content → Social content studio): drafts with an image from the library, caption, hashtags,
+  Facebook and/or Instagram, and a date and time. Live preview. **Write with Claude** suggests a caption and hashtags
+  (Haiku, about ₹0.10, inside the Claude limit; describes only what it is told).
+- **Approval:** the team saves drafts and sends them for approval. Only a super admin or admin can approve
+  (scheduled) or publish now, with a confirmation naming where it will appear. Rules stop anyone else setting a
+  status past "review"; approved posts are read-only until taken back to draft.
+- **Publishing** (`functions/src/social.ts`): Facebook Page photo post and Instagram container + publish, with the Page
+  token. Due posts are published by the existing 15-minute job (no extra scheduler). A partial failure keeps what worked
+  and a retry publishes only the rest. Every approval and publish is in the audit log.
+- **Content calendar:** month view with built-in festivals (Indian and Telangana, 2026–27; Islamic dates marked "may
+  shift"), studio events (team-editable) and every post by status. Click a day to plan; drag drafts to move them.
+  Phones get an agenda list. Festival cards on the posts page start a festival post in one tap.
+- Approved ideas from the AI assistant can be turned into post drafts.
+- Tests: 6 unit, 6 end-to-end (fake Meta and Claude), 1 rules test.
 
 ## 2026-12-06 — Phase 6: AI image studio (Nano Banana 2.1)
 
