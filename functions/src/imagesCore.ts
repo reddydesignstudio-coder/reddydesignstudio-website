@@ -52,7 +52,7 @@ export interface ImageRequest {
   reference: { mimeType: 'image/jpeg' | 'image/png' | 'image/webp'; data: string } | null
 }
 
-const clean = (v: unknown, max: number) => String(v ?? '').replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max)
+const clean = (v: unknown, max: number) => String(v ?? '').replace(/\p{Cc}+/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, max)
 
 /** Checks what the browser sent. Returns a friendly error message or the cleaned request. */
 export function cleanRequest(d: unknown): ImageRequest | string {
