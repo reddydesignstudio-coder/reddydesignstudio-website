@@ -19,6 +19,13 @@ Status words: **Complete** (built and tested), **Awaiting credentials**, **Await
 | WhatsApp manager | 9 | Planned · awaiting WhatsApp number setup |
 | Campaign analytics, reports, automation centre | 10 | Planned |
 
+## 2026-12-06 — "Dream space quiz" lead form
+
+- The lead form the ads editor creates on the Facebook Page is now a short quiz: what we're designing, style,
+  stage, help needed, budget, start time, city, name, phone, best time to call. Higher-intent form (review step).
+- Answers map to the CRM (project type, service, budget, start, city); style, stage and call time go in the lead's notes.
+- Thank-you page links to /projects. Created only when an admin presses "Create this form on my Page" (needs functions).
+
 ## 2026-12-07 — Phase 5: AI marketing assistant (Claude)
 
 - **Assistant page** (AI marketing assistant menu item): chat in plain language, with starter questions from the

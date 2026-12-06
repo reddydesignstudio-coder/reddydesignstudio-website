@@ -178,29 +178,46 @@ export function creativePayload(c: CreativeSpec, spec: CampaignSpec, ids: MetaId
 export const adPayload = (name: string, adSetId: string, creativeId: string) => ({ name, adset_id: adSetId, creative: { creative_id: creativeId }, status: 'PAUSED' })
 
 /** The standard PRDS lead form (Instant Form). Created on the Page; it costs nothing. */
+/**
+ * The "Dream space quiz" Instant Form: six quick taps, then name and phone.
+ * Higher-intent type (Meta shows a review screen before submit) to cut accidental leads.
+ * Keys service / project_type / budget / timeline / city map onto CRM fields in leadFromMeta;
+ * style, stage and call_time land in the lead's message.
+ */
 export function leadFormPayload(siteUrl = 'https://reddydesignstudio.com') {
   const opts = (xs: string[]) => xs.map((v, i) => ({ key: `o${i + 1}`, value: v }))
   return {
-    name: `PRDS design consultation ${new Date().toISOString().slice(0, 10)}`,
+    name: `PRDS dream space quiz ${new Date().toISOString().slice(0, 10)}`,
     locale: 'EN_US',
+    is_optimized_for_quality: true,
     questions: [
+      { type: 'CUSTOM', key: 'project_type', label: 'What are we designing for you?', options: opts(['Independent house or villa', 'Apartment interiors', 'Farmhouse or weekend home', 'Office or commercial space', 'Not sure yet']) },
+      { type: 'CUSTOM', key: 'style', label: 'Which style feels most like you?', options: opts(['Warm contemporary', 'Calm and minimal', 'Traditional with a modern touch', 'Bold and luxurious', 'Help me decide']) },
+      { type: 'CUSTOM', key: 'stage', label: 'Where are you right now?', options: opts(['I have land, ready to design', 'Construction has started', 'Got the keys, need interiors', 'Just dreaming for now']) },
+      { type: 'CUSTOM', key: 'service', label: 'What help do you need?', options: opts(['Architecture', 'Interior design', 'Architecture + interiors', 'Turnkey (design and build)', 'Landscaping']) },
+      { type: 'CUSTOM', key: 'budget', label: 'Rough budget for the project?', options: opts(['Under ₹50 lakh', '₹50 lakh – ₹1 crore', '₹1 – 2 crore', 'Above ₹2 crore', 'Not decided yet']) },
+      { type: 'CUSTOM', key: 'timeline', label: 'When would you like to begin?', options: opts(['Within 3 months', '3–6 months', '6–12 months', 'Just exploring']) },
+      { type: 'CITY', key: 'city' },
       { type: 'FULL_NAME', key: 'full_name' },
       { type: 'PHONE', key: 'phone_number' },
-      { type: 'EMAIL', key: 'email' },
-      { type: 'CITY', key: 'city' },
-      { type: 'CUSTOM', key: 'service', label: 'Which service do you need?', options: opts(['Architectural design', 'Interior design', 'Turnkey construction', 'Landscaping', 'Not sure yet']) },
-      { type: 'CUSTOM', key: 'plot_size', label: 'Plot size', options: opts(['Up to 200 sq yd', '200–400 sq yd', '400–800 sq yd', 'Above 800 sq yd', 'No plot yet']) },
-      { type: 'CUSTOM', key: 'budget', label: 'Approximate budget', options: opts(['Under ₹50 lakh', '₹50 lakh – ₹1 crore', '₹1 – 2 crore', 'Above ₹2 crore', 'Not decided']) },
-      { type: 'CUSTOM', key: 'timeline', label: 'When do you plan to start?', options: opts(['Within 3 months', '3–6 months', '6–12 months', 'Just exploring']) },
+      { type: 'CUSTOM', key: 'call_time', label: 'Best time for our architect to call?', options: opts(['Morning (10 am – 1 pm)', 'Afternoon (1 – 5 pm)', 'Evening (5 – 8 pm)']) },
     ],
     privacy_policy: { url: `${siteUrl}/privacy`, link_text: 'Privacy policy' },
-    follow_up_action_url: siteUrl,
+    follow_up_action_url: `${siteUrl}/projects`,
     context_card: {
-      title: 'Design consultation',
-      style: 'PARAGRAPH_STYLE',
-      content: ['Tell us about your project and our team will call you to discuss your home.'],
+      title: 'What does your dream space look like?',
+      style: 'LIST_STYLE',
+      content: [
+        'Six quick taps, under a minute',
+        'An architect calls you with ideas and a rough cost range',
+        'Free, with no obligation',
+      ],
     },
-    thank_you_page: { title: 'Thank you!', body: 'Our team will call you shortly. YOUR PERSONALITY! YOUR SPACE! OUR INSPIRATION!', button_type: 'VIEW_WEBSITE', button_text: 'Visit our website', website_url: siteUrl },
+    thank_you_page: {
+      title: 'Your dream space is on our drawing board!',
+      body: 'One of our architects will call you at the time you picked, usually within one working day. Meanwhile, take a look at homes we have designed.',
+      button_type: 'VIEW_WEBSITE', button_text: 'See our projects', website_url: `${siteUrl}/projects`,
+    },
   }
 }
 
@@ -277,7 +294,7 @@ export function leadFromMeta(l: MetaLead) {
   const fullName = get('full_name', 'name') || [get('first_name'), get('last_name')].filter(Boolean).join(' ') || 'Unknown'
   const phone = get('phone_number', 'phone')
   const email = get('email')
-  const known = new Set(['full_name', 'name', 'first_name', 'last_name', 'phone_number', 'phone', 'email', 'city', 'service', 'plot_size', 'budget', 'timeline'])
+  const known = new Set(['full_name', 'name', 'first_name', 'last_name', 'phone_number', 'phone', 'email', 'city', 'service', 'project_type', 'plot_size', 'budget', 'timeline'])
   const extra = [...f.entries()].filter(([k]) => !known.has(k)).map(([k, v]) => `${k.replace(/_/g, ' ')}: ${v}`)
   const source: LeadSource = l.platform === 'ig' ? 'instagram' : 'facebook'
   return {
@@ -288,7 +305,7 @@ export function leadFromMeta(l: MetaLead) {
     emailKey: emailKey(email),
     location: get('city').slice(0, 200),
     services: get('service') ? [get('service').slice(0, 100)] : [],
-    projectType: '',
+    projectType: get('project_type').slice(0, 100),
     plotSize: get('plot_size').slice(0, 60),
     constructionArea: '',
     budget: get('budget').slice(0, 120),
