@@ -120,6 +120,25 @@ service cloud.firestore {
       allow update, delete: if hasRole(['super_admin', 'admin', 'sales']);
     }
 
+    // Where an enquiry came from (landing page, UTM tags). Saved by the visitor's browser right
+    // after the enquiry, once, for an enquiry that exists. Only admins can read it.
+    function validAttribution(d) {
+      return d.keys().hasOnly(['landingPage', 'referrer', 'utmSource', 'utmMedium', 'utmCampaign', 'utmContent',
+                               'utmTerm', 'fromMetaClick', 'fromGoogleClick', 'firstSeenAt', 'sourcePage', 'createdAt'])
+        && str(d.get('landingPage', ''), 0, 200) && str(d.get('referrer', ''), 0, 300)
+        && str(d.get('utmSource', ''), 0, 100) && str(d.get('utmMedium', ''), 0, 100)
+        && str(d.get('utmCampaign', ''), 0, 150) && str(d.get('utmContent', ''), 0, 150)
+        && str(d.get('utmTerm', ''), 0, 100) && str(d.get('sourcePage', ''), 0, 200)
+        && d.get('fromMetaClick', false) is bool && d.get('fromGoogleClick', false) is bool
+        && num(d.get('firstSeenAt', 0), 0, 99999999999999)
+        && d.createdAt == request.time;
+    }
+    match /enquiryAttribution/{id} {
+      allow create: if exists(/databases/$(database)/documents/enquiries/$(id)) && validAttribution(request.resource.data);
+      allow read: if isAdmin();
+      allow update, delete: if false;
+    }
+
     // ---------- PRDS AI Marketing Manager ----------
     match /marketingSettings/{docId} {
       allow read: if isAdmin();
@@ -140,6 +159,79 @@ service cloud.firestore {
       allow read: if hasRole(['super_admin', 'admin']);
       allow write: if false;
     }
+    // ---------- Lead CRM ----------
+    function leadStaff() { return hasRole(['super_admin', 'admin', 'marketing', 'sales']); }
+    function leadManager() { return hasRole(['super_admin', 'admin', 'marketing']); }
+    function validLead(d) {
+      return d.keys().hasOnly(['leadNumber', 'fullName', 'phone', 'phoneKey', 'email', 'emailKey', 'location', 'services',
+                               'projectType', 'plotSize', 'constructionArea', 'budget', 'startDate', 'message', 'source',
+                               'campaign', 'attribution', 'enquiryId', 'assignedTo', 'assignedName', 'followUpAt',
+                               'lastContactAt', 'status', 'temperature', 'duplicateOf', 'createdAt', 'updatedAt',
+                               'createdBy', 'updatedBy'])
+        && str(d.fullName, 1, 120)
+        && str(d.get('phone', ''), 0, 40) && str(d.get('email', ''), 0, 200)
+        && str(d.get('location', ''), 0, 200) && str(d.get('budget', ''), 0, 120)
+        && str(d.get('plotSize', ''), 0, 60) && str(d.get('constructionArea', ''), 0, 60)
+        && str(d.get('message', ''), 0, 4000) && str(d.get('campaign', ''), 0, 150)
+        && d.leadNumber is int && d.leadNumber > 0
+        && d.status in ['NEW', 'CONTACTED', 'QUALIFIED', 'SITE_VISIT_SCHEDULED', 'SITE_VISIT_COMPLETED',
+                        'PROPOSAL_SENT', 'NEGOTIATION', 'WON', 'LOST']
+        && d.source in ['website', 'facebook', 'instagram', 'whatsapp', 'direct', 'referral']
+        && d.get('temperature', null) in [null, 'HOT', 'WARM', 'COLD']
+        && d.updatedAt == request.time
+        && d.updatedBy == request.auth.uid;
+    }
+    // Sales staff see and work on only the leads assigned to them, and cannot reassign them.
+    function mayTouchLead(d) {
+      return leadManager() || (hasRole(['sales']) && d.get('assignedTo', null) == request.auth.uid);
+    }
+    match /marketingLeads/{id} {
+      allow read: if leadManager() || (hasRole(['sales']) && resource.data.get('assignedTo', null) == request.auth.uid);
+      allow create: if leadStaff() && validLead(request.resource.data)
+        && request.resource.data.createdAt == request.time && request.resource.data.createdBy == request.auth.uid
+        && (leadManager() || request.resource.data.get('assignedTo', null) == request.auth.uid);
+      allow update: if mayTouchLead(resource.data) && validLead(request.resource.data)
+        && request.resource.data.leadNumber == resource.data.leadNumber
+        && request.resource.data.createdAt == resource.data.createdAt
+        && (leadManager() || request.resource.data.get('assignedTo', null) == resource.data.get('assignedTo', null));
+      // Leads are never deleted automatically; only a super admin can remove one (e.g. a test).
+      allow delete: if hasRole(['super_admin']);
+
+      match /activities/{activityId} {
+        allow read: if leadManager() || (hasRole(['sales'])
+          && get(/databases/$(database)/documents/marketingLeads/$(id)).data.get('assignedTo', null) == request.auth.uid);
+        allow create: if leadStaff()
+          && (leadManager() || get(/databases/$(database)/documents/marketingLeads/$(id)).data.get('assignedTo', null) == request.auth.uid
+              || getAfter(/databases/$(database)/documents/marketingLeads/$(id)).data.get('assignedTo', null) == request.auth.uid)
+          && request.resource.data.keys().hasOnly(['type', 'text', 'by', 'byName', 'at'])
+          && request.resource.data.type in ['created', 'status', 'note', 'assigned', 'followup', 'contacted', 'edited', 'duplicate']
+          && str(request.resource.data.text, 0, 2000)
+          && request.resource.data.by == request.auth.uid
+          && request.resource.data.at == request.time;
+        allow update, delete: if false;
+      }
+    }
+    // Lead numbers: a counter that only ever goes up by one.
+    match /marketingCounters/leads {
+      allow read: if leadStaff();
+      allow create: if leadStaff() && request.resource.data.keys().hasOnly(['next']) && request.resource.data.next == 2;
+      allow update: if leadStaff() && request.resource.data.keys().hasOnly(['next']) && request.resource.data.next == resource.data.next + 1;
+    }
+    // One link per website enquiry, so an enquiry becomes exactly one lead.
+    match /marketingLeadLinks/{enquiryId} {
+      allow read: if leadManager();
+      allow create: if leadManager() && request.resource.data.keys().hasOnly(['leadId', 'at'])
+        && request.resource.data.at == request.time
+        && getAfter(/databases/$(database)/documents/marketingLeads/$(request.resource.data.leadId)).data.enquiryId == enquiryId;
+      allow update, delete: if false;
+    }
+    // In-app reminders (follow-ups due, leads not contacted in 24 hours), written by the server.
+    match /marketingNotifications/{id} {
+      allow read: if leadStaff();
+      allow update: if leadStaff() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['readAt']);
+      allow create, delete: if false;
+    }
+
     // Actions waiting for a person (publishing, ad activation, budget increases, bulk messages).
     match /marketingApprovals/{id} {
       allow read: if hasRole(['super_admin', 'admin', 'marketing']);

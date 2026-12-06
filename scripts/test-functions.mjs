@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import { initializeApp, deleteApp } from 'firebase/app'
 import { getAuth, connectAuthEmulator, signInWithCredential, GoogleAuthProvider, signOut } from 'firebase/auth'
 import { getFunctions, connectFunctionsEmulator, httpsCallable } from 'firebase/functions'
-import { getFirestore, connectFirestoreEmulator, doc, setDoc, serverTimestamp, terminate } from 'firebase/firestore'
+import { getFirestore, connectFirestoreEmulator, doc, setDoc, addDoc, collection, serverTimestamp, terminate } from 'firebase/firestore'
 
 const projectId = process.env.GCLOUD_PROJECT || 'demo-prds-functions'
 const app = initializeApp({ projectId, apiKey: 'demo-key', appId: 'demo-app' })
@@ -113,4 +113,51 @@ test('saving spending limits is written to the audit log', async () => {
   assert.equal(found, true)
   const s = await call('marketingBudgetStatus')
   assert.equal(s.providers.find((p) => p.provider === 'claude').capInr, 400)
+})
+
+/** Reads a document as the emulator owner; waits up to ~10 s for a trigger to write it. */
+async function waitFor(path, check = () => true) {
+  for (let i = 0; i < 40; i++) {
+    const res = await fetch(`http://127.0.0.1:8080/v1/projects/${projectId}/databases/(default)/documents/${path}`, { headers: { Authorization: 'Bearer owner' } })
+    if (res.ok) {
+      const json = await res.json()
+      if (check(json.fields ?? {})) return json.fields
+    }
+    await new Promise((r) => setTimeout(r, 250))
+  }
+  assert.fail(`Timed out waiting for ${path}`)
+}
+
+const enquiry = (extra = {}) => ({
+  fullName: 'Asha Rao', email: 'asha@example.com', phone: '+91 98765 43210', preferredContact: 'Phone', projectType: 'Residential',
+  services: ['Interior Design'], location: 'Hyderabad', propertyStage: '', area: '2400', areaUnit: 'sq. ft.', budget: '',
+  timeline: 'Within 3 months', message: 'New villa interiors.', consent: true, status: 'new', createdAt: serverTimestamp(), ...extra,
+})
+
+test('a website enquiry becomes one numbered lead with its campaign source, plus a new-lead reminder', async () => {
+  const ref = await addDoc(collection(db, 'enquiries'), enquiry())
+  await setDoc(doc(db, 'enquiryAttribution', ref.id), {
+    landingPage: '/?utm_source=facebook', referrer: '', utmSource: 'facebook', utmMedium: 'paid', utmCampaign: 'villa-dec', utmContent: '', utmTerm: '',
+    fromMetaClick: true, fromGoogleClick: false, firstSeenAt: Date.now(), sourcePage: '/contact', createdAt: serverTimestamp(),
+  })
+  const link = await waitFor(`marketingLeadLinks/${ref.id}`)
+  const leadId = link.leadId.stringValue
+  assert.match(leadId, /^PRDS-L-\d{4}$/)
+  const lead = await waitFor(`marketingLeads/${leadId}`, (f) => f.source?.stringValue === 'facebook')
+  assert.equal(lead.status.stringValue, 'NEW')
+  assert.equal(lead.phoneKey.stringValue, '9876543210')
+  assert.equal(lead.campaign.stringValue, 'villa-dec')
+  assert.equal(lead.createdBy.stringValue, 'system')
+  await waitFor(`marketingNotifications/new-${leadId}`)
+})
+
+test('a second enquiry with the same phone is a separate lead flagged as a possible duplicate', async () => {
+  const first = await addDoc(collection(db, 'enquiries'), enquiry({ fullName: 'Ravi', email: 'ravi@example.com', phone: '9000011111' }))
+  const firstLead = (await waitFor(`marketingLeadLinks/${first.id}`)).leadId.stringValue
+  const again = await addDoc(collection(db, 'enquiries'), enquiry({ fullName: 'Ravi K', email: 'other@example.com', phone: '+91 90000 11111' }))
+  const secondLead = (await waitFor(`marketingLeadLinks/${again.id}`)).leadId.stringValue
+  assert.notEqual(secondLead, firstLead)
+  const lead = await waitFor(`marketingLeads/${secondLead}`)
+  assert.equal(lead.duplicateOf.stringValue, firstLead)
+  assert.equal(lead.source.stringValue, 'website')
 })

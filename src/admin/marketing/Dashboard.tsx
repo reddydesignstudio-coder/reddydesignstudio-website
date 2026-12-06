@@ -7,6 +7,15 @@ import { Badge, PageTitle, Spinner, errorText, useToast } from '../components/ui
 import { callServer, type BudgetStatus } from './server'
 import { BUDGET_FIELDS, loadBudgets } from './Integrations'
 import { inr } from './format'
+import { isLeadManager, listLeads } from './leads/data'
+import { STATUSES, type Lead } from './leads/model'
+import { useActor } from './leads/shared'
+
+/** Leads currently at this stage or further along (Lost leads are not counted). */
+const reached = (leads: Lead[], status: string) => {
+  const at = STATUSES.findIndex((s) => s.id === status)
+  return leads.filter((l) => l.status !== 'LOST' && STATUSES.findIndex((s) => s.id === l.status) >= at).length
+}
 
 type Range = 'month' | '30' | '90' | 'all'
 const RANGES: { id: Range; label: string }[] = [
@@ -43,6 +52,8 @@ export default function MarketingDashboard() {
   const [budgets, setBudgets] = useState<Record<string, number> | null>(null)
   const [spend, setSpend] = useState<BudgetStatus | null>(null)
   const [range, setRange] = useState<Range>('month')
+  const actor = useActor()
+  const [crm, setCrm] = useState<Lead[] | null>(null)
 
   useEffect(() => {
     listEnquiries<Enquiry>().then(setEnquiries).catch((e) => { toast(errorText(e), 'error'); setEnquiries([]) })
@@ -51,21 +62,28 @@ export default function MarketingDashboard() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
+  useEffect(() => {
+    if (actor && isLeadManager(actor.role)) listLeads(actor).then(setCrm).catch(() => setCrm(null))
+  }, [actor])
+
   const leads = useMemo(() => {
     if (!enquiries) return null
     const p = periods(range)
     const inRange = p ? enquiries.filter((e) => (e.createdAt ?? 0) >= p.from) : enquiries
     const before = p ? enquiries.filter((e) => (e.createdAt ?? 0) >= p.prevFrom && (e.createdAt ?? 0) < p.prevTo).length : null
     const diff = before === null ? undefined : inRange.length - before
+    const crmIn = crm ? (p ? crm.filter((l) => l.createdAt >= p.from) : crm) : null
     return {
+      crm: crmIn,
       total: inRange.length,
       fresh: inRange.filter((e) => e.status === 'new').length,
       change: diff === undefined ? undefined : `${diff >= 0 ? '+' : ''}${diff} vs previous period`,
     }
-  }, [enquiries, range])
+  }, [enquiries, range, crm])
 
   if (!enquiries || !budgets || !leads) return <Spinner />
 
+  const crmNote = isLeadManager(role) ? 'CRM not reachable' : 'not in your role'
   const adsBudget = budgets.metaAdsMonthlyInr ?? 0
   const totalBudget = BUDGET_FIELDS.reduce((s, f) => s + (Number(budgets[f.key]) || 0), 0)
   const totalSpent = spend ? spend.providers.reduce((s, p) => s + p.spentInr, 0) : null
@@ -74,17 +92,18 @@ export default function MarketingDashboard() {
   const sections: { title: string; note?: string; metrics: Metric[] }[] = [
     {
       title: 'Leads',
-      note: 'Website enquiries are live. Other sources appear as they are connected.',
+      note: 'Website enquiries and the Lead CRM are live. Stage counts are leads received in this period that are now at that stage.',
       metrics: [
         { label: 'Website enquiries', value: String(leads.total), change: leads.change },
         { label: 'Not yet replied (status New)', value: String(leads.fresh) },
         { label: 'Facebook leads', value: null, pending: 'Phase 4' },
         { label: 'Instagram leads', value: null, pending: 'Phase 4' },
         { label: 'WhatsApp enquiries', value: null, pending: 'Phase 9' },
-        { label: 'Qualified leads', value: null, pending: 'Phase 3' },
-        { label: 'Site visits', value: null, pending: 'Phase 3' },
-        { label: 'Proposals', value: null, pending: 'Phase 3' },
-        { label: 'Converted clients', value: null, pending: 'Phase 3' },
+        { label: 'Leads in the CRM', value: leads.crm ? String(leads.crm.length) : null, pending: crmNote },
+        { label: 'Qualified or further', value: leads.crm ? String(reached(leads.crm, 'QUALIFIED')) : null, pending: crmNote },
+        { label: 'Site visit stage or further', value: leads.crm ? String(reached(leads.crm, 'SITE_VISIT_SCHEDULED')) : null, pending: crmNote },
+        { label: 'Proposal sent or further', value: leads.crm ? String(reached(leads.crm, 'PROPOSAL_SENT')) : null, pending: crmNote },
+        { label: 'Won (converted clients)', value: leads.crm ? String(leads.crm.filter((l) => l.status === 'WON').length) : null, pending: crmNote },
       ],
     },
     {

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { submitEnquiry, type EnquiryInput } from '../../lib/data'
+import { currentAttribution } from '../../lib/attribution'
 import { SERVICE_OPTIONS } from '../../lib/defaults'
 import { firebaseConfigured } from '../../lib/firebase'
 
@@ -178,7 +179,7 @@ export function EnquiryForm() {
     setState('sending')
     setServerError('')
     try {
-      await submitEnquiry(payload)
+      await submitEnquiry(payload, currentAttribution())
       try {
         sessionStorage.setItem('prds-last-enquiry', JSON.stringify({ f: fingerprint, t: Date.now() }))
       } catch {

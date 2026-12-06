@@ -9,11 +9,13 @@ import {
   getDocs,
   query,
   serverTimestamp,
+  setDoc,
   where,
   Timestamp,
   type DocumentData,
 } from 'firebase/firestore/lite'
 import { getDb, firebaseConfigured } from './firebase'
+import type { Attribution } from './attribution'
 import {
   DEFAULT_PAGES,
   DEFAULT_SERVICES,
@@ -191,12 +193,20 @@ export function fetchLocations(): Promise<ContactLocation[]> {
 
 export type EnquiryInput = Omit<Enquiry, 'id' | 'status' | 'createdAt' | 'adminNotes'>
 
-export async function submitEnquiry(input: EnquiryInput): Promise<void> {
+export async function submitEnquiry(input: EnquiryInput, attribution?: Attribution | null): Promise<void> {
   const db = getDb()
   if (!db) throw new Error('The enquiry form is not connected yet. Please try again later.')
-  await addDoc(collection(db, 'enquiries'), {
+  const ref = await addDoc(collection(db, 'enquiries'), {
     ...input,
     status: 'new',
     createdAt: serverTimestamp(),
   })
+  // Where the visitor came from is saved separately, so the enquiry itself never depends on it.
+  if (attribution) {
+    try {
+      await setDoc(doc(db, 'enquiryAttribution', ref.id), { ...attribution, createdAt: serverTimestamp() })
+    } catch {
+      /* optional: the enquiry is already saved */
+    }
+  }
 }

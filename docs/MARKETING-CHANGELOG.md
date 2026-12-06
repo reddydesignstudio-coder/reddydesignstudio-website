@@ -10,7 +10,7 @@ Status words: **Complete** (built and tested), **Awaiting credentials**, **Await
 | Marketing dashboard | 2 | Complete for website enquiries and spending limits; other figures show "Not connected" until their phase |
 | Integrations & settings | 2 | Complete: connection list, real server test, spending limits. Needs the server deployed (Blaze) |
 | Roles and permissions | 2 | Complete in rules, server and menu |
-| Lead management CRM | 3 | Planned |
+| Lead management CRM | 3 | Complete in the Admin Panel. Automatic lead creation and daily reminders need the server deployed (Blaze); until then managers bring enquiries in by opening Leads |
 | Facebook / Instagram ads | 4 | Planned · awaiting Meta credentials |
 | AI marketing assistant | 5 | Planned · needs paid API (Claude) |
 | AI image studio | 6 | Planned · needs paid API (Gemini) |
@@ -18,6 +18,28 @@ Status words: **Complete** (built and tested), **Awaiting credentials**, **Await
 | AI reel & video studio | 8 | Planned · needs paid API (Kling, Sarvam) |
 | WhatsApp manager | 9 | Planned · awaiting WhatsApp number setup |
 | Campaign analytics, reports, automation centre | 10 | Planned |
+
+## 2026-12-06 — Phase 3: Lead CRM and website enquiries
+
+- Website: the enquiry form now also records where the visitor came from (first page, the page
+  before enquiring, referrer, UTM tags, Facebook/Google click flags), in a separate
+  `enquiryAttribution` document. If it cannot be saved the enquiry still goes through.
+- Lead CRM (Admin Panel → Marketing → Lead management CRM): lead IDs `PRDS-L-0001`, table with
+  search, filters and sorting, Kanban board (drag and drop, or a status menu on phones), lead page
+  with editing, status, rating (hot/warm/cold), assignment, follow-up date, "mark contacted",
+  notes and full history, a form for phone/walk-in/referral leads, and a download that opens in
+  Excel.
+- Website enquiries become leads: each enquiry becomes exactly one lead. Before Blaze this
+  happens when a super admin, admin or marketing user opens Leads; after deployment the server
+  does it the moment the enquiry arrives.
+- Duplicates (same phone or email) are flagged on the newer lead; nothing is merged, rejected or
+  deleted automatically.
+- Sales staff see and work only on leads assigned to them; viewers do not see leads.
+- Dashboard: leads in the CRM and how many reached qualified, site visit, proposal and won.
+- Server (after Blaze): `marketingLeadFromEnquiry`, `marketingLeadAttribution`, and
+  `marketingLeadReminders` (9:00 India time daily: follow-ups due, leads not contacted within
+  24 hours, shown in the Admin Panel; no messages are sent to customers).
+- Tests: 22 rules checks, 12 server logic checks, 9 end-to-end server checks.
 
 ## 2026-12-06 — Phase 2: marketing foundation
 

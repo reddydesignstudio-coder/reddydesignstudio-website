@@ -56,6 +56,10 @@ npx firebase-tools deploy --project <website-project-id> --only firestore:rules,
 - Functions run in `asia-south1` (Mumbai), at most 3 copies each, 256 MB, 60 seconds.
 - Merging the pull request publishes the new Admin Panel section through GitHub Pages as usual.
   Until the server is deployed, the Integrations page says the server is not deployed.
+- The rules can be deployed on their own before Blaze (`--only firestore:rules`); the Lead CRM
+  and enquiry tracking need them. Deploy rules before, or together with, merging the Phase 3
+  pull request.
+- The daily lead reminder uses one Cloud Scheduler job (3 jobs per billing account are free).
 
 ## 4. Roles
 
