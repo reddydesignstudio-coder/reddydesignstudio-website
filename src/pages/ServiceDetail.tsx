@@ -9,6 +9,7 @@ import { useSeo } from '../lib/seo'
 import { AdminNotice, Arrow, Loading, PageHeader } from '../components/ui/Bits'
 import { Reveal } from '../components/ui/Reveal'
 import { SmartImage } from '../components/ui/SmartImage'
+import { frameAspect } from '../lib/images'
 import { EnquiryCta } from '../components/home/EnquiryCta'
 import NotFound from './NotFound'
 
@@ -32,7 +33,12 @@ export default function ServiceDetail() {
     <>
       <PageHeader eyebrow="Service" title={service.title} intro={service.summary} />
       <div className="wrap">
-        <Reveal image className="aspect-[16/9] max-h-[26rem] w-full sm:aspect-[21/9]">
+        {/* The photo keeps its own shape (no more than 30rem tall), so it isn't cropped into a thin strip. */}
+        <Reveal
+          image
+          className="mx-auto w-full"
+          style={{ aspectRatio: frameAspect(service.image, 0.8, 2.4, 16 / 9), maxWidth: `calc(30rem * ${frameAspect(service.image, 0.8, 2.4, 16 / 9)})` }}
+        >
           <SmartImage image={service.image} className="h-full w-full" priority placeholderLabel={`${service.title} image to be added`} />
         </Reveal>
       </div>

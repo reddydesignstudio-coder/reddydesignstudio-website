@@ -14,14 +14,44 @@ function watermarkStep(wm?: Watermark | null): string {
   if (!wm?.enabled || !wm.overlayId) return ''
   const id = wm.overlayId.replace(/\//g, ':')
   const w = WM_SIZE[wm.size ?? 'medium']
-  return `/l_${id}/c_scale,fl_relative,w_${w}/o_85/fl_layer_apply,g_south_east,x_0.02,y_0.03`
+  return `/l_${id}/c_scale,fl_relative,w_${w}/fl_layer_apply,g_south_east,x_0.025,y_0.035`
+}
+
+/**
+ * Where a photo will be cropped to fit its frame: the frame's shape (width / height) and the focus point.
+ * When the watermark is on, the photo is cropped to this shape first and the watermark placed after,
+ * so the watermark always lands in the visible corner instead of being cut off.
+ */
+export interface CropFrame {
+  aspect: number
+  focusX?: number
+  focusY?: number
+  /** The photo's own size in pixels, as saved when it was uploaded. */
+  width: number
+  height: number
+}
+
+function cropStep(c?: CropFrame | null): string {
+  if (!c || !c.width || !c.height || !c.aspect) return ''
+  const own = c.width / c.height
+  // Already the right shape (within 2%): nothing to cut.
+  if (Math.abs(own / c.aspect - 1) < 0.02) return ''
+  const w = own > c.aspect ? Math.round(c.height * c.aspect) : c.width
+  const h = own > c.aspect ? c.height : Math.round(c.width / c.aspect)
+  // Same rule as CSS object-position: the focus % slides the crop across the spare space.
+  const x = Math.round(((c.width - w) * (c.focusX ?? 50)) / 100)
+  const y = Math.round(((c.height - h) * (c.focusY ?? 50)) / 100)
+  return `c_crop,w_${w},h_${h},x_${x},y_${y}/`
 }
 
 /** Returns an optimised URL. Cloudinary images are resized and converted to WebP/AVIF on the fly. */
-export function imageUrl(src: string, width: number, wm?: Watermark | null): string {
+export function imageUrl(src: string, width: number, wm?: Watermark | null, crop?: CropFrame | null): string {
   if (!src) return ''
   if (isCloudinary(src)) {
-    return src.replace('/image/upload/', `/image/upload/c_limit,w_${width}${watermarkStep(wm)}/f_auto,q_auto/`)
+    const marked = Boolean(wm?.enabled && wm.overlayId)
+    // Crop first, then watermark the cropped photo, then resize.
+    const steps = marked ? `${cropStep(crop)}${watermarkStep(wm).slice(1)}/c_limit,w_${width}` : `c_limit,w_${width}`
+    return src.replace('/image/upload/', `/image/upload/${steps}/f_auto,q_auto/`)
   }
   return src
 }
@@ -34,13 +64,22 @@ export function cloudinaryId(src: string): string {
 
 const WIDTHS = [480, 768, 1080, 1440, 1920, 2560]
 
-export function imageSrcSet(src: string, width?: number, wm?: Watermark | null): string | undefined {
+export function imageSrcSet(src: string, width?: number, wm?: Watermark | null, crop?: CropFrame | null): string | undefined {
   // Photos that ship with the website have an 800px copy beside them (name-800.jpg).
   if (src && /^\/images\/[\w-]+\.jpg$/.test(src) && width && width > 800) {
     return `${src.replace(/\.jpg$/, '-800.jpg')} 800w, ${src} ${width}w`
   }
   if (!src || !isCloudinary(src)) return undefined
-  return WIDTHS.map((w) => `${imageUrl(src, w, wm)} ${w}w`).join(', ')
+  return WIDTHS.map((w) => `${imageUrl(src, w, wm, crop)} ${w}w`).join(', ')
+}
+
+/**
+ * The shape (width / height) to give a photo's frame so the photo shows whole, kept between min and max
+ * so a very tall or very wide photo doesn't take over the page. Uses the fallback when the size isn't known.
+ */
+export function frameAspect(image: Pick<ImageAsset, 'width' | 'height'> | null | undefined, min: number, max: number, fallback: number): number {
+  if (!image?.width || !image?.height) return fallback
+  return Math.min(max, Math.max(min, image.width / image.height))
 }
 
 /** CSS object-position for an image's chosen focus point (the part kept in view when cropped). */

@@ -1,7 +1,6 @@
 import { useEffect, useRef } from 'react'
 import type { ImageAsset } from '../../lib/types'
 import { imageUrl } from '../../lib/images'
-import { useSite } from '../../context/SiteContext'
 
 const DURATION = 1600
 const LOAD_TIMEOUT = 1500
@@ -49,15 +48,14 @@ const focus = (image: ImageAsset) => [(image.focusX ?? 50) / 100, (image.focusY 
  * Draws the change from one photo to the next as a water ripple, on a canvas over the slider.
  * Calls onDone when the ripple has finished, or onFail straight away if the browser can't draw it
  * (no WebGL, or the photos don't load in time), so the slider can fall back to a simple fade.
+ * The home slider never shows the watermark, so the plain photos are used here.
  */
 export function WaterRipple({ from, to, onDone, onFail }: { from: ImageAsset | null; to: ImageAsset | null; onDone: () => void; onFail: () => void }) {
-  const { site } = useSite()
   const boxRef = useRef<HTMLDivElement>(null)
   const done = useRef(onDone)
   const fail = useRef(onFail)
   done.current = onDone
   fail.current = onFail
-  const wm = site.watermark
 
   useEffect(() => {
     const box = boxRef.current
@@ -114,7 +112,7 @@ export function WaterRipple({ from, to, onDone, onFail }: { from: ImageAsset | n
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img)
     }
 
-    Promise.all([loadImage(imageUrl(from.src, 1600, wm)), loadImage(imageUrl(to.src, 1600, wm))])
+    Promise.all([loadImage(imageUrl(from.src, 1600)), loadImage(imageUrl(to.src, 1600))])
       .then(([a, b]) => {
         if (cancelled) return
         window.clearTimeout(timer)

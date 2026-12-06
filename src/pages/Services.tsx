@@ -7,6 +7,7 @@ import { useSeo } from '../lib/seo'
 import { ErrorNote, Arrow, Loading, PageHeader } from '../components/ui/Bits'
 import { Reveal } from '../components/ui/Reveal'
 import { SmartImage } from '../components/ui/SmartImage'
+import { frameAspect } from '../lib/images'
 import { EnquiryCta } from '../components/home/EnquiryCta'
 
 export default function Services() {
@@ -26,7 +27,8 @@ export default function Services() {
           {(data ?? []).map((s, i) => (
             <article key={s.id} className="grid items-center gap-10 md:grid-cols-12">
               <div className={`md:col-span-6 ${i % 2 ? 'md:order-2 md:col-start-7' : ''}`}>
-                <Reveal image className="aspect-[3/2] w-full">
+                {/* The frame takes the photo's own shape, so nothing important is cut off. */}
+                <Reveal image className="w-full" style={{ aspectRatio: frameAspect(s.image, 0.8, 1.8, 3 / 2) }}>
                   <SmartImage image={s.image} className="h-full w-full" sizes="(min-width: 768px) 50vw, 100vw" placeholderLabel={`${s.title} image to be added`} />
                 </Reveal>
               </div>

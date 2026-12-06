@@ -12,9 +12,12 @@ import { IntroCurtain } from '../components/home/IntroCurtain'
 export default function Home() {
   const { site, pages, social, isSetUp, loading } = useSite()
   const { isAdmin } = useAuth()
-  const content = useAsync(() => fetchContent('home', DEFAULT_HOME, isSetUp), [isSetUp, isAdmin])
+  // Wait for the site settings first: until they arrive the site looks "not set up yet", and loading
+  // then would show the starter photos instead of the ones uploaded in admin.
+  const waitForSite = <T,>(load: () => Promise<T>) => (loading ? new Promise<T>(() => {}) : load())
+  const content = useAsync(() => waitForSite(() => fetchContent('home', DEFAULT_HOME, isSetUp)), [loading, isSetUp, isAdmin])
   const projects = useAsync(() => (pages.projects ? fetchPublishedProjects() : Promise.resolve([])), [pages.projects, isAdmin])
-  const services = useAsync(() => (pages.services ? fetchServices(isSetUp) : Promise.resolve([])), [pages.services, isSetUp])
+  const services = useAsync(() => waitForSite(() => (pages.services ? fetchServices(isSetUp) : Promise.resolve([]))), [loading, pages.services, isSetUp])
 
   useSeo({ title: site.seo.home?.title ?? site.studioName, description: site.seo.home?.description, path: '/', image: site.defaultShareImage })
 

@@ -102,7 +102,7 @@ export function fetchSiteBundle(): Promise<SiteBundle> {
 
 /** Reads one page's editable text. Returns null when the page is switched off (and you are not an admin). */
 export function fetchContent<T extends object>(key: string, defaults: T, isSetUp: boolean): Promise<T | null> {
-  return cached(`content:${key}`, async () => {
+  return cached(`content:${key}:${isSetUp}`, async () => {
     const db = getDb()
     if (!db || !isSetUp) return defaults
     try {
@@ -151,7 +151,7 @@ export async function fetchProject(slug: string): Promise<Project | null> {
 }
 
 export function fetchServices(isSetUp: boolean): Promise<Service[]> {
-  return cached('services', async () => {
+  return cached(`services:${isSetUp}`, async () => {
     if (!firebaseConfigured || !isSetUp) return DEFAULT_SERVICES
     const list = await publicList<Service>('services', 'visible', true)
     return list.sort(byOrder)

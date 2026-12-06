@@ -99,13 +99,13 @@ export function HomeSlider({ slides, tagline, quote, quoteAuthor, social, showAl
       style={{ touchAction: 'pan-y' }}
     >
       <div className="absolute inset-0" aria-hidden="true">
-        {previous && <SmartImage image={previous.image} className="absolute inset-0" tone="dark" sizes="100vw" />}
+        {previous && <SmartImage image={previous.image} className="absolute inset-0" tone="dark" sizes="100vw" watermark={false} />}
         <div
           key={t?.key ?? 0}
           className={`absolute inset-0 ${animating ? (t?.mode === 'fade' ? 'fade-layer' : 'opacity-0') : ''}`}
           onAnimationEnd={(e) => e.target === e.currentTarget && setT((p) => (p ? { ...p, done: true } : p))}
         >
-          <SmartImage image={current.image} className="absolute inset-0" tone="dark" sizes="100vw" priority={index === 0} />
+          <SmartImage image={current.image} className="absolute inset-0" tone="dark" sizes="100vw" priority={index === 0} watermark={false} />
         </div>
         {animating && t?.mode === 'ripple' && previous && (
           <WaterRipple
