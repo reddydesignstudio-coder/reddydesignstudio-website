@@ -10,6 +10,7 @@ import { serverMissing } from '../server'
 import { Glyph, ICON } from '../leads/look'
 import { ESTIMATE_INR, KINDS, RATIOS, TAGLINE, addToLibrary, api, listImages, type Generated, type Kind, type Ratio, type Size, type StudioImage } from './data'
 import CostCheck from '../credits/CostCheck'
+import PromptBuilder from '../prompt/PromptBuilder'
 
 type LogoStyle = 'full' | 'white' | 'dark' | 'none'
 type Corner = 'left' | 'right'
@@ -124,6 +125,7 @@ function AiMaker({ onSaved }: { onSaved: () => void }) {
   const [preview, setPreview] = useState<string | null>(null)
   const [offline, setOffline] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
+  const [building, setBuilding] = useState(false)
   const k = KINDS.find((x) => x.id === kind)!
 
   const raw = made ? `data:${made.mimeType};base64,${made.data}` : null
@@ -182,6 +184,14 @@ function AiMaker({ onSaved }: { onSaved: () => void }) {
 
   return (
     <>
+      {building && (
+        <PromptBuilder target="image" onClose={() => setBuilding(false)} onUse={(t, r) => {
+          setIdea(t)
+          if (kind === 'interior' || kind === 'exterior' || kind === 'landscape' || kind === 'other') setKind(r.space)
+          setBuilding(false)
+          toast('Prompt filled in. Check the shape and quality, then press Make image.')
+        }} />
+      )}
       {offline && (
         <p className="mb-4 rounded-2xl bg-amber-50 p-4 text-sm text-amber-900 ring-1 ring-amber-200">
           Images can be made once the marketing server is deployed and a Gemini API key is stored. Until then you can explore the options below.
@@ -205,7 +215,18 @@ function AiMaker({ onSaved }: { onSaved: () => void }) {
 
           <div>
             <label htmlFor="img-idea" className="mb-2 block text-sm font-semibold text-ink">2. Describe it</label>
-            <textarea id="img-idea" rows={3} className="a-input w-full" maxLength={800} value={idea} onChange={(e) => setIdea(e.target.value)}
+            {kind !== 'presenter' && (
+              <button type="button" onClick={() => setBuilding(true)}
+                className="mb-2 flex w-full items-center gap-3 rounded-2xl bg-gradient-to-r from-violet-500 via-fuchsia-500 to-amber-400 p-3 text-left text-white shadow-md transition hover:brightness-110">
+                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-white/20"><Glyph d={ICON.edit} className="h-5 w-5" /></span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-semibold">Build it step by step</span>
+                  <span className="block truncate text-xs text-white/90">Style, colours, decor, light, camera. Free.</span>
+                </span>
+                <Glyph d={ICON.arrow} className="h-5 w-5 shrink-0" />
+              </button>
+            )}
+            <textarea id="img-idea" rows={idea.length > 200 ? 8 : 3} className="a-input w-full" maxLength={800} value={idea} onChange={(e) => setIdea(e.target.value)}
               placeholder="For example: a calm living room with a teak ceiling, beige sofa and a view of the city" />
             <div className="mt-2 flex flex-wrap gap-1.5">
               {k.ideas.map((s) => (

@@ -42,7 +42,7 @@ export const ROOMS: Record<Space, Opt[]> = {
     { id: 'staircase', label: 'Staircase / double height', say: 'double-height staircase hall' },
   ],
   exterior: [
-    { id: 'villa', label: 'Villa', say: 'contemporary villa' },
+    { id: 'villa', label: 'Villa', say: 'villa' },
     { id: 'house', label: 'Independent house', say: 'independent house on a city plot' },
     { id: 'farmhouse', label: 'Farmhouse', say: 'farmhouse in open countryside' },
     { id: 'apartment', label: 'Apartment block', say: 'boutique apartment building' },

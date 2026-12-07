@@ -19,7 +19,7 @@ export function compose(r: Recipe): Piece[] {
   const room = say(ROOMS[r.space], r.room)
   const style = say(STYLES, r.style)
 
-  add('A photorealistic ')
+  add(/^[AEIOU]/i.test(style) ? 'An ' : 'A ')
   add(style, 'style')
   add(' ')
   add(room, 'space')
@@ -59,14 +59,20 @@ export function compose(r: Recipe): Piece[] {
     add(', ')
     add(say(PACES, r.pace), 'motion')
     if (r.alive.length) { add('; '); add(many(ALIVE, r.alive), 'motion') }
-    add('. 5 seconds, vertical 9:16. ')
+    add('. ')
   }
-  if (r.extra.trim()) { add(r.extra.trim(), 'extra'); add(' ') }
-  add('Real materials and true vertical lines, magazine quality, no text, no logos, no watermarks.')
-  return out
+  if (r.extra.trim()) add(r.extra.trim().replace(/([^.!?])$/, '$1.'), 'extra')
+  return out.map((p, i) => (i === out.length - 1 ? { ...p, text: p.text.trimEnd() } : p))
 }
 
-export const AVOID = 'blurry, warped lines, extra furniture legs, cluttered, cartoon, text, watermark, distorted faces'
+/** What the studios add on the server anyway, shown so the person knows it is covered. */
+export const ADDED: Record<'image' | 'clip', string> = {
+  image: 'photorealistic magazine quality, no text, logos or watermarks, no distorted lines or faces',
+  clip: 'slow cinematic camera, photorealistic, vertical 9:16 for reels, 5 seconds, no text on screen',
+}
+
+/** Longest text each studio accepts (image idea 800, reel shot 600). */
+export const LIMIT: Record<'image' | 'clip', number> = { image: 800, clip: 600 }
 
 export const promptText = (r: Recipe) => compose(r).map((p) => p.text).join('')
 

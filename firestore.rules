@@ -323,6 +323,24 @@ service cloud.firestore {
     }
     // Phase 6: AI image studio. AI images are written only by the server (marketingImageGenerate / marketingImageDecide).
     // The team may add their own photos ('upload') and branded posts ('design'), stored on Cloudinary, as new saved entries.
+    // Prompt builder favourites: saved answers, shared by the team. Free; written from the browser.
+    match /marketingPromptFavourites/{id} {
+      allow read: if hasRole(['super_admin', 'admin', 'marketing', 'viewer']);
+      allow create: if hasRole(['super_admin', 'admin', 'marketing'])
+        && request.resource.data.keys().hasOnly(['name', 'target', 'recipe', 'uid', 'createdAt'])
+        && request.resource.data.name is string && request.resource.data.name.size() >= 1 && request.resource.data.name.size() <= 40
+        && request.resource.data.target in ['image', 'clip']
+        && request.resource.data.recipe is map
+        && request.resource.data.recipe.keys().hasOnly(['target', 'space', 'room', 'style', 'palette', 'materials', 'decor', 'light', 'opening',
+            'view', 'angle', 'zoom', 'mood', 'people', 'occasion', 'move', 'pace', 'alive', 'extra'])
+        && request.resource.data.recipe.extra is string && request.resource.data.recipe.extra.size() <= 200
+        && request.resource.data.recipe.materials is list && request.resource.data.recipe.materials.size() <= 4
+        && request.resource.data.recipe.decor is list && request.resource.data.recipe.decor.size() <= 4
+        && request.resource.data.recipe.alive is list && request.resource.data.recipe.alive.size() <= 4
+        && request.resource.data.uid == request.auth.uid && request.resource.data.createdAt == request.time;
+      allow update: if false;
+      allow delete: if hasRole(['super_admin', 'admin', 'marketing']);
+    }
     match /marketingImages/{id} {
       allow read: if hasRole(['super_admin', 'admin', 'marketing', 'viewer']);
       allow create: if hasRole(['super_admin', 'admin', 'marketing'])

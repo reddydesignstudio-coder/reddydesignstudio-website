@@ -7,6 +7,7 @@ import { Glyph, ICON } from '../leads/look'
 import { listImages, type StudioImage } from '../images/data'
 import { CLIP_ESTIMATE_INR, CLIP_SECONDS, SCENE_TONES, api, deleteClip, listClips, renameClip, type SavedClip } from './data'
 import CostCheck from '../credits/CostCheck'
+import PromptBuilder, { BuildShotButton } from '../prompt/PromptBuilder'
 
 const MAX_BATCH = 6
 const TRASH = 'M5 7h14M9 7V4h6v3m-8 0 1 13h8l1-13'
@@ -51,6 +52,7 @@ export default function ClipLibrary() {
   const [shots, setShots] = useState<Shot[]>([emptyShot()])
   const [photos, setPhotos] = useState<StudioImage[]>([])
   const [picking, setPicking] = useState<number | null>(null)
+  const [building, setBuilding] = useState<number | null>(null)
   const [busy, setBusy] = useState(false)
   useEffect(() => { listImages().then((l) => setPhotos(l.filter((i) => i.status === 'saved' && i.url))).catch(() => setPhotos([])) }, [])
 
@@ -109,6 +111,7 @@ export default function ClipLibrary() {
                 <textarea className="a-input min-h-24 text-sm" value={x.visual} aria-label={`Shot ${i + 1}`}
                   placeholder="The shot: subject, materials, light and one slow camera move. Example: slow push-in on a teak-panelled living room at golden hour"
                   onChange={(e) => setShots((s) => s.map((y, j) => (j === i ? { ...y, visual: e.target.value } : y)))} />
+                <div className="mt-1.5"><BuildShotButton onClick={() => setBuilding(i)} /></div>
                 {shots.length > 1 && <button type="button" className="mt-1 text-xs text-stone underline" onClick={() => setShots((s) => s.filter((_, j) => j !== i))}>Remove</button>}
               </div>
             </li>
@@ -139,6 +142,9 @@ export default function ClipLibrary() {
           </ul>
         )}
       </section>
+      {building !== null && (
+        <PromptBuilder target="clip" onClose={() => setBuilding(null)} onUse={(t) => { setShots((s) => s.map((y, j) => (j === building ? { ...y, visual: t } : y))); setBuilding(null) }} />
+      )}
       {picking !== null && <Picker photos={photos} onClose={() => setPicking(null)} onPick={(url) => { setShots((s) => s.map((y, j) => (j === picking ? { ...y, imageUrl: url } : y))); setPicking(null) }} />}
     </div>
   )

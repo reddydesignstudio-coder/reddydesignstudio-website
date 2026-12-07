@@ -1,16 +1,18 @@
-// DESIGN PREVIEW (not wired in yet): guided prompt builder for AI images (Nano Banana) and reel clips (Kling).
-// The person taps answers instead of writing a prompt; the prompt on the right updates live, each answer in its
-// own colour. Building the prompt is free. Only "Make image" / "Make clip" costs money, through the usual cost check.
-import { useMemo, useState, type ReactNode } from 'react'
+// Guided prompt builder for AI images (Nano Banana) and reel clips (Kling). Opens full screen from the AI image
+// studio and from each reel scene. The person taps answers instead of writing a prompt; the prompt updates live, each
+// answer in its own colour, and "Use this prompt" fills it into the studio. Building is free: money is only spent when
+// the person presses Make in the studio, after the usual cost check.
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useAuth } from '../../../context/AuthContext'
+import { errorText, useConfirm, useToast } from '../../components/ui'
 import { Glyph, ICON } from '../leads/look'
 import {
   ALIVE, ANGLES, DECOR, LIGHTS, MATERIALS, MOODS, MOVES, OCCASIONS, OPENINGS, PACES, PALETTES, PEOPLE, PRESETS, ROOMS, SPACES, START, STYLES, TONE, VIEWS, ZOOMS,
   type Opt, type Recipe, type Space, type Target, type ToneId,
 } from './options'
-import { AVOID, compose, promptText, strength } from './compose'
+import { ADDED, LIMIT, compose, promptText, strength } from './compose'
+import { deleteFavourite, listFavourites, saveFavourite, toRecipe, type Favourite } from './favourites'
 
-const IMAGE_INR = 6
-const CLIP_INR = 40
 const MAX_PICKS = 4
 const PHOTO = 'M4 5h16v14H4zM4 15l4-4 4 4 3-3 5 5M15 9h.01'
 const FILM = 'M4 5h16v14H4zM8 5v14m8-14v14M4 9h4m8 0h4M4 15h4m8 0h4'
@@ -18,8 +20,18 @@ const DICE = 'M5 5h14v14H5zM9 9h.01M15 15h.01M15 9h.01M9 15h.01M12 12h.01'
 const COPY = 'M8 8h11v11H8zM5 16V5h11'
 const SAVE = 'M6 4h12v16l-6-4-6 4z'
 
-export default function PromptBuilder({ initial }: { initial?: Partial<Recipe> }) {
-  const [r, setR] = useState<Recipe>({ ...START, ...initial })
+/** Last choices for this kind, so reopening the builder picks up where the person left off. */
+function lastRecipe(target: Target): Recipe {
+  try {
+    const raw = localStorage.getItem(LAST + target)
+    if (raw) return { ...toRecipe(JSON.parse(raw)), target }
+  } catch { /* nothing saved */ }
+  return { ...START, target }
+}
+
+export default function PromptBuilder({ target, onUse, onClose }: { target: Target; onUse: (text: string, r: Recipe) => void; onClose: () => void }) {
+  const [r, setR] = useState<Recipe>(() => lastRecipe(target))
+  const favs = useFavourites()
   const [sheet, setSheet] = useState(false)
   const set = (p: Partial<Recipe>) => setR((x) => ({ ...x, ...p }))
   const toggle = (key: 'materials' | 'decor' | 'alive', id: string) =>
@@ -144,65 +156,83 @@ export default function PromptBuilder({ initial }: { initial?: Partial<Recipe> }
     return s
   }, [r]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  return (
-    <div className="pb-28 lg:pb-0">
-      <header className="mb-6">
-        <h1 className="font-display text-3xl tracking-tight sm:text-[2.1rem]">Prompt builder</h1>
-        <p className="mt-1 max-w-2xl text-sm text-stone">Tap your choices and we write the prompt for you. Building it is free. You only pay when you press Make, after the cost check shows your balance.</p>
-      </header>
+  const [override, setOverride] = useState<string | null>(null)
+  useEffect(() => { setOverride(null); try { localStorage.setItem(LAST + r.target, JSON.stringify(r)) } catch { /* private mode */ } }, [r])
+  const text = override ?? promptText(r)
+  const panel = (
+    <PromptPanel r={r} text={text} edited={override !== null} onEdit={setOverride} onSurprise={() => setR(surprise(r.target))}
+      onUse={() => onUse(text.trim(), r)} favourites={favs} />
+  )
 
-      {/* What are we making */}
-      <div className="mb-5 grid gap-3 sm:grid-cols-2">
-        {([
-          ['image', 'Photo for a post', 'Made with Nano Banana', IMAGE_INR, PHOTO, 'from-violet-500 to-fuchsia-500'],
-          ['clip', 'Clip for a reel', 'Made with Kling · 5 seconds', CLIP_INR, FILM, 'from-amber-400 to-orange-600'],
-        ] as const).map(([id, title, sub, inr, d, grad]) => (
-          <button key={id} type="button" aria-pressed={r.target === id} onClick={() => set({ target: id as Target })}
-            className={`flex min-w-0 items-center gap-3 rounded-3xl p-4 text-left transition ${r.target === id ? `bg-gradient-to-br ${grad} text-white shadow-lg` : 'bg-white ring-1 ring-black/10 hover:ring-black/25'}`}>
-            <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-2xl ${r.target === id ? 'bg-white/20' : 'bg-neutral-100 text-ink'}`}><Glyph d={d} className="h-6 w-6" /></span>
-            <span className="min-w-0 flex-1">
-              <span className="block font-semibold">{title}</span>
-              <span className={`block text-xs ${r.target === id ? 'text-white/85' : 'text-stone'}`}>{sub}</span>
-            </span>
-            <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${r.target === id ? 'bg-white/25' : 'bg-neutral-100 text-ink'}`}>about ₹{inr}</span>
+  return (
+    <div className="fixed inset-0 z-[70] overflow-y-auto bg-[#f6f3ee]" role="dialog" aria-modal="true" aria-labelledby="pb-title">
+      <div className="sticky top-0 z-20 border-b border-black/[0.06] bg-[#f6f3ee]/95 backdrop-blur">
+        <div className="mx-auto flex max-w-[90rem] items-center gap-3 px-4 py-3 sm:px-8">
+          <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-gradient-to-br text-white ${isClip ? 'from-amber-400 to-orange-600' : 'from-violet-500 to-fuchsia-500'}`}><Glyph d={isClip ? FILM : PHOTO} className="h-5 w-5" /></span>
+          <div className="min-w-0 flex-1">
+            <h1 id="pb-title" className="truncate font-semibold text-ink">{isClip ? 'Build the shot for this clip' : 'Build the image step by step'}</h1>
+            <p className="truncate text-xs text-stone">Tap your choices and the prompt writes itself. Free: you only pay when you press Make.</p>
+          </div>
+          <button type="button" onClick={onClose} className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-white text-ink ring-1 ring-black/10 hover:ring-black/25" aria-label="Close without using">
+            <Glyph d="M6 6l12 12M18 6 6 18" className="h-5 w-5" />
           </button>
-        ))}
+        </div>
       </div>
 
-      {/* Presets */}
-      <section className="mb-6">
-        <h2 className="mb-2 text-sm font-semibold text-ink">Start from a favourite <span className="font-normal text-stone">· then change anything</span></h2>
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
-          {PRESETS.map((p) => (
-            <button key={p.id} type="button" onClick={() => setR((x) => ({ ...START, target: x.target, ...p.r }))}
-              className={`min-w-0 rounded-2xl bg-gradient-to-br ${p.grad} p-3 text-left text-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-md`}>
-              <span className="block truncate text-sm font-semibold">{p.label}</span>
-              <span className="block truncate text-[0.7rem] text-white/85">{p.sub}</span>
-            </button>
-          ))}
-        </div>
-      </section>
-
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,25rem)]">
-        <div className="min-w-0 space-y-4">
-          {steps.map((s, i) => (
-            <section key={s.id} className="rounded-3xl bg-white p-4 shadow-sm ring-1 ring-black/5 sm:p-5">
-              <div className="mb-3 flex items-start gap-3">
-                <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-gradient-to-br ${TONE[s.tone].grad} text-sm font-bold text-white shadow`}>{i + 1}</span>
-                <div className="min-w-0">
-                  <h2 className="font-semibold text-ink">{s.title}</h2>
-                  <p className="text-xs text-stone">{s.help}</p>
-                </div>
+      <div className="mx-auto max-w-[90rem] px-4 pb-32 pt-5 sm:px-8 lg:pb-10">
+        {/* Favourites and starting points */}
+        <section className="mb-6">
+          {favs.list.filter((f) => f.target === r.target).length > 0 && (
+            <>
+              <h2 className="mb-2 text-sm font-semibold text-ink">Your favourites</h2>
+              <div className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+                {favs.list.filter((f) => f.target === r.target).map((f) => (
+                  <div key={f.id} className="relative min-w-0">
+                    <button type="button" onClick={() => setR({ ...f.recipe, target: r.target })}
+                      className="block w-full min-w-0 rounded-2xl bg-white p-3 pr-9 text-left shadow-sm ring-2 ring-violet-200 transition hover:ring-violet-400">
+                      <span className="flex items-center gap-1.5 truncate text-sm font-semibold text-ink"><Glyph d={SAVE} className="h-3.5 w-3.5 shrink-0 text-violet-600" /><span className="truncate">{f.name}</span></span>
+                      <span className="block truncate text-[0.7rem] text-stone">{summary(f.recipe)}</span>
+                    </button>
+                    <button type="button" onClick={() => favs.remove(f)} aria-label={`Remove favourite ${f.name}`}
+                      className="absolute right-1.5 top-1.5 grid h-7 w-7 place-items-center rounded-full text-stone hover:bg-neutral-100 hover:text-ink">
+                      <Glyph d="M6 6l12 12M18 6 6 18" className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                ))}
               </div>
-              {s.body}
-            </section>
-          ))}
-        </div>
+            </>
+          )}
+          <h2 className="mb-2 text-sm font-semibold text-ink">Start from an idea <span className="font-normal text-stone">· then change anything</span></h2>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+            {PRESETS.map((p) => (
+              <button key={p.id} type="button" onClick={() => setR((x) => ({ ...START, target: x.target, ...p.r }))}
+                className={`min-w-0 rounded-2xl bg-gradient-to-br ${p.grad} p-3 text-left text-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-md`}>
+                <span className="block truncate text-sm font-semibold">{p.label}</span>
+                <span className="block truncate text-[0.7rem] text-white/85">{p.sub}</span>
+              </button>
+            ))}
+          </div>
+        </section>
 
-        {/* Desktop: sticky prompt panel */}
-        <aside className="hidden min-w-0 lg:block">
-          <div className="sticky top-4"><PromptPanel r={r} onSurprise={() => setR(surprise(r.target))} /></div>
-        </aside>
+        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,25rem)]">
+          <div className="min-w-0 space-y-4">
+            {steps.map((s, i) => (
+              <section key={s.id} className="rounded-3xl bg-white p-4 shadow-sm ring-1 ring-black/5 sm:p-5">
+                <div className="mb-3 flex items-start gap-3">
+                  <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-gradient-to-br ${TONE[s.tone].grad} text-sm font-bold text-white shadow`}>{i + 1}</span>
+                  <div className="min-w-0">
+                    <h2 className="font-semibold text-ink">{s.title}</h2>
+                    <p className="text-xs text-stone">{s.help}</p>
+                  </div>
+                </div>
+                {s.body}
+              </section>
+            ))}
+          </div>
+          <aside className="hidden min-w-0 lg:block">
+            <div className="sticky top-20">{panel}</div>
+          </aside>
+        </div>
       </div>
 
       {/* Phone: bottom bar that opens the prompt */}
@@ -213,14 +243,14 @@ export default function PromptBuilder({ initial }: { initial?: Partial<Recipe> }
             <Strength n={strength(r)} />
             <span className="mt-0.5 block text-[0.7rem] text-violet-700">Tap to read or edit</span>
           </button>
-          <MakeButton target={r.target} compact />
+          <UseButton target={r.target} compact disabled={tooLong(text, r.target)} onClick={() => onUse(text.trim(), r)} />
         </div>
       </div>
       {sheet && (
         <div className="fixed inset-0 z-40 flex items-end bg-black/40 lg:hidden" onClick={() => setSheet(false)}>
-          <div className="max-h-[85vh] w-full overflow-y-auto rounded-t-3xl bg-neutral-50 p-3" onClick={(e) => e.stopPropagation()}>
+          <div className="max-h-[88vh] w-full overflow-y-auto rounded-t-3xl bg-neutral-50 p-3" onClick={(e) => e.stopPropagation()}>
             <div className="mx-auto mb-2 h-1.5 w-12 rounded-full bg-black/15" />
-            <PromptPanel r={r} onSurprise={() => setR(surprise(r.target))} />
+            {panel}
           </div>
         </div>
       )}
@@ -228,35 +258,75 @@ export default function PromptBuilder({ initial }: { initial?: Partial<Recipe> }
   )
 }
 
-function PromptPanel({ r, onSurprise }: { r: Recipe; onSurprise: () => void }) {
+const LAST = 'prds-prompt-last-'
+const tooLong = (text: string, t: Target) => text.trim().length > LIMIT[t] || text.trim().length < 10
+
+function summary(r: Recipe) {
+  const room = ROOMS[r.space].find((o) => o.id === r.room)?.label ?? ''
+  const style = STYLES.find((o) => o.id === r.style)?.label ?? ''
+  const light = LIGHTS.find((o) => o.id === r.light)?.label ?? ''
+  return [style, room, light].filter(Boolean).join(' · ')
+}
+
+interface Favs { list: Favourite[]; save: (name: string, r: Recipe) => Promise<boolean>; remove: (f: Favourite) => void }
+
+/** Favourites from Firestore, shared by the team. */
+function useFavourites(): Favs {
+  const toast = useToast()
+  const confirm = useConfirm()
+  const { user } = useAuth()
+  const [list, setList] = useState<Favourite[]>([])
+  const load = useCallback(() => { listFavourites().then(setList).catch(() => setList([])) }, [])
+  useEffect(load, [load])
+  return {
+    list,
+    save: async (name, r) => {
+      if (!user) return false
+      try { await saveFavourite(name, r, user.uid); toast('Saved to your favourites.'); load(); return true } catch (e) { toast(errorText(e), 'error'); return false }
+    },
+    remove: async (f) => {
+      if (!(await confirm({ title: `Remove "${f.name}"?`, body: 'It is removed from the favourites for everyone in the team.', confirmLabel: 'Remove', danger: true }))) return
+      try { await deleteFavourite(f.id); load() } catch (e) { toast(errorText(e), 'error') }
+    },
+  }
+}
+
+function PromptPanel({ r, text, edited, onEdit, onSurprise, onUse, favourites }: {
+  r: Recipe; text: string; edited: boolean; onEdit: (t: string | null) => void; onSurprise: () => void; onUse: () => void; favourites: Favs
+}) {
   const pieces = compose(r)
-  const [edit, setEdit] = useState(false)
+  const [editing, setEditing] = useState(false)
+  const [naming, setNaming] = useState<string | null>(null)
   const n = strength(r)
+  const len = text.trim().length
+  const over = len > LIMIT[r.target]
   return (
     <div className="space-y-3">
       <div className="overflow-hidden rounded-3xl bg-white shadow-md ring-1 ring-black/5">
         <div className={`bg-gradient-to-r ${r.target === 'clip' ? 'from-amber-400 to-orange-600' : 'from-violet-500 to-fuchsia-500'} px-5 py-3 text-white`}>
           <div className="flex items-center justify-between gap-2">
             <h2 className="font-semibold">Your prompt</h2>
-            <span className="rounded-full bg-white/25 px-2 py-0.5 text-xs font-semibold">{r.target === 'clip' ? 'Kling clip' : 'Nano Banana photo'}</span>
+            <span className="rounded-full bg-white/25 px-2 py-0.5 text-xs font-semibold">{r.target === 'clip' ? 'Kling clip' : 'Nano Banana image'}</span>
           </div>
           <div className="mt-2 flex items-center gap-2 text-xs"><span className="shrink-0">Detail</span><Strength n={n} light /><span className="shrink-0 font-semibold">{n}/10</span></div>
         </div>
         <div className="p-5">
-          {edit ? (
-            <textarea className="a-input min-h-56 text-sm leading-relaxed" defaultValue={promptText(r)} aria-label="Prompt words" />
+          {editing ? (
+            <textarea className="a-input min-h-56 text-sm leading-relaxed" value={text} aria-label="Prompt words" onChange={(e) => onEdit(e.target.value)} />
           ) : (
             <p className="text-[0.9rem] leading-7 text-ink">
-              {pieces.map((p, i) => p.tone
+              {edited ? text : pieces.map((p, i) => p.tone
                 ? <mark key={i} className={`rounded-md px-1 py-0.5 ${TONE[p.tone].mark}`}>{p.text}</mark>
                 : <span key={i}>{p.text}</span>)}
             </p>
           )}
-          <p className="mt-3 text-xs text-stone"><span className="font-semibold text-ink/70">Left out automatically:</span> {AVOID}.</p>
+          <p className={`mt-2 text-right text-xs ${over ? 'font-semibold text-red-700' : 'text-stone'}`}>{len} / {LIMIT[r.target]} letters{over ? ': remove a material or decor item' : ''}</p>
+          {edited && <p className="mt-1 text-xs text-amber-800">You changed the words. Tapping another choice starts again from your choices.</p>}
+          <p className="mt-2 text-xs text-stone"><span className="font-semibold text-ink/70">The studio also adds:</span> {ADDED[r.target]}.</p>
           <div className="mt-4 grid grid-cols-3 gap-2">
             <SmallBtn d={DICE} label="Surprise" onClick={onSurprise} />
-            <SmallBtn d={ICON.edit} label={edit ? 'Show colours' : 'Edit words'} onClick={() => setEdit((v) => !v)} />
-            <SmallBtn d={COPY} label="Copy" onClick={() => navigator.clipboard?.writeText(promptText(r))} />
+            <SmallBtn d={ICON.edit} label={editing ? 'Show colours' : 'Edit words'} onClick={() => setEditing((v) => !v)} />
+            <SmallBtn d={COPY} label="Copy" onClick={() => navigator.clipboard?.writeText(text)} />
           </div>
         </div>
       </div>
@@ -271,12 +341,17 @@ function PromptPanel({ r, onSurprise }: { r: Recipe; onSurprise: () => void }) {
         </div>
       </div>
 
-      <MakeButton target={r.target} />
-      <div className="grid grid-cols-2 gap-2">
-        <SmallBtn d={SAVE} label="Save as favourite" onClick={() => undefined} />
-        <SmallBtn d={r.target === 'clip' ? FILM : PHOTO} label={r.target === 'clip' ? 'Add to a reel scene' : 'Open in image studio'} onClick={() => undefined} />
-      </div>
-      <p className="text-center text-xs text-stone">Make shows your balance and this cost first, and asks before spending.</p>
+      <UseButton target={r.target} disabled={tooLong(text, r.target)} onClick={onUse} />
+      {naming === null ? (
+        <SmallBtn d={SAVE} label="Save these choices as a favourite" onClick={() => setNaming(summary(r).slice(0, 40))} />
+      ) : (
+        <form className="flex gap-2 rounded-2xl bg-white p-2 ring-1 ring-violet-200" onSubmit={async (e) => { e.preventDefault(); if (naming.trim() && (await favourites.save(naming, r))) setNaming(null) }}>
+          <input className="a-input min-w-0 flex-1" autoFocus maxLength={40} value={naming} onChange={(e) => setNaming(e.target.value)} aria-label="Favourite name" placeholder="Name, e.g. Kokapet living room" />
+          <button type="submit" className="a-btn-primary shrink-0" disabled={!naming.trim()}>Save</button>
+          <button type="button" className="shrink-0 px-2 text-xs text-stone underline" onClick={() => setNaming(null)}>Cancel</button>
+        </form>
+      )}
+      <p className="text-center text-xs text-stone">Nothing is paid here. Use this prompt fills it in; Make then shows your balance and asks first.</p>
     </div>
   )
 }
@@ -285,12 +360,12 @@ const LEGEND: Record<ToneId, string> = {
   space: 'Space', style: 'Style', colour: 'Colours', material: 'Materials', decor: 'Decor', light: 'Light', view: 'View', camera: 'Camera', motion: 'Movement', extra: 'Mood & more',
 }
 
-function MakeButton({ target, compact }: { target: Target; compact?: boolean }) {
+function UseButton({ target, compact, disabled, onClick }: { target: Target; compact?: boolean; disabled?: boolean; onClick: () => void }) {
   const clip = target === 'clip'
   return (
-    <button type="button" className={`inline-flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r font-semibold text-white shadow-md transition hover:brightness-110 ${clip ? 'from-amber-500 to-orange-600' : 'from-violet-600 to-fuchsia-600'} ${compact ? 'shrink-0 px-4 py-3 text-sm' : 'w-full px-5 py-3.5 text-base'}`}>
-      <Glyph d={clip ? FILM : PHOTO} className="h-5 w-5" />
-      {clip ? 'Make clip' : 'Make image'} · about ₹{clip ? CLIP_INR : IMAGE_INR}
+    <button type="button" disabled={disabled} onClick={onClick} className={`inline-flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r font-semibold text-white shadow-md transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50 ${clip ? 'from-amber-500 to-orange-600' : 'from-violet-600 to-fuchsia-600'} ${compact ? 'shrink-0 px-4 py-3 text-sm' : 'w-full px-5 py-3.5 text-base'}`}>
+      <Glyph d={ICON.check} className="h-5 w-5" />
+      {compact ? 'Use prompt' : clip ? 'Use this for the scene' : 'Use this prompt'}
     </button>
   )
 }
@@ -371,4 +446,14 @@ function surprise(target: Target): Recipe {
     materials: some(MATERIALS, 3), decor: some(DECOR, 2), light: pick(LIGHTS).id, opening: pick(OPENINGS).id, view: pick(VIEWS).id,
     angle: pick(ANGLES).id, zoom: pick(ZOOMS).id, mood: pick(MOODS).id, move: pick(MOVES).id, alive: some(ALIVE, 1),
   }
+}
+
+/** Opens the guided prompt builder for one shot. */
+export function BuildShotButton({ onClick }: { onClick: () => void }) {
+  return (
+    <button type="button" onClick={onClick}
+      className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-amber-400 to-orange-600 px-3 py-1.5 text-xs font-semibold text-white shadow-sm transition hover:brightness-110">
+      <Glyph d={ICON.edit} className="h-3.5 w-3.5" />Build the shot step by step · free
+    </button>
+  )
 }
