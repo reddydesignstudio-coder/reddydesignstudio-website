@@ -16,8 +16,25 @@ Status words: **Complete** (built and tested), **Awaiting credentials**, **Await
 | AI image studio | 6 | Complete and tested against a simulated Gemini API. **Needs paid API**: Blaze, the server deployed, and a Gemini API key in Secret Manager |
 | Social content studio, content calendar | 7 | Complete and tested against simulated Meta and Claude APIs. **Awaiting credentials**: publishing needs Blaze, the server deployed and Meta publishing permissions; drafts and the calendar work now |
 | AI reel & video studio | 8 | Complete and tested against simulated Kling, Sarvam, Claude and Cloudinary, with real ffmpeg. **Needs paid API**: Blaze, the server deployed, and Kling and Sarvam keys in Secret Manager; scripts can be written and saved now |
-| WhatsApp manager | 9 | Planned · awaiting WhatsApp number setup |
+| WhatsApp manager | 9 | Complete and tested against a simulated WhatsApp Cloud API. **Awaiting credentials**: Blaze, the server deployed, the number on the WhatsApp Business Platform, a token with WhatsApp permissions and the webhook. Contacts and greeting drafts work now |
 | Campaign analytics, reports, automation centre | 10 | Planned |
+
+## 2026-12-07 — Phase 9: WhatsApp manager
+
+- **Inbox** (Leads & enquiries → WhatsApp manager): conversations from the webhook (Meta's signature checked on every call),
+  unread counts, delivery ticks. Free replies inside the 24-hour window; after that, an approved template with its cost shown
+  and confirmed. Anyone who writes in for the first time becomes a lead (source WhatsApp), unless they already are one.
+- **Contacts:** import from the phone (.vcf from iPhone or Android, or CSV). Each person is marked "Agreed" only when ticked,
+  with a note of how they agreed; nothing is sent on import. STOP / UNSUBSCRIBE opts a person out of everything (confirmed to
+  them for free), START opts them back in.
+- **Festival greetings:** upcoming festivals from the content calendar, an image from the library, groups to send to and a
+  phone preview. The team drafts and sends for approval; only an admin sends, after seeing the number of people and the cost,
+  which the server checks again. At most 300 per greeting; the WhatsApp monthly limit is reserved first.
+- **Templates & settings:** templates synced from Meta; PRDS's three starter templates submitted for review (free).
+  Thank-you on new enquiries (utility, about ₹0.25) and the free auto-reply are both off until an admin switches them on.
+- Server rules: marketing only to contacts who agreed; utility only to leads or contacts who agreed; sales staff only to
+  their own leads and never marketing; a failed delivery releases its charge.
+- Tests: `whatsappCore.test.ts`, `scripts/test-whatsapp.mjs` (fake WhatsApp Cloud API), new rule tests.
 
 ## 2026-12-07 — Phase 8: AI reel & video studio
 

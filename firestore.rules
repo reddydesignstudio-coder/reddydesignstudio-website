@@ -363,6 +363,57 @@ service cloud.firestore {
             'hashtags', 'musicUrl', 'updatedBy', 'updatedAt']);
       allow delete: if hasRole(['super_admin', 'admin', 'marketing']) && resource.data.get('busy', false) != true;
     }
+    // Phase 9: WhatsApp. Contacts are kept by the marketing team; whether someone agreed to messages is recorded
+    // with a note of how. Conversations, templates, opt-outs (STOP) and sending are server-only. Greetings to many people
+    // are drafted here and sent only by an admin through the server.
+    function waTeam() { return hasRole(['super_admin', 'admin', 'marketing']); }
+    match /marketingContacts/{waId} {
+      allow read, delete: if waTeam();
+      allow create, update: if waTeam()
+        && request.resource.data.keys().hasOnly(['name', 'phone', 'waId', 'tags', 'optIn', 'optInNote', 'source', 'createdAt', 'createdBy', 'updatedAt', 'updatedBy'])
+        && waId.matches('^[0-9]{10,15}$') && request.resource.data.waId == waId
+        && str(request.resource.data.name, 0, 120) && str(request.resource.data.phone, 0, 40)
+        && request.resource.data.tags is list && request.resource.data.tags.size() <= 10
+        && request.resource.data.optIn is bool && str(request.resource.data.optInNote, 0, 200)
+        && request.resource.data.source in ['import', 'manual', 'lead']
+        && request.resource.data.updatedBy == request.auth.uid && request.resource.data.updatedAt == request.time
+        && (resource == null || request.resource.data.createdAt == resource.data.createdAt);
+    }
+    match /marketingWaThreads/{waId} {
+      allow read: if waTeam();
+      allow write: if false;
+      match /messages/{id} {
+        allow read: if waTeam();
+        allow write: if false;
+      }
+    }
+    match /marketingWaTemplates/{id} {
+      allow read: if waTeam();
+      allow write: if false;
+    }
+    match /marketingWaOptOuts/{waId} {
+      allow read: if waTeam();
+      allow write: if false;
+    }
+    function validBroadcast(d) {
+      return d.keys().hasOnly(['title', 'template', 'language', 'params', 'headerImageUrl', 'tags', 'festival', 'status', 'createdBy', 'createdAt', 'updatedBy', 'updatedAt'])
+        && str(d.title, 1, 120) && d.template is string && d.template.matches('^[a-z0-9_]{1,512}$')
+        && d.language is string && d.language.matches('^[a-z]{2,3}(_[A-Z]{2})?$')
+        && d.params is list && d.params.size() <= 10
+        && d.headerImageUrl is string && d.headerImageUrl.size() < 500
+        && (d.headerImageUrl == '' || d.headerImageUrl.matches('^https://res[.]cloudinary[.]com/[A-Za-z0-9_-]+/image/upload/.+'))
+        && d.tags is list && d.tags.size() <= 10 && str(d.get('festival', ''), 0, 80)
+        && d.status in ['draft', 'review']
+        && d.updatedBy == request.auth.uid && d.updatedAt == request.time;
+    }
+    match /marketingWaBroadcasts/{id} {
+      allow read: if hasRole(['super_admin', 'admin', 'marketing', 'viewer']);
+      allow create: if waTeam() && validBroadcast(request.resource.data)
+        && request.resource.data.createdBy == request.auth.uid && request.resource.data.createdAt == request.time;
+      allow update: if waTeam() && resource.data.status in ['draft', 'review'] && validBroadcast(request.resource.data)
+        && request.resource.data.createdBy == resource.data.createdBy && request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if waTeam() && resource.data.status in ['draft', 'review'];
+    }
     // Anything else is closed.
     match /{document=**} {
       allow read, write: if false;
