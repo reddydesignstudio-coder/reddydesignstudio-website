@@ -9,6 +9,7 @@ interface ImportMetaEnv {
   readonly VITE_CLOUDINARY_UPLOAD_PRESET?: string
   readonly VITE_SITE_URL?: string
   readonly VITE_USE_EMULATORS?: string
+  readonly VITE_GA_MEASUREMENT_ID?: string
   /** Public Web Push key (Firebase console → Project settings → Cloud Messaging → Web Push certificates). */
   readonly VITE_FCM_VAPID_KEY?: string
 }
