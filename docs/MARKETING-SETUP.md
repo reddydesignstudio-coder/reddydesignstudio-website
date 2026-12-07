@@ -145,3 +145,30 @@ npx firebase-tools functions:secrets:set GEMINI_API_KEY --project <website-proje
 - Each image reserves ₹8 (1K) or ₹12 (2K) against the image limit, then records the real cost from Gemini's token counts.
 - Images are made only when someone presses **Make image**. Saved images go to Cloudinary (the same unsigned preset as
   website photos); the PRDS logo and tagline are drawn in the browser, not by the AI.
+
+### Kling video clips and Sarvam voiceover (Phase 8)
+
+1. **Kling:** on the Kling AI developer platform (app.klingai.com/global/dev), buy a small **prepaid** resource pack
+   (no auto top-up) and create an API key pair (Access Key + Secret Key).
+2. **Sarvam:** on dashboard.sarvam.ai, add prepaid credits and create an API subscription key.
+3. Store all three yourself (paste each only at the terminal prompt):
+
+```bash
+npx firebase-tools functions:secrets:set KLING_ACCESS_KEY --project <website-project-id>
+npx firebase-tools functions:secrets:set KLING_SECRET_KEY --project <website-project-id>
+npx firebase-tools functions:secrets:set SARVAM_API_KEY --project <website-project-id>
+```
+
+4. After deploying functions: Integrations → Video generation → **Test connection** (lists one Kling task; free) and
+   Voiceover → **Test connection** (reads the word "Namaste"; about 2 paise, recorded in the ledger).
+
+- Clips: 5 seconds, 9:16, `kling-v3` standard mode, image-to-video when a library photo is chosen, otherwise text-to-video.
+  Each clip is started only by pressing **Make clip** and confirming the price; one person can start at most 8 a day.
+  Each finished clip is recorded at **₹40** (Kling's list price is about US$0.42). Failed clips are not recorded.
+- Model, mode, base address, price per clip and daily limit can be changed by a super admin in the Firestore document
+  `marketingSettings/video` (`klingModel`, `klingMode` std|pro, `klingBase`, `inrPerClip`, `dailyClipLimit`).
+  Check the first Kling bill and set `inrPerClip` to the real figure.
+- Voiceover: Sarvam Bulbul v3 at ₹30 per 10,000 characters; unchanged lines reuse the saved voiceover for free.
+- Putting the reel together runs ffmpeg inside a Cloud Function (2 GiB memory, up to 9 minutes) and costs only the
+  normal Cloud Functions usage, which is well inside the free tier for a few reels a month.
+- Finished clips, voiceovers and reels are stored on Cloudinary (free plan: videos up to 100 MB each).

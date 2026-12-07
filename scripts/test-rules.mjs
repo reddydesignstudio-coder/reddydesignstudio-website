@@ -415,3 +415,32 @@ test('social posts: the team writes drafts; approval and publishing are server-o
   await assertFails(setDoc(doc(m, 'marketingCalendarEvents', 'e2'), { title: 'Bad date', date: 'March 1', note: '', updatedBy: 'marketing-uid', updatedAt: serverTimestamp() }))
   await assertFails(setDoc(doc(as('viewer-uid'), 'marketingCalendarEvents', 'e3'), { title: 'x', date: '2027-03-01', note: '', updatedBy: 'viewer-uid', updatedAt: serverTimestamp() }))
 })
+
+test('reels: the team writes the script; clips, voice, video, cost and status are server-only', async () => {
+  const m = as('marketing-uid')
+  const reel = (o = {}) => ({ title: 'Kokapet villa', brief: 'A walk through a finished villa', language: 'te-IN', speaker: 'priya',
+    scenes: [{ visual: 'Dusk facade', onScreenText: 'Home', voiceover: 'Welcome home.', imageUrl: '' }], caption: '', hashtags: [], musicUrl: '',
+    status: 'draft', uid: 'marketing-uid', createdAt: serverTimestamp(), updatedBy: 'marketing-uid', updatedAt: serverTimestamp(), ...o })
+  const edit = (o) => ({ ...o, updatedBy: 'marketing-uid', updatedAt: serverTimestamp() })
+  await assertSucceeds(setDoc(doc(m, 'marketingReels', 'r1'), reel()))
+  await assertSucceeds(updateDoc(doc(m, 'marketingReels', 'r1'), edit({ title: 'Villa reel', musicUrl: 'https://res.cloudinary.com/prds/video/upload/v1/track.mp3' })))
+  await assertFails(updateDoc(doc(m, 'marketingReels', 'r1'), edit({ videoUrl: 'https://res.cloudinary.com/prds/video/upload/v1/r.mp4' })))
+  await assertFails(updateDoc(doc(m, 'marketingReels', 'r1'), edit({ clips: { 0: { status: 'done', url: 'x' } } })))
+  await assertFails(updateDoc(doc(m, 'marketingReels', 'r1'), edit({ status: 'ready' })))
+  await assertFails(updateDoc(doc(m, 'marketingReels', 'r1'), edit({ costInr: 0 })))
+  await assertFails(updateDoc(doc(m, 'marketingReels', 'r1'), edit({ musicUrl: 'https://evil.example.com/a.mp3' })))
+  await assertFails(updateDoc(doc(m, 'marketingReels', 'r1'), edit({ speaker: 'robot' })))
+  await assertFails(setDoc(doc(m, 'marketingReels', 'r2'), reel({ status: 'ready' })))
+  await assertFails(setDoc(doc(m, 'marketingReels', 'r3'), reel({ uid: 'someone-else' })))
+  await assertFails(setDoc(doc(m, 'marketingReels', 'r4'), reel({ busy: false })))
+  await assertFails(setDoc(doc(as('viewer-uid'), 'marketingReels', 'r5'), reel({ uid: 'viewer-uid', updatedBy: 'viewer-uid' })))
+  await assertSucceeds(getDoc(doc(as('viewer-uid'), 'marketingReels', 'r1')))
+  await assertFails(getDoc(doc(as('sales-uid'), 'marketingReels', 'r1')))
+  // While a paid clip is running the reel cannot be deleted; while assembling it cannot be edited.
+  await env.withSecurityRulesDisabled(async (ctx) => { await updateDoc(doc(ctx.firestore(), 'marketingReels', 'r1'), { busy: true, status: 'assembling' }) })
+  await assertFails(deleteDoc(doc(m, 'marketingReels', 'r1')))
+  await assertFails(updateDoc(doc(m, 'marketingReels', 'r1'), edit({ title: 'x' })))
+  await env.withSecurityRulesDisabled(async (ctx) => { await updateDoc(doc(ctx.firestore(), 'marketingReels', 'r1'), { busy: false, status: 'ready' }) })
+  await assertSucceeds(updateDoc(doc(m, 'marketingReels', 'r1'), edit({ title: 'x' })))
+  await assertSucceeds(deleteDoc(doc(m, 'marketingReels', 'r1')))
+})

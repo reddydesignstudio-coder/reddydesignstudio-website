@@ -1,0 +1,289 @@
+// Phase 8: AI reel & video studio — pure helpers (no network, no database), tested in reelsCore.test.ts.
+// Kling makes the video clips, Sarvam reads the voiceover, Claude writes the storyboard and ffmpeg puts it together.
+import { createHmac } from 'node:crypto'
+
+export const CLIP_SECONDS = 5
+export const MIN_SCENES = 2
+export const MAX_SCENES = 6
+export const END_CARD_SECONDS = 3
+export const W = 1080
+export const H = 1920
+
+/** Defaults, overridden by the server-only document marketingSettings/video (edited by a super admin in Firestore). */
+export const VIDEO_DEFAULTS = {
+  klingBase: 'https://api-singapore.klingai.com',
+  klingModel: 'kling-v3',
+  klingMode: 'std' as 'std' | 'pro',
+  /** Kling's list price for a 5 second standard clip is about US$0.42 (₹37). Recorded per clip; check it against your Kling bill. */
+  inrPerClip: 40,
+  /** Paid clips one person may start in a day. */
+  dailyClipLimit: 8,
+}
+export type VideoSettings = typeof VIDEO_DEFAULTS
+
+export function videoSettings(raw: unknown): VideoSettings {
+  const s = (raw ?? {}) as Record<string, unknown>
+  const base = typeof s.klingBase === 'string' && /^https:\/\/[a-z0-9.-]+klingai\.com$/.test(s.klingBase) ? s.klingBase : VIDEO_DEFAULTS.klingBase
+  const model = typeof s.klingModel === 'string' && /^[a-z0-9.-]{3,40}$/.test(s.klingModel) ? s.klingModel : VIDEO_DEFAULTS.klingModel
+  const mode = s.klingMode === 'pro' ? 'pro' : 'std'
+  const price = Number(s.inrPerClip)
+  const limit = Number(s.dailyClipLimit)
+  return {
+    klingBase: base,
+    klingModel: model,
+    klingMode: mode,
+    inrPerClip: Number.isFinite(price) && price > 0 && price <= 500 ? price : VIDEO_DEFAULTS.inrPerClip,
+    dailyClipLimit: Number.isInteger(limit) && limit > 0 && limit <= 50 ? limit : VIDEO_DEFAULTS.dailyClipLimit,
+  }
+}
+
+// ---------- Kling ----------
+
+const b64url = (b: Buffer | string) => Buffer.from(b).toString('base64url')
+
+/** Kling signs each request with a short-lived JWT (HS256) made from the access key and secret key. */
+export function klingJwt(accessKey: string, secretKey: string, nowSec = Math.floor(Date.now() / 1000)): string {
+  const head = b64url(JSON.stringify({ alg: 'HS256', typ: 'JWT' }))
+  const body = b64url(JSON.stringify({ iss: accessKey, exp: nowSec + 1800, nbf: nowSec - 5 }))
+  const sig = createHmac('sha256', secretKey).update(`${head}.${body}`).digest('base64url')
+  return `${head}.${body}.${sig}`
+}
+
+export interface Scene {
+  visual: string
+  onScreenText: string
+  voiceover: string
+  /** Optional start frame: a saved library photo (Cloudinary). Kling then animates that real photo. */
+  imageUrl: string
+}
+
+const NEGATIVE = 'text, letters, watermark, logo, distorted architecture, warped lines, people faces close-up, blurry, low quality, cartoon'
+
+/** Cloudinary crops the start frame to 9:16 JPEG on the fly so Kling gets the right shape. */
+export function startFrameUrl(url: string): string {
+  return url.replace('/image/upload/', '/image/upload/c_fill,g_auto,ar_9:16,w_1080,f_jpg,q_90/')
+}
+
+export function clipPrompt(s: Pick<Scene, 'visual'>): string {
+  return `${s.visual.trim()} Slow, smooth cinematic camera move, natural light, photorealistic architecture and interior design, vertical 9:16 reel shot, no text on screen.`
+}
+
+/** The Kling request for one scene: image-to-video when a start photo is given, otherwise text-to-video. */
+export function clipRequest(s: Scene, cfg: Pick<VideoSettings, 'klingModel' | 'klingMode'>): { path: string; body: Record<string, unknown> } {
+  const common = { model_name: cfg.klingModel, prompt: clipPrompt(s), negative_prompt: NEGATIVE, mode: cfg.klingMode, duration: String(CLIP_SECONDS) }
+  if (s.imageUrl) return { path: 'v1/videos/image2video', body: { ...common, image: startFrameUrl(s.imageUrl) } }
+  return { path: 'v1/videos/text2video', body: { ...common, aspect_ratio: '9:16' } }
+}
+
+export type TaskState = { state: 'running' } | { state: 'done'; url: string } | { state: 'failed'; error: string }
+
+export function parseTask(json: unknown): TaskState {
+  const d = (json as { data?: { task_status?: string; task_status_msg?: string; task_result?: { videos?: { url?: string }[] } } })?.data
+  const st = d?.task_status
+  if (st === 'succeed') {
+    const url = d?.task_result?.videos?.[0]?.url
+    return url && /^https:\/\//.test(url) ? { state: 'done', url } : { state: 'failed', error: 'Kling finished but sent no video.' }
+  }
+  if (st === 'failed') return { state: 'failed', error: (d?.task_status_msg || 'Kling could not make this clip.').slice(0, 200) }
+  return { state: 'running' }
+}
+
+// ---------- Voiceover (Sarvam Bulbul) ----------
+
+export const LANGUAGES = { 'en-IN': 'English (Indian)', 'te-IN': 'Telugu', 'hi-IN': 'Hindi' } as const
+export type Language = keyof typeof LANGUAGES
+export const SPEAKERS = { shubh: 'Shubh (male)', aditya: 'Aditya (male)', rahul: 'Rahul (male)', priya: 'Priya (female)', ritu: 'Ritu (female)', kavya: 'Kavya (female)' } as const
+export type Speaker = keyof typeof SPEAKERS
+export const VOICE_MODEL = 'bulbul:v3'
+/** Bulbul v3 costs ₹30 per 10,000 characters. */
+export const INR_PER_CHAR = 0.003
+export const MAX_VOICE_CHARS = 2500
+
+export function voiceText(scenes: Pick<Scene, 'voiceover'>[]): string {
+  return scenes.map((s) => s.voiceover.trim()).filter(Boolean).join(' ').replace(/\s+/g, ' ').trim()
+}
+
+export const voiceCostInr = (chars: number) => Math.round(chars * INR_PER_CHAR * 100) / 100
+
+export function voiceRequest(text: string, language: Language, speaker: Speaker) {
+  return { text, language_code: language, speaker, model: VOICE_MODEL, pace: 1, speech_sample_rate: 24000, output_audio_codec: 'wav' }
+}
+
+// ---------- Storyboard (Claude) ----------
+
+export const STORYBOARD_SYSTEM = `You plan short vertical video reels (Instagram Reels / Facebook Reels) for Prashanth Reddy Design Studio (PRDS), an architecture, interior design, landscape and turnkey construction studio in Hyderabad, India. Tagline: "YOUR PERSONALITY! YOUR SPACE! OUR INSPIRATION!"
+Every scene is one ${CLIP_SECONDS} second AI video clip. Write each scene's "visual" as a camera shot description for a video model: subject, materials, light, and one slow camera move. Never ask for text, logos or faces in the shot.
+"onScreenText" is a short caption burned onto the clip (2 to 6 words). "voiceover" is what the narrator says during that scene: about 10 to 14 words, so it fits ${CLIP_SECONDS} seconds.
+Voice: warm, confident and specific, never pushy. Describe only what you are told; never invent awards, prices, client names, locations or figures. The last scene ends with a gentle call to action (for example "Planning your home? Call Prashanth Reddy Design Studio.").
+Also write a social caption (40 to 100 words, no hashtags) and 8 to 15 hashtags without the # sign.`
+
+export const STORYBOARD_SCHEMA = {
+  type: 'object',
+  properties: {
+    title: { type: 'string', description: 'A short working title, up to 8 words.' },
+    scenes: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: { visual: { type: 'string' }, onScreenText: { type: 'string' }, voiceover: { type: 'string' } },
+        required: ['visual', 'onScreenText', 'voiceover'],
+        additionalProperties: false,
+      },
+    },
+    caption: { type: 'string' },
+    hashtags: { type: 'array', items: { type: 'string' } },
+  },
+  required: ['title', 'scenes', 'caption', 'hashtags'],
+  additionalProperties: false,
+} as const
+
+export function storyboardPrompt(r: { brief: string; scenes: number; language: Language; photos: string[] }): string {
+  const lines = [
+    `Plan a reel with exactly ${r.scenes} scenes.`,
+    `What the reel is about: ${r.brief}`,
+    `Narration language: ${LANGUAGES[r.language]}. Write "voiceover" in that language (Telugu or Hindi in their own script); keep "onScreenText", the caption and hashtags in English.`,
+  ]
+  if (r.photos.length) lines.push(`Real project photos will be animated for these scenes, in order. Describe a camera move that suits each photo:\n${r.photos.map((p, i) => `Scene ${i + 1}: ${p}`).join('\n')}`)
+  return lines.join('\n')
+}
+
+const clip = (v: unknown, n: number) => String(v ?? '').replace(/\p{Cc}+/gu, ' ').trim().slice(0, n)
+
+export function cleanStoryboard(v: unknown): { title: string; scenes: Omit<Scene, 'imageUrl'>[]; caption: string; hashtags: string[] } | null {
+  const o = v as { title?: unknown; scenes?: unknown; caption?: unknown; hashtags?: unknown } | null
+  if (!o || !Array.isArray(o.scenes) || o.scenes.length < 1) return null
+  const scenes = o.scenes.slice(0, MAX_SCENES).map((s: { visual?: unknown; onScreenText?: unknown; voiceover?: unknown }) => ({
+    visual: clip(s?.visual, 600), onScreenText: clip(s?.onScreenText, 60), voiceover: clip(s?.voiceover, 300),
+  })).filter((s) => s.visual)
+  if (!scenes.length) return null
+  const hashtags = (Array.isArray(o.hashtags) ? o.hashtags : []).map((h) => clip(h, 60).replace(/^#+/, '').replace(/[^\p{L}\p{N}_]/gu, '')).filter(Boolean).slice(0, 30)
+  return { title: clip(o.title, 80) || 'New reel', scenes, caption: clip(o.caption, 2000), hashtags }
+}
+
+// ---------- Saved reel documents ----------
+
+export interface Reel {
+  title: string
+  brief: string
+  language: Language
+  speaker: Speaker
+  scenes: Scene[]
+  musicUrl: string
+  status: 'draft' | 'assembling' | 'ready' | 'failed'
+  clips: Record<string, { status: 'running' | 'done' | 'failed'; url?: string; error?: string; key?: string }>
+  voice: { url: string; key: string } | null
+}
+
+/** A clip or voiceover is reused only while the text it was made from is unchanged. */
+export function sceneKey(s: Pick<Scene, 'visual' | 'imageUrl'>): string {
+  return createHmac('sha256', 'scene').update(`${s.visual.trim()}\n${s.imageUrl}`).digest('hex').slice(0, 16)
+}
+export function voiceKey(text: string, language: string, speaker: string): string {
+  return createHmac('sha256', 'voice').update(`${language}\n${speaker}\n${text}`).digest('hex').slice(0, 16)
+}
+
+export function toScenes(v: unknown): Scene[] {
+  return (Array.isArray(v) ? v : []).slice(0, MAX_SCENES).map((s: Partial<Scene>) => ({
+    visual: clip(s?.visual, 600), onScreenText: clip(s?.onScreenText, 60), voiceover: clip(s?.voiceover, 300), imageUrl: clip(s?.imageUrl, 500),
+  }))
+}
+
+/** What is still missing before the reel can be put together. Empty list = ready. */
+export function missingForAssembly(r: Pick<Reel, 'scenes' | 'clips'>): string[] {
+  const out: string[] = []
+  if (r.scenes.length < MIN_SCENES) out.push(`at least ${MIN_SCENES} scenes`)
+  r.scenes.forEach((s, i) => {
+    const c = r.clips?.[i]
+    if (!c || c.status !== 'done' || !c.url) out.push(`the clip for scene ${i + 1}`)
+    else if (c.key !== sceneKey(s)) out.push(`a new clip for scene ${i + 1} (its shot was changed)`)
+  })
+  return out
+}
+
+// ---------- Cloudinary ----------
+
+export function cleanCloudinary(v: unknown): { cloud: string; preset: string } | null {
+  const o = (v ?? {}) as { cloud?: unknown; preset?: unknown }
+  const cloud = String(o.cloud ?? '')
+  const preset = String(o.preset ?? '')
+  return /^[A-Za-z0-9_-]{2,60}$/.test(cloud) && /^[A-Za-z0-9_-]{2,80}$/.test(preset) ? { cloud, preset } : null
+}
+
+/** Only files on this studio's Cloudinary account are downloaded by the server. */
+export function isCloudinaryAsset(url: unknown, cloud: string, type: 'video' | 'image' | 'any' = 'any'): url is string {
+  if (typeof url !== 'string' || url.length > 500) return false
+  const t = type === 'any' ? '(video|image)' : type
+  return new RegExp(`^https://res\\.cloudinary\\.com/${cloud}/${t}/upload/[A-Za-z0-9_./,:-]+$`).test(url)
+}
+
+/** PNG overlays drawn in the browser (captions, end card) arrive as base64. */
+export function decodePng(v: unknown, maxBytes = 3_000_000): Buffer | null {
+  if (typeof v !== 'string' || !v) return null
+  const b = Buffer.from(v.replace(/^data:image\/png;base64,/, ''), 'base64')
+  if (b.length < 8 || b.length > maxBytes) return null
+  return b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) ? b : null
+}
+
+// ---------- ffmpeg ----------
+
+export interface AssemblyPlan {
+  clips: string[]
+  /** One per clip; null = no caption on that clip. */
+  overlays: (string | null)[]
+  endCard: string
+  voice: string | null
+  music: string | null
+  out: string
+  preset?: string
+}
+
+export const totalSeconds = (clips: number) => clips * CLIP_SECONDS + END_CARD_SECONDS
+
+/** The ffmpeg command line: clips scaled to 1080×1920 at 30 fps, captions on top, the end card last, voice over music. */
+export function ffmpegArgs(p: AssemblyPlan): string[] {
+  const args: string[] = ['-y', '-hide_banner', '-loglevel', 'error']
+  const n = p.clips.length
+  for (const c of p.clips) args.push('-i', c)
+  const ovIndex: (number | null)[] = []
+  let next = n
+  for (const o of p.overlays) {
+    if (o) { args.push('-i', o); ovIndex.push(next++) } else ovIndex.push(null)
+  }
+  const endIdx = next++
+  args.push('-loop', '1', '-t', String(END_CARD_SECONDS), '-i', p.endCard)
+  const voiceIdx = p.voice ? next++ : null
+  if (p.voice) args.push('-i', p.voice)
+  const musicIdx = p.music ? next++ : null
+  if (p.music) args.push('-stream_loop', '-1', '-i', p.music)
+  const total = totalSeconds(n)
+
+  const f: string[] = []
+  const fit = `scale=${W}:${H}:force_original_aspect_ratio=increase,crop=${W}:${H},fps=30,setsar=1,format=yuv420p`
+  for (let i = 0; i < n; i++) {
+    f.push(`[${i}:v]${fit},trim=duration=${CLIP_SECONDS},setpts=PTS-STARTPTS,tpad=stop_mode=clone:stop_duration=${CLIP_SECONDS},trim=duration=${CLIP_SECONDS}[c${i}]`)
+    const ov = ovIndex[i]
+    if (ov !== null && ov !== undefined) f.push(`[${ov}:v]scale=${W}:${H}[o${i}];[c${i}][o${i}]overlay=0:0:format=auto,format=yuv420p[v${i}]`)
+    else f.push(`[c${i}]null[v${i}]`)
+  }
+  f.push(`[${endIdx}:v]${fit},trim=duration=${END_CARD_SECONDS},setpts=PTS-STARTPTS[end]`)
+  f.push(`${Array.from({ length: n }, (_, i) => `[v${i}]`).join('')}[end]concat=n=${n + 1}:v=1:a=0[vout]`)
+
+  const fade = `afade=t=out:st=${total - 1.5}:d=1.5`
+  const norm = 'aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo'
+  if (voiceIdx !== null && musicIdx !== null) {
+    f.push(`[${voiceIdx}:a]${norm},adelay=300|300,apad[vo]`)
+    f.push(`[${musicIdx}:a]${norm},volume=0.14[mu]`)
+    f.push(`[vo][mu]amix=inputs=2:duration=longest:normalize=0,atrim=duration=${total},${fade}[aout]`)
+  } else if (voiceIdx !== null) {
+    f.push(`[${voiceIdx}:a]${norm},adelay=300|300,apad,atrim=duration=${total},${fade}[aout]`)
+  } else if (musicIdx !== null) {
+    f.push(`[${musicIdx}:a]${norm},volume=0.5,atrim=duration=${total},${fade}[aout]`)
+  } else {
+    f.push(`anullsrc=r=48000:cl=stereo,atrim=duration=${total}[aout]`)
+  }
+
+  args.push('-filter_complex', f.join(';'), '-map', '[vout]', '-map', '[aout]',
+    '-c:v', 'libx264', '-preset', p.preset ?? 'medium', '-crf', '21', '-profile:v', 'high', '-pix_fmt', 'yuv420p', '-r', '30',
+    '-c:a', 'aac', '-b:a', '160k', '-ar', '48000', '-t', String(total), '-movflags', '+faststart', p.out)
+  return args
+}

@@ -90,3 +90,4 @@ export {
 export { marketingAssistantChat, marketingIdeaDecide, marketingLeadQualify, marketingLeadQualifyOnCreate, marketingClaudeTest } from './assistant.js'
 export { marketingImageGenerate, marketingImageDecide, marketingGeminiTest } from './images.js'
 export { marketingPostApprove, marketingPostUnschedule, marketingPostCaption } from './social.js'
+export { marketingReelStoryboard, marketingReelClip, marketingReelClipCheck, marketingReelVoice, marketingReelAssemble, marketingKlingTest, marketingSarvamTest } from './reels.js'

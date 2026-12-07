@@ -15,9 +15,26 @@ Status words: **Complete** (built and tested), **Awaiting credentials**, **Await
 | AI marketing assistant | 5 | Complete and tested against a simulated Claude API. **Needs paid API**: Blaze, the server deployed, and a prepaid Claude API key in Secret Manager |
 | AI image studio | 6 | Complete and tested against a simulated Gemini API. **Needs paid API**: Blaze, the server deployed, and a Gemini API key in Secret Manager |
 | Social content studio, content calendar | 7 | Complete and tested against simulated Meta and Claude APIs. **Awaiting credentials**: publishing needs Blaze, the server deployed and Meta publishing permissions; drafts and the calendar work now |
-| AI reel & video studio | 8 | Planned · needs paid API (Kling, Sarvam) |
+| AI reel & video studio | 8 | Complete and tested against simulated Kling, Sarvam, Claude and Cloudinary, with real ffmpeg. **Needs paid API**: Blaze, the server deployed, and Kling and Sarvam keys in Secret Manager; scripts can be written and saved now |
 | WhatsApp manager | 9 | Planned · awaiting WhatsApp number setup |
 | Campaign analytics, reports, automation centre | 10 | Planned |
+
+## 2026-12-07 — Phase 8: AI reel & video studio
+
+- **Reel studio** (AI & content → AI reel & video studio), in four steps: idea, scenes and clips, voice and music, put it together.
+- **Storyboard with Claude** (Haiku, about ₹0.50): scenes with a camera shot, words on screen and a voiceover line, plus a
+  caption and hashtags. Voiceover in English, Telugu or Hindi.
+- **Clips with Kling** (`functions/src/reels.ts`): one 5-second 9:16 clip per press, after a confirmation showing about ₹40.
+  A library photo (for example a real site photo) is animated image-to-video. Pressing again while a clip runs, or for a shot
+  that already has a clip, does nothing. Server-side monthly video cap and a daily limit of 8 clips per person. Clips Kling
+  cannot make are not charged. Finished clips are copied to Cloudinary because Kling's links expire.
+- **Voiceover with Sarvam** Bulbul v3 (about ₹0.75 for a 25-second reel); unchanged lines reuse the saved voiceover free.
+- **Music:** upload your own licensed track; it plays softly under the voice.
+- **Put it together** (free): ffmpeg in a Cloud Function joins the clips at 1080 × 1920, 30 fps, with the words on screen
+  and the PRDS mark (drawn in the browser with the site's fonts), the voice and music mixed, and a 3-second end card with
+  logo, services, tagline, phone and Instagram. The reel is saved to Cloudinary to download or post.
+- Rules: the team edits only the script; clips, voice, video, cost and status are written by the server.
+- Tests: `reelsCore.test.ts` (including a real ffmpeg render), `scripts/test-reels.mjs`, and new rule tests.
 
 ## 2026-12-06 — Phase 7: social content studio and content calendar
 

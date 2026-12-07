@@ -33,7 +33,7 @@ export const MARKETING_MODULES: MarketingModule[] = [
   { slug: 'images', label: 'AI image studio', icon: 'image', phase: 6, status: 'available', roles: TEAM,
     summary: 'Photorealistic architecture, interiors, landscaping and furniture images in 1:1, 4:5, 9:16 and 16:9, with optional PRDS logo and tagline.',
     needs: ['Gemini API key with billing (Nano Banana 2.1)'] },
-  { slug: 'video', label: 'AI reel & video studio', icon: 'video', phase: 8, status: 'planned', roles: TEAM,
+  { slug: 'video', label: 'AI reel & video studio', icon: 'video', phase: 8, status: 'available', roles: TEAM,
     summary: 'Script, storyboard, AI video clips, voiceover, subtitles, music and branding, assembled into 1080 × 1920 reels. Cost shown before any paid clip.',
     needs: ['Kling API credits', 'Sarvam voiceover account', 'Licensed royalty-free music'] },
   { slug: 'social', label: 'Social content studio', icon: 'share', phase: 7, status: 'available', roles: TEAM,
