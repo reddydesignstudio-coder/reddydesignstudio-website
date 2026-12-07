@@ -8,6 +8,7 @@ import { serverMissing } from '../server'
 import { Glyph, ICON } from '../leads/look'
 import { KINDS, type StudioImage } from '../images/data'
 import { EDITABLE, STATUS, api, deletePost, savePost, type Platform, type PostDraft, type SocialPost } from './data'
+import CostCheck from '../credits/CostCheck'
 
 const IG = 'M7 3h10a4 4 0 0 1 4 4v10a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V7a4 4 0 0 1 4-4Zm5 5a4 4 0 1 0 0 8 4 4 0 0 0 0-8Zm5.5-1.5h.01'
 const FB = 'M14 8h3V4h-3a4 4 0 0 0-4 4v3H7v4h3v6h4v-6h3l1-4h-4V8Z'
@@ -83,6 +84,7 @@ export default function PostEditor({ post, initial, images, onClose, onSaved }: 
     const img = pickable.find((i) => i.id === d.imageId)
     const about = [d.title, img?.idea].filter(Boolean).join('. ')
     if (about.trim().length < 5) { toast('Add a title or choose an image first, so Claude knows what to write about.', 'error'); return }
+    if (!(await confirm({ title: 'Write the caption with Claude?', body: 'Claude writes a caption and hashtags. You can edit them before anything is posted.', confirmLabel: 'Write caption · ≈ ₹0.10', extra: <CostCheck area="claude" costInr={0.1} what="one caption" /> }))) return
     const r = await api.caption(about, KINDS.find((k) => k.id === d.kind)?.label ?? d.kind, d.platforms, d.festival || undefined)
     setD((x) => ({ ...x, caption: r.caption })); setTags(tagsText(r.hashtags))
     toast(`Caption written. It used ₹${r.costInr.toFixed(2)}.`)

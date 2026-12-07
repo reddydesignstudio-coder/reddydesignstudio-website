@@ -101,3 +101,43 @@ export function shouldAlert(previous: Level | undefined, next: Level): boolean {
   const rank: Record<Level, number> = { unknown: 0, ok: 0, low: 1, out: 2 }
   return rank[next] > rank[previous ?? 'ok']
 }
+
+// ---------- Cost check before a paid action ----------
+
+/** The kinds of paid action, named after the monthly limits in the cost ledger. */
+export type SpendArea = 'claude' | 'images' | 'video' | 'voice' | 'metaAds' | 'whatsapp'
+export const SPEND_AREAS: SpendArea[] = ['claude', 'images', 'video', 'voice', 'metaAds', 'whatsapp']
+/** Which prepaid balance each area draws on. WhatsApp is billed by Meta afterwards, so it has only the monthly limit. */
+export const AREA_CREDIT: Record<SpendArea, CreditId | null> = { claude: 'claude', images: 'gemini', video: 'kling', voice: 'sarvam', metaAds: 'metaAds', whatsapp: null }
+/** Kling charges in units, not rupees. A 5 second clip is about this many units (check against the first real clip). */
+export const KLING_UNITS_PER_CLIP = 4
+
+/** One action's cost in the balance's own unit (US$ for Claude, credits for Sarvam, units for Kling, ₹ otherwise). */
+export function costInBalanceUnit(area: SpendArea, costInr: number, clips: number, unitsPerClip = KLING_UNITS_PER_CLIP): number | null {
+  const id = AREA_CREDIT[area]
+  if (!id) return null
+  if (id === 'kling') return Math.max(1, Math.round(clips)) * unitsPerClip
+  return round2(fromInr(id, Math.max(0, costInr)))
+}
+
+export interface SpendCheck {
+  area: SpendArea
+  costInr: number
+  limit: { capInr: number; spentInr: number; leftInr: number; afterInr: number; enough: boolean }
+  balance: { id: CreditId; label: string; unit: string; now: number; cost: number; after: number; enough: boolean; checkedAt: number; note: string } | null
+}
+
+/** Puts the numbers together: what is there now, what this action uses, and what is left after it. */
+export function spendCheck(area: SpendArea, costInr: number, clips: number, cap: number, spent: number,
+  balance: { remaining: number | null; checkedAt: number; note: string } | null, unitsPerClip = KLING_UNITS_PER_CLIP): SpendCheck {
+  const cost = round2(Math.max(0, costInr))
+  const leftInr = round2(Math.max(0, cap - spent))
+  const id = AREA_CREDIT[area]
+  let b: SpendCheck['balance'] = null
+  if (id && balance && typeof balance.remaining === 'number' && Number.isFinite(balance.remaining)) {
+    const c = costInBalanceUnit(area, cost, clips, unitsPerClip) ?? 0
+    const after = round2(balance.remaining - c)
+    b = { id, label: CREDITS[id].label, unit: CREDITS[id].unit, now: round2(balance.remaining), cost: c, after, enough: after >= 0, checkedAt: balance.checkedAt, note: balance.note }
+  }
+  return { area, costInr: cost, limit: { capInr: cap, spentInr: round2(spent), leftInr, afterInr: round2(leftInr - cost), enough: leftInr - cost >= 0 }, balance: b }
+}

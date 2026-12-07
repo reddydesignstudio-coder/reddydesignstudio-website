@@ -6,6 +6,7 @@ import { serverMissing } from '../server'
 import { Glyph, ICON } from '../leads/look'
 import { listImages, type StudioImage } from '../images/data'
 import { CLIP_ESTIMATE_INR, CLIP_SECONDS, SCENE_TONES, api, deleteClip, listClips, renameClip, type SavedClip } from './data'
+import CostCheck from '../credits/CostCheck'
 
 const MAX_BATCH = 6
 const TRASH = 'M5 7h14M9 7V4h6v3m-8 0 1 13h8l1-13'
@@ -61,6 +62,7 @@ export default function ClipLibrary() {
       title: `Make ${ready.length} clip${ready.length > 1 ? 's' : ''}?`,
       body: `Kling will make ${ready.length} clip${ready.length > 1 ? 's' : ''} of ${CLIP_SECONDS} seconds. This costs about ₹${total} from the monthly video limit (₹${CLIP_ESTIMATE_INR} each). They take 1 to 5 minutes and are saved here for good, ready to use in any reel for free.`,
       confirmLabel: `Make ${ready.length} · ₹${total}`,
+      extra: <CostCheck area="video" costInr={total} clips={ready.length} what={`${ready.length} clip${ready.length > 1 ? 's' : ''}`} />,
     })
     if (!ok) return
     setBusy(true)

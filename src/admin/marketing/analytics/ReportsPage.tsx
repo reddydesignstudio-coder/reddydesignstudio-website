@@ -9,6 +9,7 @@ import { serverMissing } from '../server'
 import Markdown from '../assistant/Markdown'
 import { Glyph } from '../leads/look'
 import { PERIODS, api, download, listReports, type PeriodId, type Report } from './data'
+import CostCheck from '../credits/CostCheck'
 
 const DOC = 'M6 2h9l5 5v15H6zM14 2v6h6M9 17v-3M12 17v-6M15 17v-4'
 const KIND: Record<string, { label: string; cls: string }> = {
@@ -36,8 +37,9 @@ export default function ReportsPage() {
     const label = PERIODS.find((p) => p.id === period)!.label.toLowerCase()
     const ok = await confirm({
       title: `Make a report for ${label}?`,
-      body: 'Claude writes the summary from your real figures. This uses about ₹0.50 of Claude credit, counted in the monthly Claude limit. Nothing is published or sent.',
-      confirmLabel: 'Make report',
+      body: 'Claude writes the summary from your real figures. Nothing is published or sent.',
+      confirmLabel: 'Make report · ≈ ₹0.50',
+      extra: <CostCheck area="claude" costInr={0.5} what="one report" />,
     })
     if (!ok) return
     setMaking(true)

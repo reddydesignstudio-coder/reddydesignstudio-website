@@ -14,6 +14,7 @@ import {
   listOptOuts, listTemplates, listThreads, needsImage, normalisePhone, paramCount, parseCsv, parseVcf, saveBroadcast, saveContacts, windowOpen,
   type Broadcast, type Contact, type ImportRow, type Message, type Template, type Thread, type WaSettings,
 } from './data'
+import CostCheck from '../credits/CostCheck'
 
 type Tab = 'inbox' | 'contacts' | 'greetings' | 'setup'
 const WA = 'M4 20l1.3-4A8 8 0 1 1 8 18.8L4 20Zm5-11c0 3 3 6 6 6l1-1.5-2-1-1 1c-1-.5-2-1.5-2.5-2.5l1-1-1-2L9 9Z'
@@ -189,7 +190,7 @@ function TemplateSender({ to, name, templates, onSent, onOffline, marketing = fa
   if (!usable.length) return <p className="text-sm text-stone">More than 24 hours have passed since this person wrote, so WhatsApp allows only an approved template. None is approved yet: see Templates & settings.</p>
   const go = async () => {
     if (!t) return
-    if (!(await confirm({ title: `Send "${t.name}" to ${name || displayPhone(to)}?`, body: `${fill(bodyOf(t), params, name)}\n\nThis costs about ${rupees(price)} from the WhatsApp monthly limit.`, confirmLabel: `Send · ${rupees(price)}` }))) return
+    if (!(await confirm({ title: `Send "${t.name}" to ${name || displayPhone(to)}?`, body: `${fill(bodyOf(t), params, name)}\n\nThis costs about ${rupees(price)} from the WhatsApp monthly limit.`, confirmLabel: `Send · ${rupees(price)}`, extra: <CostCheck area="whatsapp" costInr={price} what="one message" /> }))) return
     try { const r = await api.send({ to, template: t.name, language: t.language, params, name }); toast(`Sent. ${r.costInr ? `It used ${rupees(r.costInr)}.` : 'Free.'}`); onSent() } catch (e) { if (serverMissing(e)) onOffline(); toast(errorText(e), 'error') }
   }
   return (
@@ -448,7 +449,7 @@ function GreetingEditor({ initial, templates, onClose, onOffline }: { initial: P
     try {
       const p = await api.preview(nid)
       if (p.overLimit) { toast(`${p.count} people is more than ${p.max} in one greeting. Choose fewer groups.`, 'error'); return }
-      if (!(await confirm({ title: `Send to ${p.count} people now?`, body: `"${b.title}" goes to ${p.count} contacts who agreed (for example ${p.sample.join(', ')}). It costs about ${rupees(p.estimateInr)} (${rupees(p.priceInr)} each) from the WhatsApp monthly limit. This cannot be undone.`, confirmLabel: `Send · ${rupees(p.estimateInr)}` }))) return
+      if (!(await confirm({ title: `Send to ${p.count} people now?`, body: `"${b.title}" goes to ${p.count} contacts who agreed (for example ${p.sample.join(', ')}). It costs about ${rupees(p.estimateInr)} (${rupees(p.priceInr)} each) from the WhatsApp monthly limit. This cannot be undone.`, confirmLabel: `Send · ${rupees(p.estimateInr)}`, extra: <CostCheck area="whatsapp" costInr={p.estimateInr} what={`${p.count} messages`} /> }))) return
       const r = await api.sendBroadcast(nid, p.count, p.estimateInr)
       toast(`Sent to ${r.sent}${r.failed ? `, ${r.failed} failed` : ''}. It used ${rupees(r.costInr)}.`)
       onClose()

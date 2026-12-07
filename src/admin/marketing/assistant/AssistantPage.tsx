@@ -8,6 +8,7 @@ import { serverMissing } from '../server'
 import { Glyph, ICON } from '../leads/look'
 import Markdown from './Markdown'
 import { KIND, SUGGESTIONS, api, listChats, listIdeas, listMessages, listReports, type Chat, type ChatMessage, type Idea, type IdeaStatus, type Report } from './data'
+import { CostLine } from '../credits/CostCheck'
 
 type Tab = 'chat' | 'ideas' | 'reports'
 const SPARK = 'M12 3v4m0 10v4M3 12h4m10 0h4M6 6l2.5 2.5m7 7L18 18M6 18l2.5-2.5m7-7L18 6'
@@ -117,6 +118,7 @@ function ChatView() {
           )}
         </div>
         <p className="mt-3 px-1 text-xs text-stone">Each answer shows what it cost. Claude stops for the month when the Claude limit in Integrations is reached (₹500 to start).</p>
+        <div className="mt-1 px-1"><CostLine area="claude" costInr={0.3} each="each answer" /></div>
       </aside>
 
       {/* Conversation */}

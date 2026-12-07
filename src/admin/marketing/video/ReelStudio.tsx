@@ -14,6 +14,7 @@ import {
 import { captionPng, drawCaption, drawEndCard, endCardPng } from './draw'
 import ClipLibrary, { SavedClipPicker } from './ClipLibrary'
 import type { SavedClip } from './data'
+import CostCheck from '../credits/CostCheck'
 
 const FILM = 'M4 5h16v14H4zM8 5v14m8-14v14M4 9h4m8 0h4M4 15h4m8 0h4'
 const MIC = 'M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3Zm-6 8a6 6 0 0 0 12 0M12 17v4'
@@ -184,7 +185,13 @@ function Editor({ id, onClose, onCreated }: { id: string | null; onClose: () => 
   const storyboard = async () => {
     if (s.brief.trim().length < 10) { toast('Describe the reel in a sentence or two first.', 'error'); return }
     const photos = s.scenes.slice(0, count).map((x) => (x.imageUrl ? library.find((l) => l.url === x.imageUrl)?.idea || 'a project photo' : '')).filter(Boolean)
-    if (s.scenes.some((x) => x.visual.trim()) && !(await confirm({ title: 'Replace the scenes?', body: 'Claude will rewrite the shots, captions and voiceover lines. Start photos you picked are kept. This costs about ₹0.50.', confirmLabel: 'Write storyboard' }))) return
+    const replacing = s.scenes.some((x) => x.visual.trim())
+    if (!(await confirm({
+      title: replacing ? 'Replace the scenes?' : 'Write the storyboard?',
+      body: replacing ? 'Claude will rewrite the shots, captions and voiceover lines. Start photos you picked are kept.' : 'Claude writes the shots, captions and voiceover lines from your brief.',
+      confirmLabel: 'Write storyboard · ≈ ₹0.50',
+      extra: <CostCheck area="claude" costInr={0.5} what="the storyboard" />,
+    }))) return
     setBusy('story')
     try {
       const r = await api.storyboard({ brief: s.brief, scenes: count, language: s.language, photos })
@@ -203,6 +210,7 @@ function Editor({ id, onClose, onCreated }: { id: string | null; onClose: () => 
       title: `Make the clip for scene ${i + 1}?`,
       body: `Kling will make a ${CLIP_SECONDS}-second clip${sc.imageUrl ? ' from your photo' : ''}. This costs about ₹${CLIP_ESTIMATE_INR} from the monthly video limit. It takes 1 to 5 minutes.`,
       confirmLabel: `Make clip · ₹${CLIP_ESTIMATE_INR}`,
+      extra: <CostCheck area="video" costInr={CLIP_ESTIMATE_INR} what={`scene ${i + 1} clip`} />,
     })
     if (!ok) return
     setBusy(`clip${i}`)
@@ -257,7 +265,7 @@ function Editor({ id, onClose, onCreated }: { id: string | null; onClose: () => 
   const voiceCost = Math.max(0.01, Math.round(text.length * INR_PER_CHAR * 100) / 100)
   const makeVoice = async () => {
     if (text.length < 5) { toast('Write the voiceover lines first.', 'error'); return }
-    if (!(await confirm({ title: 'Make the voiceover?', body: `Sarvam will read ${text.length} characters in ${LANGUAGES.find((l) => l.id === s.language)?.label} with ${SPEAKERS.find((x) => x.id === s.speaker)?.label.split(' ·')[0]}'s voice. This costs about ${rupees(voiceCost)}.`, confirmLabel: `Make voiceover · ${rupees(voiceCost)}` }))) return
+    if (!(await confirm({ title: 'Make the voiceover?', body: `Sarvam will read ${text.length} characters in ${LANGUAGES.find((l) => l.id === s.language)?.label} with ${SPEAKERS.find((x) => x.id === s.speaker)?.label.split(' ·')[0]}'s voice. This costs about ${rupees(voiceCost)}.`, confirmLabel: `Make voiceover · ${rupees(voiceCost)}`, extra: <CostCheck area="voice" costInr={voiceCost} what="the voiceover" /> }))) return
     setBusy('voice')
     try {
       const rid = await save(true)

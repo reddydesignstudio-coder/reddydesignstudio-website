@@ -8,6 +8,7 @@ import { inr } from '../format'
 import { serverMissing } from '../server'
 import { Glyph, ICON } from '../leads/look'
 import { api, getSummary, listCampaigns, type Campaign, type State, type Summary } from './data'
+import CostCheck from '../credits/CostCheck'
 
 const STATE: Record<State | 'EXTERNAL', { label: string; cls: string; dot: string }> = {
   DRAFT: { label: 'Draft', cls: 'bg-slate-100 text-slate-700 ring-slate-200', dot: 'bg-slate-400' },
@@ -74,6 +75,7 @@ export default function AdsPage({ instagram = false }: { instagram?: boolean }) 
       title: `Activate "${c.name}"?`,
       body: `Meta can spend up to ${inr(s.budgetInr)} on this campaign between ${day(s.startAt)} and ${day(s.endAt)}. The server re-checks this month's spend first and refuses if it would go over the ${inr(summary?.capInr ?? 2000)} monthly limit. You can pause it at any time.`,
       confirmLabel: `Approve and spend up to ${inr(s.budgetInr)}`,
+      extra: <CostCheck area="metaAds" costInr={s.budgetInr} what="this campaign's full budget" />,
     })
     if (ok) run(c.id, () => api.approve(c.id, s.budgetInr), 'Approved. Meta will review the ads before they start showing.')
   }

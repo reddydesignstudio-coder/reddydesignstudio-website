@@ -169,6 +169,30 @@ test('hourly-style check: low Kling units and a typed Sarvam balance minus spend
   assert.equal(mails.length, n)
 })
 
+test('before a paid action the team sees the balance now, this cost and what is left after', async () => {
+  await signInAs('credits-marketing@example.com')
+  // Sarvam: typed 1,100 credits minus ₹900 spent since = 200; this voiceover uses 3.
+  const v = await call('marketingSpendPreview', { area: 'voice', costInr: 3 })
+  assert.equal(v.balance.id, 'sarvam')
+  assert.equal(v.balance.now, 200)
+  assert.equal(v.balance.after, 197)
+  assert.equal(v.balance.enough, true)
+  // The ₹900 also used up this month's ₹100 voiceover limit, so the limit side warns.
+  assert.equal(v.limit.capInr, 100)
+  assert.equal(v.limit.leftInr, 0)
+  assert.equal(v.limit.enough, false)
+  // Kling counts units: two clips at 4 units each from the 15 left.
+  const k = await call('marketingSpendPreview', { area: 'video', costInr: 80, clips: 2 })
+  assert.equal(k.balance.unit, 'units')
+  assert.equal(k.balance.cost, 8)
+  assert.equal(k.balance.after, 7)
+  // WhatsApp has no prepaid balance, only the monthly limit.
+  const w = await call('marketingSpendPreview', { area: 'whatsapp', costInr: 1.1 })
+  assert.equal(w.balance, null)
+  assert.equal(w.limit.afterInr, Math.round((w.limit.leftInr - 1.1) * 100) / 100)
+  await fails(call('marketingSpendPreview', { area: 'lottery', costInr: 1 }), 'invalid-argument')
+})
+
 test('Meta prepaid funds count down from Meta’s own spend figure', async () => {
   await signInAs('credits-owner@example.com')
   meta.amountSpentPaise = 10000
