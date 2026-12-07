@@ -95,3 +95,19 @@ export async function captionPng(text: string, look: CaptionLook): Promise<strin
   return png(await drawCaption(text, look))
 }
 export const endCardPng = async () => png(await drawEndCard())
+
+/** The "AI presenter" badge put on every talking video (top-left corner), so no one mistakes the presenter for a real person. */
+export async function drawPresenterBadge(): Promise<string> {
+  await fonts()
+  const c = document.createElement('canvas'); c.width = 400; c.height = 96
+  const g = c.getContext('2d')!
+  const grad = g.createLinearGradient(0, 0, 400, 0)
+  grad.addColorStop(0, 'rgba(124,58,237,0.92)'); grad.addColorStop(1, 'rgba(219,39,119,0.92)')
+  g.fillStyle = grad
+  round(g, 0, 0, 400, 96, 48)
+  g.fillStyle = '#ffffff'
+  g.font = '500 44px "Jost Variable", system-ui, sans-serif'
+  g.textAlign = 'center'; g.textBaseline = 'middle'
+  g.fillText('✦ AI presenter', 200, 50)
+  return png(c)
+}

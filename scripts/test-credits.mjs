@@ -181,11 +181,12 @@ test('before a paid action the team sees the balance now, this cost and what is 
   assert.equal(v.limit.capInr, 100)
   assert.equal(v.limit.leftInr, 0)
   assert.equal(v.limit.enough, false)
-  // Kling counts units: two clips at 4 units each from the 15 left.
+  // Kling counts units: two clips at 3 units each from the 15 left; a talking video passes its own units.
   const k = await call('marketingSpendPreview', { area: 'video', costInr: 80, clips: 2 })
   assert.equal(k.balance.unit, 'units')
-  assert.equal(k.balance.cost, 8)
-  assert.equal(k.balance.after, 7)
+  assert.equal(k.balance.cost, 6)
+  assert.equal(k.balance.after, 9)
+  assert.equal((await call('marketingSpendPreview', { area: 'video', costInr: 110, units: 12 })).balance.after, 3)
   // WhatsApp has no prepaid balance, only the monthly limit.
   const w = await call('marketingSpendPreview', { area: 'whatsapp', costInr: 1.1 })
   assert.equal(w.balance, null)

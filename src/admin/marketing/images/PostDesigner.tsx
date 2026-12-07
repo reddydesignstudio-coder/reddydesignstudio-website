@@ -25,6 +25,7 @@ const EXAMPLES: Record<Kind, [string, string]> = {
   landscape: ['A courtyard to slow down in', 'Frangipani, natural stone and a quiet water feature turn the centre of this home into its favourite room.'],
   furniture: ['Made to measure, built to last', 'A custom walnut dining table for eight, with hand-finished joinery and cane chairs designed in our studio.'],
   festival: ['Warm wishes from all of us', 'May this festive season fill your home with light, laughter and togetherness.'],
+  presenter: ['Meet your design partner', 'From the first sketch to the day you move in, PRDS designs and builds homes, interiors and gardens in Hyderabad.'],
   other: ['Designed around you', 'Every project starts with listening: how you live, what you love and what your space should feel like.'],
 }
 

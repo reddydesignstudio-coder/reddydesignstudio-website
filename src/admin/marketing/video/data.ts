@@ -120,3 +120,50 @@ export async function listClips(): Promise<SavedClip[]> {
 }
 export const renameClip = (id: string, label: string) => updateDoc(doc(db(), 'marketingClips', id), { label: label.slice(0, 80) })
 export const deleteClip = (id: string) => deleteDoc(doc(db(), 'marketingClips', id))
+
+// ---------- AI presenter ----------
+// A fictional presenter photo is made to speak a script (Sarvam voice + Kling Avatar). Written only by the server.
+export type TalkMode = 'std' | 'pro'
+export interface Presenter { id: string; name: string; imageUrl: string; language: Language; speaker: Speaker; style: string }
+export interface Talk {
+  id: string; status: 'running' | 'saving' | 'done' | 'failed'; title: string; presenterName: string; imageUrl: string; script: string
+  language: Language; mode: TalkMode; seconds: number; units: number; url: string | null; costInr: number; estimateInr: number
+  voiceCostInr: number; createdAt: number; error: string | null
+}
+/** Kling Avatar: 0.4 units a second at 720p, 0.8 at 1080p; about ₹9.20 a unit on the trial pack (matches functions/src/presenterCore.ts). */
+export const AVATAR_UNITS_PER_SECOND: Record<TalkMode, number> = { std: 0.4, pro: 0.8 }
+export const INR_PER_KLING_UNIT = 9.2
+export const MAX_SCRIPT_CHARS = 1000
+export const MAX_TALK_SECONDS = 60
+const CHARS_PER_SECOND: Record<Language, number> = { 'en-IN': 15, 'hi-IN': 14, 'te-IN': 12 }
+export const estimateSeconds = (chars: number, language: Language) => Math.max(3, Math.ceil(chars / CHARS_PER_SECOND[language]) + 1)
+export const talkUnits = (seconds: number, mode: TalkMode) => Math.round(Math.ceil(seconds) * AVATAR_UNITS_PER_SECOND[mode] * 100) / 100
+export const talkCostInr = (seconds: number, mode: TalkMode) => Math.round(talkUnits(seconds, mode) * INR_PER_KLING_UNIT * 100) / 100
+
+export async function listPresenters(): Promise<Presenter[]> {
+  const snap = await getDocs(query(collection(db(), 'marketingPresenters'), orderBy('updatedAt', 'desc'), limit(30)))
+  return snap.docs.map((d) => {
+    const x = d.data()
+    return { id: d.id, name: String(x.name ?? ''), imageUrl: String(x.imageUrl ?? ''), language: (x.language as Language) ?? 'en-IN', speaker: (x.speaker as Speaker) ?? 'priya', style: String(x.style ?? '') }
+  })
+}
+export async function listTalks(): Promise<Talk[]> {
+  const snap = await getDocs(query(collection(db(), 'marketingTalks'), orderBy('createdAt', 'desc'), limit(60)))
+  return snap.docs.map((d) => {
+    const x = d.data()
+    return {
+      id: d.id, status: (x.status as Talk['status']) ?? 'running', title: String(x.title ?? ''), presenterName: String(x.presenterName ?? ''),
+      imageUrl: String(x.imageUrl ?? ''), script: String(x.script ?? ''), language: (x.language as Language) ?? 'en-IN', mode: x.mode === 'pro' ? 'pro' : 'std',
+      seconds: Number(x.seconds) || 0, units: Number(x.units) || 0, url: (x.url as string) ?? null, costInr: Number(x.costInr) || 0,
+      estimateInr: Number(x.estimateInr) || 0, voiceCostInr: Number(x.voiceCostInr) || 0, createdAt: millis(x.createdAt), error: (x.error as string) ?? null,
+    }
+  })
+}
+export const deleteTalk = (id: string) => deleteDoc(doc(db(), 'marketingTalks', id))
+export const presenterApi = {
+  save: (p: Omit<Presenter, 'id'> & { id?: string }) => callServer<object, { id: string }>('marketingPresenterSave', p),
+  remove: (id: string) => callServer<object, { ok: boolean }>('marketingPresenterDelete', { id }),
+  start: (t: { presenterId: string; script: string; language: Language; speaker: Speaker; mode: TalkMode; title: string }) =>
+    callServer<object, { id: string; seconds: number; estimateInr: number; voiceInr: number }>('marketingTalkStart', { ...t, cloudinary: cloudinary() }),
+  check: (id: string, badge: string) => callServer<object, { state: string; url?: string; error?: string; note?: string }>('marketingTalkCheck', { id, cloudinary: cloudinary(), badge }),
+}

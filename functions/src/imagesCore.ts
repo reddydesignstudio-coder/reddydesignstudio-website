@@ -28,6 +28,7 @@ export const KINDS = {
   landscape: 'Landscape',
   furniture: 'Furniture',
   festival: 'Festival or event greeting',
+  presenter: 'AI presenter portrait',
   other: 'Something else',
 } as const
 export type Kind = keyof typeof KINDS
@@ -38,6 +39,7 @@ const KIND_GUIDE: Record<Kind, string> = {
   landscape: 'A landscape design photograph of an Indian garden, courtyard or terrace: native and tropical planting, stone paving, water or lighting details, natural light.',
   furniture: 'A product photograph of a custom-designed piece of furniture in a styled Indian interior, with crisp detail on joinery, grain and upholstery.',
   festival: 'A warm, elegant festive greeting image for an architecture and interior design studio in Hyderabad, India: a beautifully designed home or interior decorated for the occasion with traditional elements, tasteful and not cluttered.',
+  presenter: 'A photorealistic head-and-shoulders portrait of an entirely fictional person who presents videos for an architecture and interior design studio in Hyderabad, India. The person must not resemble any real or famous person. Facing the camera, friendly and professional, mouth closed and relaxed, eyes to camera, even soft light, simple softly blurred interior background, plenty of space above the head.',
   other: 'A high-quality photograph for an architecture and interior design studio in Hyderabad, India.',
 }
 

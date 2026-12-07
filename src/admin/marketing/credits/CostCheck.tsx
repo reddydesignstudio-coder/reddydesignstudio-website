@@ -38,16 +38,16 @@ const ago = (t: number) => {
   return m < 2 ? 'just now' : m < 90 ? `${m} min ago` : `${Math.round(m / 60)} h ago`
 }
 
-export function useSpendCheck(area: SpendArea, costInr: number, clips = 1) {
+export function useSpendCheck(area: SpendArea, costInr: number, clips = 1, units?: number) {
   const [state, setState] = useState<{ key: string; data: SpendCheck | null; error: boolean }>({ key: '', data: null, error: false })
-  const key = `${area}|${costInr}|${clips}`
+  const key = `${area}|${costInr}|${clips}|${units ?? ''}`
   useEffect(() => {
     let live = true
-    callServer<{ area: SpendArea; costInr: number; clips: number }, SpendCheck>('marketingSpendPreview', { area, costInr, clips })
+    callServer<{ area: SpendArea; costInr: number; clips: number; units?: number }, SpendCheck>('marketingSpendPreview', { area, costInr, clips, ...(units ? { units } : {}) })
       .then((data) => { if (live) setState({ key, data, error: false }) })
       .catch(() => { if (live) setState({ key, data: null, error: true }) })
     return () => { live = false }
-  }, [area, costInr, clips, key])
+  }, [area, costInr, clips, units, key])
   return state.key === key ? state : { key, data: null, error: false }
 }
 
@@ -71,8 +71,8 @@ function Flow({ now, cost, after, ok }: { now: string; cost: string; after: stri
 }
 
 /** The full panel, for confirm dialogs. */
-export default function CostCheck({ area, costInr, clips = 1, what }: { area: SpendArea; costInr: number; clips?: number; what?: string }) {
-  const { data, error } = useSpendCheck(area, costInr, clips)
+export default function CostCheck({ area, costInr, clips = 1, units, what }: { area: SpendArea; costInr: number; clips?: number; units?: number; what?: string }) {
+  const { data, error } = useSpendCheck(area, costInr, clips, units)
   // Gemini has no prepaid balance: its "balance" is the monthly image limit, shown once below.
   const b = data?.balance && data.balance.id !== 'gemini' ? data.balance : null
   const info = b ? CREDIT_INFO.find((c) => c.id === b.id) : null
@@ -90,7 +90,7 @@ export default function CostCheck({ area, costInr, clips = 1, what }: { area: Sp
               <div>
                 <p className="mb-1.5 font-medium text-ink">{b.label} balance</p>
                 <Flow now={money(b.now, b.unit)} cost={money(b.cost, b.unit)} after={money(b.after, b.unit)} ok={b.enough} />
-                <p className="mt-1 text-xs text-stone">{b.unit === 'units' ? 'Kling counts units per clip, and its figure can be up to 12 hours behind. ' : ''}Checked {ago(b.checkedAt)}.</p>
+                <p className="mt-1 text-xs text-stone">{b.unit === 'units' ? 'Kling charges in units (per clip, or per second for talking videos), and its figure can be up to 12 hours behind. ' : ''}Checked {ago(b.checkedAt)}.</p>
               </div>
             ) : area === 'whatsapp' || area === 'images'
               ? <p className="text-xs text-stone">{area === 'whatsapp' ? 'WhatsApp messages are billed by Meta afterwards' : 'Gemini is billed to Google Cloud afterwards'}, so there is no prepaid balance. Only the monthly limit applies.</p>

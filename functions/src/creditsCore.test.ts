@@ -72,9 +72,10 @@ test('spendCheck: Claude balance in US$, monthly limit in ₹', () => {
 
 test('spendCheck: Kling counts units per clip and flags too little', () => {
   const r = spendCheck('video', 120, 3, 2000, 0, { remaining: 10, checkedAt: 1, note: '' })
-  assert.equal(r.balance?.cost, 12)
-  assert.equal(r.balance?.after, -2)
-  assert.equal(r.balance?.enough, false)
+  assert.equal(r.balance?.cost, 9)
+  assert.equal(r.balance?.after, 1)
+  assert.equal(spendCheck('video', 110, 1, 2000, 0, { remaining: 10, checkedAt: 1, note: '' }, 3, 12).balance?.enough, false)
+  assert.equal(r.balance?.enough, true)
   assert.equal(r.limit.enough, true)
 })
 

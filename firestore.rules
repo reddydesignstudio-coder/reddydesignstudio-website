@@ -328,7 +328,7 @@ service cloud.firestore {
       allow create: if hasRole(['super_admin', 'admin', 'marketing'])
         && request.resource.data.keys().hasOnly(['source', 'kind', 'idea', 'ratio', 'status', 'url', 'branded', 'costInr', 'uid', 'createdAt', 'fromId'])
         && request.resource.data.source in ['upload', 'design']
-        && request.resource.data.kind in ['exterior', 'interior', 'landscape', 'furniture', 'festival', 'other']
+        && request.resource.data.kind in ['exterior', 'interior', 'landscape', 'furniture', 'festival', 'presenter', 'other']
         && request.resource.data.idea is string && request.resource.data.idea.size() <= 800
         && request.resource.data.ratio is string && request.resource.data.ratio.size() <= 10
         && request.resource.data.status == 'saved'
@@ -396,6 +396,16 @@ service cloud.firestore {
       allow update: if hasRole(['super_admin', 'admin', 'marketing'])
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['label'])
         && request.resource.data.label is string && request.resource.data.label.size() <= 80;
+      allow delete: if hasRole(['super_admin', 'admin']) && resource.data.status in ['done', 'failed'];
+    }
+    // AI presenter: presenters and talking videos are written only by the server (marketingPresenterSave / marketingTalkStart).
+    match /marketingPresenters/{id} {
+      allow read: if hasRole(['super_admin', 'admin', 'marketing', 'viewer']);
+      allow write: if false;
+    }
+    match /marketingTalks/{id} {
+      allow read: if hasRole(['super_admin', 'admin', 'marketing', 'viewer']);
+      allow create, update: if false;
       allow delete: if hasRole(['super_admin', 'admin']) && resource.data.status in ['done', 'failed'];
     }
     // Phase 9: WhatsApp. Contacts are kept by the marketing team; whether someone agreed to messages is recorded

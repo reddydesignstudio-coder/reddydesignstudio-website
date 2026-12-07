@@ -13,6 +13,7 @@ import {
 } from './data'
 import { captionPng, drawCaption, drawEndCard, endCardPng } from './draw'
 import ClipLibrary, { SavedClipPicker } from './ClipLibrary'
+import PresenterStudio from './Presenter'
 import type { SavedClip } from './data'
 import CostCheck from '../credits/CostCheck'
 
@@ -30,7 +31,7 @@ export default function ReelStudio() {
   const toast = useToast()
   const [reels, setReels] = useState<Reel[] | null>(null)
   const [openId, setOpenId] = useState<string | 'new' | null>(null)
-  const [tab, setTab] = useState<'reels' | 'clips'>('reels')
+  const [tab, setTab] = useState<'reels' | 'clips' | 'presenter'>('reels')
   const load = useCallback(() => { listReels().then(setReels).catch((e) => { setReels([]); toast(errorText(e), 'error') }) }, [toast])
   useEffect(load, [load])
 
@@ -43,13 +44,13 @@ export default function ReelStudio() {
       />
       {!openId && (
         <div className="mb-4 inline-flex rounded-xl bg-white p-1 ring-1 ring-black/5" role="tablist">
-          {([['reels', 'Reels'], ['clips', 'Clip library']] as const).map(([k, t]) => (
+          {([['reels', 'Reels'], ['clips', 'Clip library'], ['presenter', 'AI presenter']] as const).map(([k, t]) => (
             <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}
               className={`rounded-lg px-4 py-1.5 text-sm font-medium ${tab === k ? 'bg-gradient-to-r from-amber-400 to-orange-600 text-white shadow' : 'text-stone hover:bg-neutral-50'}`}>{t}</button>
           ))}
         </div>
       )}
-      {!openId && tab === 'clips' ? <ClipLibrary /> : openId ? (
+      {!openId && tab === 'presenter' ? <PresenterStudio /> : !openId && tab === 'clips' ? <ClipLibrary /> : openId ? (
         <Editor key={openId} id={openId === 'new' ? null : openId} onClose={() => { setOpenId(null); load() }} onCreated={(id) => { setOpenId(id); load() }} />
       ) : reels === null ? <Spinner /> : reels.length === 0 ? (
         <Welcome onStart={() => setOpenId('new')} />

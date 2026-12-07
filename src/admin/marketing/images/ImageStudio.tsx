@@ -110,9 +110,11 @@ export default function ImageStudio() {
 
 function AiMaker({ onSaved }: { onSaved: () => void }) {
   const toast = useToast()
-  const [kind, setKind] = useState<Kind>('interior')
+  // ?kind=presenter (from the AI presenter page) starts on a portrait for a talking video.
+  const wantPresenter = typeof location !== 'undefined' && new URLSearchParams(location.search).get('kind') === 'presenter'
+  const [kind, setKind] = useState<Kind>(wantPresenter ? 'presenter' : 'interior')
   const [idea, setIdea] = useState('')
-  const [ratio, setRatio] = useState<Ratio>('4:5')
+  const [ratio, setRatio] = useState<Ratio>(wantPresenter ? '9:16' : '4:5')
   const [size, setSize] = useState<Size>('1K')
   const [text, setText] = useState('')
   const [ref, setRef] = useState<{ mimeType: string; data: string; preview: string } | null>(null)

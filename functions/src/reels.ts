@@ -34,13 +34,13 @@ const TEAM: Role[] = ['super_admin', 'admin', 'marketing']
 const db = () => getFirestore()
 const run = promisify(execFile)
 
-async function settings(): Promise<VideoSettings> {
+export async function settings(): Promise<VideoSettings> {
   return videoSettings((await db().doc('marketingSettings/video').get()).data())
 }
 
 // ---------- Providers ----------
 
-async function kling(cfg: VideoSettings, method: 'GET' | 'POST', path: string, body?: unknown): Promise<{ status: number; json: Record<string, unknown> }> {
+export async function kling(cfg: VideoSettings, method: 'GET' | 'POST', path: string, body?: unknown): Promise<{ status: number; json: Record<string, unknown> }> {
   const base = (process.env.KLING_API_BASE || cfg.klingBase).replace(/\/$/, '')
   const res = await fetch(`${base}/${path}`, {
     method,
@@ -52,7 +52,7 @@ async function kling(cfg: VideoSettings, method: 'GET' | 'POST', path: string, b
   return { status: res.status, json }
 }
 
-function klingProblem(r: { status: number; json: Record<string, unknown> }): string | null {
+export function klingProblem(r: { status: number; json: Record<string, unknown> }): string | null {
   const code = Number(r.json.code ?? (r.status === 200 ? 0 : -1))
   if (r.status === 200 && code === 0) return null
   const msg = String(r.json.message ?? '').slice(0, 200)
@@ -62,7 +62,7 @@ function klingProblem(r: { status: number; json: Record<string, unknown> }): str
   return `Kling answered ${r.status}${msg ? `: ${msg}` : ''}.`
 }
 
-async function cloudinaryUpload(c: { cloud: string; preset: string }, file: string | Blob, name: string): Promise<string> {
+export async function cloudinaryUpload(c: { cloud: string; preset: string }, file: string | Blob, name: string): Promise<string> {
   const base = (process.env.CLOUDINARY_API_BASE || 'https://api.cloudinary.com').replace(/\/$/, '')
   const form = new FormData()
   form.append('upload_preset', c.preset)
@@ -85,7 +85,7 @@ async function loadReel(id: unknown) {
   return { ref, id: rid, data: snap.data()! }
 }
 
-function cloud(v: unknown) {
+export function cloud(v: unknown) {
   const c = cleanCloudinary(v)
   if (!c) throw new HttpsError('failed-precondition', 'Photo uploads (Cloudinary) are not set up on this site.')
   return c
