@@ -7,7 +7,7 @@ import { listImages, type StudioImage } from '../images/data'
 import { listIdeas, type Idea } from '../assistant/data'
 import { FESTIVALS, type Festival } from './festivals'
 import PostEditor from './PostEditor'
-import { EDITABLE, STATUS, dayKey, deleteEvent, listEvents, listPosts, movePost, saveEvent, type CalendarEvent, type PostDraft, type PostStatus, type SocialPost } from './data'
+import { EDITABLE, STATUS, dayKey, deleteEvent, listEvents, listPosts, movePost, saveEvent, videoPoster, type CalendarEvent, type PostDraft, type PostStatus, type SocialPost } from './data'
 
 const IG = 'M7 3h10a4 4 0 0 1 4 4v10a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V7a4 4 0 0 1 4-4Zm5 5a4 4 0 1 0 0 8 4 4 0 0 0 0-8Zm5.5-1.5h.01'
 const FB = 'M14 8h3V4h-3a4 4 0 0 0-4 4v3H7v4h3v6h4v-6h3l1-4h-4V8Z'
@@ -96,7 +96,10 @@ export function SocialPage() {
           {shown.map((p) => (
             <li key={p.id} className="min-w-0">
               <button type="button" onClick={() => setEditing({ post: p })} className="group block w-full overflow-hidden rounded-2xl bg-white text-left shadow-sm ring-1 ring-black/5 transition hover:shadow-md">
-                {p.imageUrl ? <img src={p.imageUrl} alt="" className="aspect-[4/3] w-full object-cover" loading="lazy" /> : <div className="flex aspect-[4/3] items-center justify-center bg-stone-100 text-xs text-stone">No image yet</div>}
+                {p.mediaType === 'reel' && p.videoUrl ? (
+                  <div className="relative"><img src={videoPoster(p.videoUrl)} alt="" className="aspect-[4/3] w-full object-cover" loading="lazy" />
+                    <span className="absolute left-2 top-2 rounded-full bg-pink-600 px-2 py-0.5 text-[0.7rem] font-semibold text-white">{p.trial ? 'Trial reel' : 'Reel'}</span></div>
+                ) : p.imageUrl ? <img src={p.imageUrl} alt="" className="aspect-[4/3] w-full object-cover" loading="lazy" /> : <div className="flex aspect-[4/3] items-center justify-center bg-stone-100 text-xs text-stone">No image yet</div>}
                 <div className="space-y-1.5 p-3">
                   <div className="flex items-center justify-between gap-2">
                     <span className={`rounded-full px-2 py-0.5 text-[0.7rem] font-medium ${STATUS[p.status].cls}`}>{STATUS[p.status].label}</span>

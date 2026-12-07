@@ -14,6 +14,7 @@ const ICONS: Record<string, { d: string; cls: string }> = {
   metaGuard: { d: 'M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6l-8-3Zm-3 9 2 2 4-4', cls: 'from-emerald-500 to-teal-600' },
   creditAlerts: { d: 'M3 7h18v10H3zM3 10h18M7 14h3', cls: 'from-rose-500 to-orange-500' },
   scheduledPosts: { d: 'M4 6h16v14H4zM4 10h16M8 3v4m8-4v4M9 15l2 2 4-4', cls: 'from-pink-500 to-fuchsia-600' },
+  contentPlan: { d: 'M5 4h14v16H5zM8 8h8M8 12h8M8 16h5', cls: 'from-violet-500 to-indigo-600' },
   autoQualify: { d: 'M12 3a6 6 0 0 0-4 10.5V17h8v-3.5A6 6 0 0 0 12 3ZM9 21h6', cls: 'from-violet-500 to-purple-700' },
   waThanks: { d: 'M4 20l1.3-4A8 8 0 1 1 8 18.8L4 20Z', cls: 'from-green-500 to-emerald-600' },
   waAutoAck: { d: 'M4 20l1.3-4A8 8 0 1 1 8 18.8L4 20Zm4-8h8', cls: 'from-teal-500 to-cyan-600' },

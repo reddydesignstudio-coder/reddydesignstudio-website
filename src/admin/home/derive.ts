@@ -3,6 +3,7 @@
 import { needsAttention, type Lead, type LeadStatus } from '../marketing/leads/model'
 import { FESTIVALS } from '../marketing/social/festivals'
 import { CREDIT_INFO } from '../marketing/credits/data'
+import { reminders, FORMAT } from '../marketing/plan/data'
 import type { HomeData } from './data'
 
 export const DAY = 86400000
@@ -129,7 +130,11 @@ export function tasks(d: HomeData): Task[] {
   if (fresh.length) out.push({ id: 'enq', kind: 'leads', title: `Reply to ${fresh.length} website ${fresh.length === 1 ? 'enquiry' : 'enquiries'}`, detail: fresh.slice(0, 3).map((e) => e.fullName).join(', '), when: 'Waiting', urgent: true, to: '/admin/enquiries' })
   const unread = (d.whatsapp.threads ?? []).filter((t) => t.unread > 0)
   if (unread.length) out.push({ id: 'wa', kind: 'leads', title: `Reply to ${unread.length} WhatsApp chat${unread.length === 1 ? '' : 's'}`, detail: unread.slice(0, 3).map((t) => t.name || t.phone).join(', '), when: 'Waiting', urgent: true, to: '/admin/marketing/whatsapp' })
-  const review = (d.posts ?? []).filter((p) => p.status === 'review')
+  // Content plan: one reminder to create each item (from 2 days before) and one to post it (on its day).
+  const plan = reminders(d.plan ?? [], d.posts, d.now, d.planAuto)
+  for (const r of plan) out.push({ id: r.id, kind: 'content', title: r.title, detail: r.detail, when: r.when, urgent: r.urgent, to: r.to })
+  const planPosts = new Set((d.plan ?? []).map((i) => i.postId).filter(Boolean))
+  const review = (d.posts ?? []).filter((p) => p.status === 'review' && !planPosts.has(p.id))
   if (review.length) out.push({ id: 'review', kind: 'content', title: `Approve ${review.length} post${review.length === 1 ? '' : 's'}`, detail: review.slice(0, 2).map((p) => p.title || 'Untitled').join(', '), when: 'Waiting', to: '/admin/marketing/social' })
   for (const p of (d.posts ?? []).filter((p) => p.status === 'failed')) out.push({ id: `pf-${p.id}`, kind: 'content', title: `Post failed: ${p.title || 'Untitled'}`, detail: p.error ?? 'Open it to see why', when: 'Check', urgent: true, to: '/admin/marketing/social' })
   const reels = (d.reels ?? []).filter((r) => r.status === 'ready' && r.createdAt >= d.now - 14 * DAY)
@@ -166,6 +171,8 @@ export function week(d: HomeData): DayPlan[] {
     const items: DayPlan['items'] = []
     for (const l of d.leads ?? []) if (open(l) && inDay(l.followUpAt)) items.push({ kind: l.status === 'SITE_VISIT_SCHEDULED' ? 'visit' : 'call', text: l.fullName, time: timeOf(l.followUpAt!), at: l.followUpAt!, to: `/admin/marketing/leads/${l.id}` })
     for (const p of d.posts ?? []) if (inDay(p.scheduledFor) && p.status !== 'failed') items.push({ kind: 'post', text: p.title || 'Untitled post', time: timeOf(p.scheduledFor!), at: p.scheduledFor!, to: '/admin/marketing/social' })
+    const shown = new Set((d.posts ?? []).filter((p) => inDay(p.scheduledFor)).map((p) => p.id))
+    for (const i of d.plan ?? []) if (inDay(i.slot) && i.status !== 'skipped' && !(i.postId && shown.has(i.postId))) items.push({ kind: 'post', text: `${FORMAT[i.format].label}: ${i.title}`, time: timeOf(i.slot), at: i.slot, to: i.format === 'ad' ? '/admin/marketing/facebook-ads' : `/admin/marketing/plan?item=${i.id}` })
     items.sort((a, b) => (a.at ?? 0) - (b.at ?? 0))
     for (const f of FESTIVALS) if (f.date === key) items.unshift({ kind: 'festival', text: f.name, to: '/admin/marketing/calendar' })
     for (const e of d.events ?? []) if (e.date === key) items.unshift({ kind: 'event', text: e.title, to: '/admin/marketing/calendar' })

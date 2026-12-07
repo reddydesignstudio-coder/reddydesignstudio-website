@@ -574,3 +574,22 @@ test('Analytics and automation: job runs, report and automation settings are ser
   await assertFails(getDoc(doc(as('sales-uid'), 'marketingReports', 'r1')))
   await assertFails(setDoc(doc(admin(), 'marketingReports', 'r2'), { title: 'Fake', status: 'ready' }))
 })
+
+test('content plan: readable by the team and viewers, written only by the server; reel posts need a Cloudinary video', async () => {
+  await env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), 'marketingPlanItems', 'v1-01'), { title: 'Kitchen reel', status: 'planned', slot: 1 }))
+  for (const uid of ['marketing-uid', 'viewer-uid']) await assertSucceeds(getDoc(doc(as(uid), 'marketingPlanItems', 'v1-01')))
+  await assertSucceeds(getDoc(doc(admin(), 'marketingPlanItems', 'v1-01')))
+  await assertFails(getDoc(doc(as('sales-uid'), 'marketingPlanItems', 'v1-01')))
+  await assertFails(getDoc(doc(stranger(), 'marketingPlanItems', 'v1-01')))
+  await assertFails(updateDoc(doc(admin(), 'marketingPlanItems', 'v1-01'), { status: 'ready' }))
+  await assertFails(setDoc(doc(as('marketing-uid'), 'marketingPlanItems', 'x'), { title: 'Sneaky' }))
+  const m = as('marketing-uid')
+  const reel = (o = {}) => ({ title: 'Kitchen reel', caption: 'Teak and stone.', hashtags: [], platforms: ['facebook', 'instagram'],
+    imageUrl: 'https://res.cloudinary.com/prds/image/upload/v1/poster.jpg', imageId: '', ratio: '9:16', kind: 'interior', festival: '',
+    scheduledFor: null, status: 'draft', createdBy: 'marketing-uid', createdAt: serverTimestamp(), updatedBy: 'marketing-uid', updatedAt: serverTimestamp(),
+    mediaType: 'reel', videoUrl: 'https://res.cloudinary.com/prds/video/upload/v1/reel.mp4', trial: true, aiMade: true, planItemId: 'v1-01', ...o })
+  await assertSucceeds(setDoc(doc(m, 'marketingPosts', 'r1'), reel()))
+  await assertFails(setDoc(doc(m, 'marketingPosts', 'r2'), reel({ videoUrl: 'https://evil.example.com/r.mp4' })))
+  await assertFails(setDoc(doc(m, 'marketingPosts', 'r3'), reel({ mediaType: 'story' })))
+  await assertFails(setDoc(doc(m, 'marketingPosts', 'r4'), reel({ trial: 'yes' })))
+})

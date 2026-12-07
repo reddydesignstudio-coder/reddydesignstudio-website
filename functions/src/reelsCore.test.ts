@@ -114,6 +114,19 @@ test('ffmpeg works with no voice and no music (silent track)', () => {
   assert.equal(a.filter((x) => x === '-i').length, 3)
 })
 
+test('automatic reels: captions as ASS subtitles, drawn by ffmpeg after the concat', async () => {
+  const { assFor, captionLines, ffmpegArgs, filterPath } = await import('./reelsCore.js')
+  const ass = assFor([{ onScreenText: 'Your dream kitchen in teak and stone' }, { onScreenText: '' }])
+  assert.match(ass, /Style: Cap,Liberation Sans,66/)
+  assert.equal((ass.match(/^Dialogue:/gm) ?? []).length, 1)
+  assert.match(ass, /Dialogue: 0,0:00:00\.30,0:00:04\.80,/)
+  assert.ok(captionLines('Your dream kitchen in teak and stone').length <= 2)
+  assert.throws(() => filterPath('/tmp/a b;rm.ass'))
+  const args = ffmpegArgs({ clips: ['a.mp4', 'b.mp4'], overlays: [null, null], endCard: 'e.png', voice: null, music: null, out: 'o.mp4', subs: { file: '/tmp/x/subs.ass', fontsDir: '/srv/assets/fonts' } })
+  const graph = args[args.indexOf('-filter_complex') + 1]
+  assert.match(graph, /concat=n=3:v=1:a=0\[vcat\];\[vcat\]subtitles=\/tmp\/x\/subs\.ass:fontsdir=\/srv\/assets\/fonts\[vout\]/)
+})
+
 test('shot descriptions from the prompt builder fit (up to 900 characters)', () => {
   const long = 'A'.repeat(850)
   assert.equal(cleanStoryboard({ title: 'T', scenes: [{ visual: long, onScreenText: '', voiceover: '' }], caption: '', hashtags: [] })!.scenes[0].visual.length, 850)
