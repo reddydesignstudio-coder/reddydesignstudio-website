@@ -21,12 +21,12 @@ import { claudeKey, paidCall } from './assistant.js'
 import { QUALIFY_MODEL } from './assistantCore.js'
 import {
   LANGUAGES, MAX_SCENES, MAX_VOICE_CHARS, MIN_SCENES, SPEAKERS, STORYBOARD_SCHEMA, STORYBOARD_SYSTEM, VOICE_MODEL,
-  cleanCloudinary, cleanStoryboard, clipRequest, decodePng, ffmpegArgs, isCloudinaryAsset, klingJwt, missingForAssembly, parseTask,
+  cleanCloudinary, cleanStoryboard, clipRequest, decodePng, ffmpegArgs, isCloudinaryAsset, missingForAssembly, parseTask,
   sceneKey, storyboardPrompt, toScenes, videoSettings, voiceCostInr, voiceKey, voiceRequest, voiceText, type Language, type Scene, type Speaker, type VideoSettings,
 } from './reelsCore.js'
 
-const klingAccess = defineSecret('KLING_ACCESS_KEY')
-const klingSecret = defineSecret('KLING_SECRET_KEY')
+/** Kling's single API key ("api-key-kling-…"), sent as a Bearer token. It replaced the old Access Key + Secret Key pair. */
+const klingKey = defineSecret('KLING_API_KEY')
 const sarvamKey = defineSecret('SARVAM_API_KEY')
 const TEAM: Role[] = ['super_admin', 'admin', 'marketing']
 const db = () => getFirestore()
@@ -42,7 +42,7 @@ async function kling(cfg: VideoSettings, method: 'GET' | 'POST', path: string, b
   const base = (process.env.KLING_API_BASE || cfg.klingBase).replace(/\/$/, '')
   const res = await fetch(`${base}/${path}`, {
     method,
-    headers: { authorization: `Bearer ${klingJwt(klingAccess.value(), klingSecret.value())}`, ...(body ? { 'content-type': 'application/json' } : {}) },
+    headers: { authorization: `Bearer ${klingKey.value().trim()}`, ...(body ? { 'content-type': 'application/json' } : {}) },
     body: body ? JSON.stringify(body) : undefined,
     signal: AbortSignal.timeout(30_000),
   })
@@ -170,7 +170,7 @@ export const marketingReelStoryboard = onCall({ secrets: [claudeKey] }, async (r
 
 // ---------- Clips ----------
 
-export const marketingReelClip = onCall({ secrets: [klingAccess, klingSecret] }, async (request) => {
+export const marketingReelClip = onCall({ secrets: [klingKey] }, async (request) => {
   const { uid } = await requireRole(request, TEAM)
   const index = Number((request.data as { index?: unknown })?.index)
   const { ref, id, data } = await loadReel((request.data as { id?: unknown })?.id)
@@ -195,7 +195,7 @@ export const marketingReelClip = onCall({ secrets: [klingAccess, klingSecret] },
 })
 
 /** Asks Kling how a clip is doing. When it is ready, the clip is copied to Cloudinary (Kling's own links expire). */
-export const marketingReelClipCheck = onCall({ secrets: [klingAccess, klingSecret], timeoutSeconds: 300, memory: '512MiB' }, async (request) => {
+export const marketingReelClipCheck = onCall({ secrets: [klingKey], timeoutSeconds: 300, memory: '512MiB' }, async (request) => {
   const { uid } = await requireRole(request, TEAM)
   const index = Number((request.data as { index?: unknown })?.index)
   const c = cloud((request.data as { cloudinary?: unknown })?.cloudinary)
@@ -256,7 +256,7 @@ export const marketingReelClipCheck = onCall({ secrets: [klingAccess, klingSecre
 
 const CLOUDINARY_PHOTO = /^https:\/\/res\.cloudinary\.com\/[A-Za-z0-9_-]+\/image\/upload\//
 
-export const marketingClipMake = onCall({ secrets: [klingAccess, klingSecret] }, async (request) => {
+export const marketingClipMake = onCall({ secrets: [klingKey] }, async (request) => {
   const { uid } = await requireRole(request, TEAM)
   const d = (request.data ?? {}) as { visual?: unknown; imageUrl?: unknown; label?: unknown }
   const scene: Scene = { ...toScenes([{ visual: d.visual, imageUrl: d.imageUrl }])[0] }
@@ -273,7 +273,7 @@ export const marketingClipMake = onCall({ secrets: [klingAccess, klingSecret] },
   return { id: ref.id, estimateInr: cfg.inrPerClip }
 })
 
-export const marketingClipCheck = onCall({ secrets: [klingAccess, klingSecret], timeoutSeconds: 300, memory: '512MiB' }, async (request) => {
+export const marketingClipCheck = onCall({ secrets: [klingKey], timeoutSeconds: 300, memory: '512MiB' }, async (request) => {
   const { uid } = await requireRole(request, TEAM)
   const c = cloud((request.data as { cloudinary?: unknown })?.cloudinary)
   const cid = String((request.data as { id?: unknown })?.id ?? '')
@@ -484,7 +484,7 @@ export async function testKling(): Promise<{ ok: boolean; message: string; accou
   }
 }
 
-export const marketingKlingTest = onCall({ secrets: [klingAccess, klingSecret] }, async (request) => {
+export const marketingKlingTest = onCall({ secrets: [klingKey] }, async (request) => {
   const { uid } = await requireRole(request, ['super_admin', 'admin'])
   const r = await testKling()
   await db().doc('marketingIntegrations/videoGeneration').set({

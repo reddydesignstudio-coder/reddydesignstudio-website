@@ -3,7 +3,6 @@
 import { test, before, after } from 'node:test'
 import assert from 'node:assert/strict'
 import http from 'node:http'
-import { createHmac } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -34,12 +33,7 @@ const OVERLAY = make(['-f', 'lavfi', '-i', 'color=c=white@0.0:s=1080x1920,format
 
 /* ---------- Fake Kling ---------- */
 const kling = { calls: [], tasks: {} }
-const jwtOk = (h) => {
-  const [a, b, s] = String(h ?? '').replace(/^Bearer /, '').split('.')
-  if (!a || !b || s !== createHmac('sha256', 'fake-kling-sk').update(`${a}.${b}`).digest('base64url')) return false
-  const p = JSON.parse(Buffer.from(b, 'base64url').toString())
-  return p.iss === 'fake-kling-ak' && p.exp > Date.now() / 1000
-}
+const jwtOk = (h) => String(h ?? '') === 'Bearer fake-kling-key'
 const klingServer = http.createServer(async (req, res) => {
   let raw = ''
   for await (const c of req) raw += c
