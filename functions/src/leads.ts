@@ -8,6 +8,8 @@ import { getFirestore, FieldValue, Timestamp, type Transaction } from 'firebase-
 import { onDocumentCreated } from 'firebase-functions/firestore'
 import { onSchedule } from 'firebase-functions/scheduler'
 import { logger } from 'firebase-functions'
+import { jobOn, recordRun } from './jobs.js'
+import { claudeKey } from './assistant.js'
 import { cleanAttribution, istDay, leadCode, leadFromEnquiry, remindersFor, sourceFromAttribution, type AttributionData } from './leadsCore.js'
 
 const SYSTEM = { by: 'system', byName: 'Website' }
@@ -104,8 +106,14 @@ export async function writeReminders(now = Date.now()): Promise<number> {
 
 export const marketingLeadFromEnquiry = onDocumentCreated('enquiries/{id}', async (event) => {
   if (!event.data) return
-  const id = await leadForEnquiry(event.params.id, event.data.data())
-  logger.info(id ? `Enquiry ${event.params.id} became lead ${id}.` : `Enquiry ${event.params.id} already had a lead.`)
+  try {
+    const id = await leadForEnquiry(event.params.id, event.data.data())
+    logger.info(id ? `Enquiry ${event.params.id} became lead ${id}.` : `Enquiry ${event.params.id} already had a lead.`)
+    await recordRun('enquiryToLead', true, id ? `Enquiry became lead ${id}.` : 'Enquiry already had a lead.')
+  } catch (e) {
+    await recordRun('enquiryToLead', false, `Enquiry ${event.params.id} could not become a lead.`, (e as Error).message)
+    throw e
+  }
 })
 
 export const marketingLeadAttribution = onDocumentCreated('enquiryAttribution/{id}', async (event) => {
@@ -113,8 +121,17 @@ export const marketingLeadAttribution = onDocumentCreated('enquiryAttribution/{i
   await attachAttribution(event.params.id, event.data.data())
 })
 
-/** 9:00 every morning, India time. */
-export const marketingLeadReminders = onSchedule({ schedule: '0 9 * * *', timeZone: 'Asia/Kolkata', retryCount: 0 }, async () => {
-  const n = await writeReminders()
-  logger.info(`Wrote ${n} lead reminders.`)
+/** 9:00 every morning, India time. Also makes the weekly and monthly reports when they are switched on (Phase 10). */
+export const marketingLeadReminders = onSchedule({ schedule: '0 9 * * *', timeZone: 'Asia/Kolkata', retryCount: 0, secrets: [claudeKey], timeoutSeconds: 300 }, async () => {
+  if (await jobOn('leadReminders')) {
+    try {
+      const n = await writeReminders()
+      logger.info(`Wrote ${n} lead reminders.`)
+      await recordRun('leadReminders', true, `${n} reminder${n === 1 ? '' : 's'} written.`)
+    } catch (e) {
+      await recordRun('leadReminders', false, 'Reminders not written.', (e as Error).message)
+    }
+  }
+  const { autoReports } = await import('./analytics.js')
+  await autoReports()
 })

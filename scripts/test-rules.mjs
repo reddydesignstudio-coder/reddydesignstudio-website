@@ -474,3 +474,18 @@ test('WhatsApp: contacts by the team only; conversations, templates and sending 
   await assertFails(updateDoc(doc(m, 'marketingWaBroadcasts', 'b1'), { title: 'x', updatedBy: 'marketing-uid', updatedAt: serverTimestamp() }))
   await assertFails(deleteDoc(doc(m, 'marketingWaBroadcasts', 'b1')))
 })
+
+test('Analytics and automation: job runs, report and automation settings are server-only', async () => {
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    await setDoc(doc(ctx.firestore(), 'marketingJobRuns', 'leadsPoll'), { ok: true, lastRunAt: 1 })
+    await setDoc(doc(ctx.firestore(), 'marketingReports', 'r1'), { title: 'Weekly', status: 'ready' })
+  })
+  await assertSucceeds(getDoc(doc(admin(), 'marketingJobRuns', 'leadsPoll')))
+  await assertFails(getDoc(doc(as('marketing-uid'), 'marketingJobRuns', 'leadsPoll')))
+  await assertFails(setDoc(doc(admin(), 'marketingJobRuns', 'leadsPoll'), { ok: false }))
+  await assertFails(setDoc(doc(admin(), 'marketingSettings', 'automation'), { metaGuard: false }))
+  await assertFails(setDoc(doc(admin(), 'marketingSettings', 'analytics'), { ga4PropertyId: '123456' }))
+  await assertSucceeds(getDoc(doc(as('viewer-uid'), 'marketingReports', 'r1')))
+  await assertFails(getDoc(doc(as('sales-uid'), 'marketingReports', 'r1')))
+  await assertFails(setDoc(doc(admin(), 'marketingReports', 'r2'), { title: 'Fake', status: 'ready' }))
+})

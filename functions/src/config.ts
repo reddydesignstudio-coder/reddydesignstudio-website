@@ -46,5 +46,4 @@ export const INTEGRATIONS = [
   { id: 'videoGeneration', label: 'Video generation (Kling)', phase: 8 },
   { id: 'voiceover', label: 'Voiceover (Sarvam)', phase: 8 },
   { id: 'googleAnalytics', label: 'Google Analytics 4', phase: 10 },
-  { id: 'googleDrive', label: 'Google Drive', phase: 10 },
 ] as const

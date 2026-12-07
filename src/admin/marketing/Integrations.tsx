@@ -20,7 +20,6 @@ const CATALOGUE: Omit<IntegrationStatus, 'status' | 'account' | 'lastTestedAt' |
   { id: 'videoGeneration', label: 'Video generation (Kling)', phase: 8 },
   { id: 'voiceover', label: 'Voiceover (Sarvam)', phase: 8 },
   { id: 'googleAnalytics', label: 'Google Analytics 4', phase: 10 },
-  { id: 'googleDrive', label: 'Google Drive', phase: 10 },
 ]
 
 export const BUDGET_FIELDS: { key: string; label: string; help?: string }[] = [
@@ -91,6 +90,8 @@ export default function Integrations() {
             ? await callServer<void, { ok: boolean; message: string }>('marketingKlingTest')
             : id === 'whatsapp'
               ? await callServer<void, { ok: boolean; message: string }>('marketingWaTest')
+              : id === 'googleAnalytics'
+              ? await callServer<void, { ok: boolean; message: string }>('marketingGa4Test')
             : id === 'voiceover'
               ? await callServer<void, { ok: boolean; message: string }>('marketingSarvamTest')
               : await callServer<{ id: string }, { ok: boolean; message: string }>('marketingTestIntegration', { id })
@@ -152,7 +153,7 @@ export default function Integrations() {
               </div>
               <div className="flex shrink-0 items-center gap-2">
                 <Badge tone={TONE[i.status]}>{LABEL[i.status]}</Badge>
-                {canTest && (i.phase <= 2 || ['claude', 'imageGeneration', 'videoGeneration', 'voiceover', 'whatsapp'].includes(i.id)) && (
+                {canTest && (i.phase <= 2 || ['claude', 'imageGeneration', 'videoGeneration', 'voiceover', 'whatsapp', 'googleAnalytics'].includes(i.id)) && (
                   <button type="button" className="a-btn" disabled={offline || testing === i.id} onClick={() => test(i.id)}>
                     {testing === i.id ? 'Testing…' : 'Test connection'}
                   </button>

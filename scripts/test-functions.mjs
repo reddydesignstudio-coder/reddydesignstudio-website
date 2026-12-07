@@ -64,7 +64,7 @@ test('signed-out callers and non-admins are refused', async () => {
 test('every integration starts as not connected', async () => {
   await signInAs('owner@example.com')
   const list = await call('marketingIntegrationStatus')
-  assert.equal(list.length, 11)
+  assert.equal(list.length, 10)
   assert.ok(list.every((i) => i.status === 'not_connected'))
 })
 

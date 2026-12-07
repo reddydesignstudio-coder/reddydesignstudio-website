@@ -17,7 +17,24 @@ Status words: **Complete** (built and tested), **Awaiting credentials**, **Await
 | Social content studio, content calendar | 7 | Complete and tested against simulated Meta and Claude APIs. **Awaiting credentials**: publishing needs Blaze, the server deployed and Meta publishing permissions; drafts and the calendar work now |
 | AI reel & video studio | 8 | Complete and tested against simulated Kling, Sarvam, Claude and Cloudinary, with real ffmpeg. **Needs paid API**: Blaze, the server deployed, and Kling and Sarvam keys in Secret Manager; scripts can be written and saved now |
 | WhatsApp manager | 9 | Complete and tested against a simulated WhatsApp Cloud API. **Awaiting credentials**: Blaze, the server deployed, the number on the WhatsApp Business Platform, a token with WhatsApp permissions and the webhook. Contacts and greeting drafts work now |
-| Campaign analytics, reports, automation centre | 10 | Planned |
+| Campaign analytics, reports, automation centre | 10 | Complete and tested against simulated Claude and Google Analytics APIs. **Awaiting credentials**: Blaze and the server deployed; Google Analytics needs the server account added as a Viewer (optional) |
+
+## 2026-12-07 — Phase 10: analytics, reports, automation centre
+
+- **Campaign analytics** (Advertising → Campaign analytics, every admin role): new leads per day, leads by source, the
+  funnel, won/lost, spending by service from the cost ledger, cost per Facebook/Instagram lead and per won lead, lifetime
+  results of each campaign from Meta Insights, content made and WhatsApp conversations, and website visits from Google
+  Analytics 4. Periods: last 7 days, this month, last month, last 3 months, this year (India time). CSV download.
+  A source that is not connected says so; nothing is estimated.
+- **Marketing reports** (Reports & setup → Marketing reports): Claude Haiku writes the headline, highlights, problems and
+  next steps from the figures only (about ₹0.50, confirmed first, inside the Claude limit); the tables are built straight
+  from the data. Save as PDF (browser print), Excel (CSV) or Markdown. Assistant drafts are listed here too.
+- **Automation centre** (admins): ten jobs with on/off switches and their last run. Safety jobs (enquiries become leads,
+  ad spending guard) always stay on. Weekly (Mondays) and monthly (1st) reports run at 9 am inside the existing daily job,
+  off until switched on. The AI rating and WhatsApp switches are the same ones as before, shown in one place.
+- **Google Drive dropped:** a server account has no storage space in a personal Google Drive, so saving reports there
+  would need a paid Workspace shared drive. PDF and Excel downloads cover the same need.
+- Tests: `analyticsCore.test.ts`, `scripts/test-analytics.mjs` (fake Claude and Google), new rule tests.
 
 ## 2026-12-07 — Phase 9: WhatsApp manager
 

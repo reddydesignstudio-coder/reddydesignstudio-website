@@ -197,3 +197,17 @@ npx firebase-tools functions:secrets:set SARVAM_API_KEY --project <website-proje
 - Putting the reel together runs ffmpeg inside a Cloud Function (2 GiB memory, up to 9 minutes) and costs only the
   normal Cloud Functions usage, which is well inside the free tier for a few reels a month.
 - Finished clips, voiceovers and reels are stored on Cloudinary (free plan: videos up to 100 MB each).
+
+### Google Analytics 4 (Phase 10, optional, free)
+
+The server reads Google Analytics with its own Google account, so no key or password is stored.
+
+1. After the functions are deployed, find the server account: Google Cloud console → IAM → the account named
+   `<project-number>-compute@developer.gserviceaccount.com` (the default compute service account used by the functions).
+2. In Google Analytics: Admin → Property access management → **+** → add that email as **Viewer**. Untick "Notify".
+3. In the Google Cloud console for the website project, enable the **Google Analytics Data API** (free).
+4. In the Admin Panel: Advertising → Campaign analytics → Website visits → enter the property ID (Admin → Property
+   details, a number such as 412345678) → **Save and test**. Figures appear only after the test passes.
+
+Reports are not saved to Google Drive: a server account has no storage in a personal Drive. Use **Save as PDF** or
+**Excel (CSV)** on each report instead.

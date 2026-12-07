@@ -14,6 +14,9 @@ const CampaignEditor = lazy(() => import('./ads/CampaignEditor'))
 const ImageStudio = lazy(() => import('./images/ImageStudio'))
 const WhatsAppPage = lazy(() => import('./whatsapp/WhatsAppPage'))
 const ReelStudio = lazy(() => import('./video/ReelStudio'))
+const AnalyticsPage = lazy(() => import('./analytics/AnalyticsPage'))
+const ReportsPage = lazy(() => import('./analytics/ReportsPage'))
+const AutomationPage = lazy(() => import('./analytics/AutomationPage'))
 const SocialPage = lazy(() => import('./social/SocialPage').then((m) => ({ default: m.SocialPage })))
 const CalendarPage = lazy(() => import('./social/SocialPage').then((m) => ({ default: m.CalendarPage })))
 
@@ -34,6 +37,9 @@ function ModulePage() {
   if (m.slug === 'whatsapp') return <WhatsAppPage />
   if (m.slug === 'social') return <SocialPage />
   if (m.slug === 'calendar') return <CalendarPage />
+  if (m.slug === 'analytics') return <AnalyticsPage />
+  if (m.slug === 'reports') return <ReportsPage />
+  if (m.slug === 'automation') return <AutomationPage />
   return <PlannedModule module={m} />
 }
 

@@ -344,7 +344,7 @@ function ReportsView() {
   return reports.length === 0 ? (
     <div className="rounded-3xl bg-white p-10 text-center ring-1 ring-black/[0.05]">
       <p className="font-medium">No reports yet.</p>
-      <p className="mt-1 text-sm text-stone">Ask: “Prepare this month's marketing report”. PDF and Excel exports arrive with Marketing reports (Phase 10).</p>
+      <p className="mt-1 text-sm text-stone">Ask: “Prepare this month's marketing report”. Saved reports also appear in Marketing reports, with PDF and Excel downloads.</p>
     </div>
   ) : (
     <ul className="grid gap-3 md:grid-cols-2">

@@ -56,7 +56,10 @@ Roles come from the optional `role` field on `admins/{uid}` (`super_admin`, `adm
 | `marketingImageUsage/{uid-hour}` | Images made per person per hour (limit 20) | none | Server only |
 | `marketingPosts/{id}` | Social posts: `title`, `caption`, `hashtags`, `platforms` (facebook, instagram), `imageUrl`, `imageId`, `ratio`, `kind`, `festival`, `scheduledFor`, `status` (draft, review, scheduled, publishing, published, failed), `approvedBy/At`, `results` (per-platform ids), `error`, `publishedAt` | `super_admin`, `admin`, `marketing`, `viewer` | Team: create/edit/delete while draft or review. Approval and publishing: server only (admins) |
 | `marketingCalendarEvents/{id}` | Studio events on the calendar: `title`, `date` (YYYY-MM-DD), `note` | `super_admin`, `admin`, `marketing`, `viewer` | `super_admin`, `admin`, `marketing` |
-| `marketingReports/{id}` | Reports and plans written by the assistant (`markdown`, `status: draft`) | Same as ideas | Server only |
+| `marketingReports/{id}` | Reports: assistant drafts (`status: draft`, `source: assistant`) and Phase 10 reports (`status: ready`, `source` manual or auto, `markdown`, `csv`, `narrative`, `metrics`, `costInr`, `periodId`, `from`, `to`) | Same as ideas | Server only |
+| `marketingJobRuns/{job}` | Last run of each automatic job: `lastRunAt`, `ok`, `summary`, `error`, `lastOkAt`, `lastErrorAt` | `super_admin`, `admin` | Server only |
+| `marketingSettings/automation` | On/off switches for `leadsPoll`, `leadReminders`, `scheduledPosts`, `weeklyReport`, `monthlyReport` | `super_admin`, `admin` | Server only (Automation centre) |
+| `marketingSettings/analytics` | `ga4PropertyId` | `super_admin`, `admin` | Server only |
 | `marketingSettings/assistant` | `autoQualify` (rate new leads automatically) | Every admin role | `super_admin`, `admin` |
 | `marketingAssistantUsage/{uid-hour}` | Messages per person per hour (rate limit) | Nobody | Server only |
 

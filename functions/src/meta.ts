@@ -16,6 +16,7 @@ import { audit } from './audit.js'
 import { loadBudgets, monthKeyIst } from './budget.js'
 import { findDuplicate, nextNumber } from './leads.js'
 import { leadCode } from './leadsCore.js'
+import { jobOn, recordRun } from './jobs.js'
 import {
   GRAPH_VERSION, LIVE_STATUSES, adPayload, adSetPayload, campaignPayload, canActivate, creativePayload, fromMinor, guardAction,
   leadFormPayload, leadFromMeta, parseInsights, validateSpec, type CampaignSpec, type MetaIds, type MetaLead,
@@ -224,8 +225,10 @@ export const marketingMetaGuard = onSchedule({ schedule: 'every 60 minutes', tim
   try {
     const r = await syncAll('system')
     logger.info('Meta guard', r)
+    await recordRun('metaGuard', true, 'Ad figures refreshed and spending checked against the monthly limit.')
   } catch (e) {
     logger.warn('Meta guard could not run', (e as Error).message)
+    await recordRun('metaGuard', false, 'Could not reach Meta.', (e as Error).message)
   }
 })
 
@@ -488,18 +491,25 @@ export const marketingMetaLeadsNow = onCall({ secrets }, async (request: Callabl
 
 /** Every 15 minutes: new Facebook and Instagram form leads into the CRM. */
 export const marketingMetaLeadsPoll = onSchedule({ schedule: 'every 15 minutes', timeZone: 'Asia/Kolkata', retryCount: 0, secrets }, async () => {
-  try {
-    const r = await pullLeads()
-    if (r.added) logger.info(`Added ${r.added} Meta leads.`)
-  } catch (e) {
-    logger.warn('Meta leads could not be fetched', (e as Error).message)
+  if (await jobOn('leadsPoll')) {
+    try {
+      const r = await pullLeads()
+      if (r.added) logger.info(`Added ${r.added} Meta leads.`)
+      await recordRun('leadsPoll', true, `${r.added} new lead${r.added === 1 ? '' : 's'} from ${r.forms} form${r.forms === 1 ? '' : 's'}.`)
+    } catch (e) {
+      logger.warn('Meta leads could not be fetched', (e as Error).message)
+      await recordRun('leadsPoll', false, 'Could not fetch form leads.', (e as Error).message)
+    }
   }
   // Phase 7: approved posts whose time has come are published here too (one scheduler job keeps within the free tier).
+  if (!(await jobOn('scheduledPosts'))) return
   try {
     const { publishDuePosts } = await import('./social.js')
     const n = await publishDuePosts()
     if (n) logger.info(`Published ${n} scheduled posts.`)
+    await recordRun('scheduledPosts', true, n ? `Published ${n} post${n === 1 ? '' : 's'}.` : 'No posts were due.')
   } catch (e) {
     logger.warn('Scheduled posts could not be published', (e as Error).message)
+    await recordRun('scheduledPosts', false, 'Posts could not be published.', (e as Error).message)
   }
 })

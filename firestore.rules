@@ -277,6 +277,11 @@ service cloud.firestore {
       allow read: if hasRole(['super_admin', 'admin', 'marketing', 'viewer']);
       allow write: if false;
     }
+    // Phase 10: last run of each automatic job. Written only by Cloud Functions.
+    match /marketingJobRuns/{job} {
+      allow read: if hasRole(['super_admin', 'admin']);
+      allow write: if false;
+    }
     // Phase 7: social posts. The team writes drafts and sends them for review. Approval, scheduling and
     // publishing (status scheduled, publishing, published, failed) happen only in Cloud Functions.
     function validPost(d) {
