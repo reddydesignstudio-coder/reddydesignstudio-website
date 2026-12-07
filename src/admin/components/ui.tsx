@@ -43,7 +43,7 @@ export function errorText(e: unknown): string {
 
 /* ---------- Confirm dialog ---------- */
 
-type ConfirmOpts = { title: string; body?: string; confirmLabel?: string; danger?: boolean }
+type ConfirmOpts = { title: string; body?: string; confirmLabel?: string; danger?: boolean; extra?: ReactNode }
 const ConfirmCtx = createContext<(o: ConfirmOpts) => Promise<boolean>>(async () => false)
 
 export function ConfirmProvider({ children }: { children: ReactNode }) {
@@ -70,9 +70,10 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
       {children}
       {opts && (
         <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
-          <div className="w-full max-w-md rounded-xl bg-white p-6 shadow-xl">
+          <div className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-xl bg-white p-6 shadow-xl">
             <h2 id="confirm-title" className="font-sans text-lg font-semibold">{opts.title}</h2>
-            {opts.body && <p className="mt-2 text-sm text-stone">{opts.body}</p>}
+            {opts.body && <p className="mt-2 whitespace-pre-line text-sm text-stone">{opts.body}</p>}
+            {opts.extra}
             <div className="mt-6 flex justify-end gap-2">
               <button type="button" className="a-btn" onClick={() => close(false)}>Cancel</button>
               <button ref={btn} type="button" className={opts.danger ? 'a-btn-danger' : 'a-btn-primary'} onClick={() => close(true)}>

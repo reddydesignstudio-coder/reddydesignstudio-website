@@ -11,7 +11,8 @@ import { loadBudgets, monthKeyIst, spentThisMonth } from './budget.js'
 import { secrets as metaSecrets, graph, loadIds } from './meta.js'
 import { klingAccountCosts, klingKey } from './reels.js'
 import { cleanAlertSettings, gmailAppPassword, notify, recordCredit } from './alerts.js'
-import { CREDITS, CREDIT_IDS, fromInr, klingPacks, levelFor, outOfCredit, round2, type CreditId, type Level } from './creditsCore.js'
+import { AREA_CREDIT, CREDITS, CREDIT_IDS, KLING_UNITS_PER_CLIP, SPEND_AREAS, fromInr, klingPacks, levelFor, outOfCredit, round2, spendCheck, type CreditId, type Level, type SpendArea } from './creditsCore.js'
+import { PROVIDERS } from './config.js'
 
 const db = () => getFirestore()
 const ADMINS = ['super_admin', 'admin'] as const
@@ -139,4 +140,36 @@ export const marketingCreditsTestAlert = onCall({ secrets: [gmailAppPassword] },
   const r = await notify('kling', 'low', 'This is a test alert. Nothing needs doing', {}, true)
   await audit('credits.testAlert', { email: r.emailError ?? 'ok', push: r.push.sent }, uid)
   return { emailOk: !r.emailError, emailError: r.emailError, pushSent: r.push.sent, pushError: r.push.error }
+})
+
+/**
+ * Before a paid action: the balance now, what this action uses, and what is left after it, for both the prepaid
+ * balance and this month's limit. Free (no provider calls): Claude and Sarvam use the last typed balance minus the
+ * ledger since, Gemini its monthly cap, Kling and Meta the last hourly reading.
+ */
+export const marketingSpendPreview = onCall(async (request) => {
+  await requireRole(request, ['super_admin', 'admin', 'marketing'])
+  const d = (request.data ?? {}) as { area?: unknown; costInr?: unknown; clips?: unknown }
+  const area = String(d.area) as SpendArea
+  if (!SPEND_AREAS.includes(area)) throw new HttpsError('invalid-argument', 'Unknown kind of spending.')
+  const costInr = Number(d.costInr)
+  if (!Number.isFinite(costInr) || costInr < 0 || costInr > 1_000_000) throw new HttpsError('invalid-argument', 'Cost must be a number.')
+  const clips = Math.min(50, Math.max(1, Math.round(Number(d.clips) || 1)))
+  const [budgets, month] = await Promise.all([loadBudgets(), spentThisMonth()])
+  const cap = Number(budgets[PROVIDERS[area].capField]) || 0
+  const id = AREA_CREDIT[area]
+  let balance: { remaining: number | null; checkedAt: number; note: string } | null = null
+  if (id) {
+    const doc = (await db().doc(`marketingCredits/${id}`).get()).data() ?? {}
+    const reading = doc.reading as Reading | undefined
+    const outAt = Number(doc.outAt) || 0
+    const stored = { remaining: typeof doc.remaining === 'number' ? doc.remaining : null, checkedAt: Number(doc.checkedAt) || 0, note: String(doc.note ?? '') }
+    if (outAt && doc.level === 'out') balance = stored
+    else if (id === 'gemini') balance = { remaining: cap > 0 ? round2(Math.max(0, cap - (month.images ?? 0))) : null, checkedAt: Date.now(), note: 'Monthly limit for image generation; resets on the 1st.' }
+    else if ((id === 'claude' || id === 'sarvam') && reading) {
+      balance = { remaining: round2(reading.amount - fromInr(id, await ledgerSince(CREDITS[id].ledger!, reading.at))), checkedAt: Date.now(), note: 'Estimated: the balance you entered minus what this app has spent since.' }
+    } else balance = stored
+  }
+  const units = area === 'video' ? Number((await db().doc('marketingSettings/video').get()).get('unitsPerClip')) : NaN
+  return spendCheck(area, costInr, clips, cap, month[area] ?? 0, balance, Number.isFinite(units) && units > 0 && units <= 100 ? units : KLING_UNITS_PER_CLIP)
 })

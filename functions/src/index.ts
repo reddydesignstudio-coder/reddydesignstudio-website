@@ -99,5 +99,5 @@ export {
   marketingAnalytics, marketingGa4SaveSettings, marketingGa4Test, marketingReportGenerate, marketingAutomationStatus, marketingAutomationSave,
 } from './analytics.js'
 
-export { marketingCreditsSetBalance, marketingCreditsCheck, marketingCreditsSettings, marketingCreditsTestAlert } from './credits.js'
+export { marketingCreditsSetBalance, marketingCreditsCheck, marketingCreditsSettings, marketingCreditsTestAlert, marketingSpendPreview } from './credits.js'
 export { marketingCreditAlert } from './alerts.js'

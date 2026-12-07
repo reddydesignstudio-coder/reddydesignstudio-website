@@ -4,11 +4,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useAuth } from '../../../context/AuthContext'
 import PostDesigner, { type DesignSource } from './PostDesigner'
-import { PageTitle, Spinner, errorText, useToast } from '../../components/ui'
+import { PageTitle, Spinner, errorText, useConfirm, useToast } from '../../components/ui'
 import { uploadImage, uploadsConfigured } from '../../../lib/images'
 import { serverMissing } from '../server'
 import { Glyph, ICON } from '../leads/look'
 import { ESTIMATE_INR, KINDS, RATIOS, TAGLINE, addToLibrary, api, listImages, type Generated, type Kind, type Ratio, type Size, type StudioImage } from './data'
+import CostCheck from '../credits/CostCheck'
 
 type LogoStyle = 'full' | 'white' | 'dark' | 'none'
 type Corner = 'left' | 'right'
@@ -131,7 +132,14 @@ function AiMaker({ onSaved }: { onSaved: () => void }) {
     return () => { live = false }
   }, [raw, brand])
 
+  const confirm = useConfirm()
   const make = async () => {
+    if (!(await confirm({
+      title: 'Make this image?',
+      body: `Gemini makes one ${size === '1K' ? 'standard' : 'high'} quality image. You can still throw it away afterwards, but the money is spent.`,
+      confirmLabel: `Make image · about ₹${ESTIMATE_INR[size]}`,
+      extra: <CostCheck area="images" costInr={ESTIMATE_INR[size]} what="one AI image" />,
+    }))) return
     setBusy('make')
     try {
       const r = await api.generate({ kind, idea, ratio, size, text: kind === 'festival' ? text : '', reference: ref ? { mimeType: ref.mimeType, data: ref.data } : null })

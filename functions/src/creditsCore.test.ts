@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { EXPIRY_WARN_DAYS, describe, fromInr, klingPacks, levelFor, outOfCredit, shouldAlert } from './creditsCore.js'
+import { EXPIRY_WARN_DAYS, costInBalanceUnit, describe, fromInr, klingPacks, levelFor, outOfCredit, shouldAlert, spendCheck } from './creditsCore.js'
 import { USD_TO_INR } from './assistantCore.js'
 
 test('levels: low at 20% or less, out at zero, unknown without a figure', () => {
@@ -58,4 +58,29 @@ test('messages are plain and use the right units', () => {
   assert.equal(describe('metaAds', { level: 'ok', remaining: 2820, total: 2820 }), 'Meta ads (prepaid funds): about ₹2,820 left (of ₹2,820)')
   assert.equal(describe('kling', { level: 'out', remaining: 0, total: 100 }), 'Kling video: used up. Top up to keep it working.')
   assert.equal(describe('sarvam', { level: 'unknown', remaining: null, total: null }), 'Sarvam voiceover: balance not known yet')
+})
+
+test('spendCheck: Claude balance in US$, monthly limit in ₹', () => {
+  const r = spendCheck('claude', 9.2, 1, 500, 100, { remaining: 36.4, checkedAt: 1, note: '' })
+  assert.equal(r.limit.leftInr, 400)
+  assert.equal(r.limit.afterInr, 390.8)
+  assert.equal(r.balance?.unit, 'USD')
+  assert.equal(r.balance?.cost, 0.1)
+  assert.equal(r.balance?.after, 36.3)
+  assert.equal(r.balance?.enough, true)
+})
+
+test('spendCheck: Kling counts units per clip and flags too little', () => {
+  const r = spendCheck('video', 120, 3, 2000, 0, { remaining: 10, checkedAt: 1, note: '' })
+  assert.equal(r.balance?.cost, 12)
+  assert.equal(r.balance?.after, -2)
+  assert.equal(r.balance?.enough, false)
+  assert.equal(r.limit.enough, true)
+})
+
+test('spendCheck: WhatsApp has only the monthly limit; unknown balance stays null', () => {
+  assert.equal(spendCheck('whatsapp', 1.1, 1, 200, 199.5, null).balance, null)
+  assert.equal(spendCheck('whatsapp', 1.1, 1, 200, 199.5, null).limit.enough, false)
+  assert.equal(spendCheck('voice', 3, 1, 100, 0, { remaining: null, checkedAt: 0, note: '' }).balance, null)
+  assert.equal(costInBalanceUnit('voice', 3, 1), 3)
 })
