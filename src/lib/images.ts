@@ -5,6 +5,9 @@ const PRESET = import.meta.env.VITE_CLOUDINARY_UPLOAD_PRESET
 
 export const uploadsConfigured = Boolean(CLOUD && PRESET)
 
+/** The public Cloudinary account name and unsigned preset (both already in the site's code). */
+export const cloudinarySettings = () => ({ cloud: String(CLOUD ?? ''), preset: String(PRESET ?? '') })
+
 const isCloudinary = (src: string) => /res\.cloudinary\.com\/.+\/image\/upload\//.test(src)
 
 const WM_SIZE = { small: 0.18, medium: 0.24, large: 0.3 }

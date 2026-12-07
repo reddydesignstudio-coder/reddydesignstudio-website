@@ -336,6 +336,33 @@ service cloud.firestore {
         && (!('fromId' in request.resource.data) || request.resource.data.fromId is string);
       allow update, delete: if false;
     }
+    // Phase 8: AI reels. The team writes the script (scenes, voice choice, caption, music). Clips, voiceover, the finished
+    // video, costs and status are written only by Cloud Functions, after a person presses a paid button and confirms the price.
+    function validReelScript(d) {
+      return d.title is string && d.title.size() <= 120
+        && d.brief is string && d.brief.size() <= 1200
+        && d.language in ['en-IN', 'te-IN', 'hi-IN']
+        && d.speaker in ['shubh', 'aditya', 'rahul', 'priya', 'ritu', 'kavya']
+        && d.scenes is list && d.scenes.size() <= 6
+        && d.caption is string && d.caption.size() <= 2200
+        && d.hashtags is list && d.hashtags.size() <= 30
+        && d.musicUrl is string && d.musicUrl.size() < 500
+        && (d.musicUrl == '' || d.musicUrl.matches('^https://res[.]cloudinary[.]com/[A-Za-z0-9_-]+/video/upload/.+'))
+        && d.updatedBy == request.auth.uid && d.updatedAt == request.time;
+    }
+    match /marketingReels/{id} {
+      allow read: if hasRole(['super_admin', 'admin', 'marketing', 'viewer']);
+      allow create: if hasRole(['super_admin', 'admin', 'marketing'])
+        && request.resource.data.keys().hasOnly(['title', 'brief', 'language', 'speaker', 'scenes', 'caption', 'hashtags', 'musicUrl',
+            'status', 'uid', 'createdAt', 'updatedBy', 'updatedAt'])
+        && validReelScript(request.resource.data) && request.resource.data.status == 'draft'
+        && request.resource.data.uid == request.auth.uid && request.resource.data.createdAt == request.time;
+      allow update: if hasRole(['super_admin', 'admin', 'marketing']) && resource.data.status != 'assembling'
+        && validReelScript(request.resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title', 'brief', 'language', 'speaker', 'scenes', 'caption',
+            'hashtags', 'musicUrl', 'updatedBy', 'updatedAt']);
+      allow delete: if hasRole(['super_admin', 'admin', 'marketing']) && resource.data.get('busy', false) != true;
+    }
     // Anything else is closed.
     match /{document=**} {
       allow read, write: if false;
