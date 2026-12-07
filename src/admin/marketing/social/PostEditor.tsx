@@ -9,6 +9,7 @@ import { Glyph, ICON } from '../leads/look'
 import { KINDS, type StudioImage } from '../images/data'
 import { EDITABLE, STATUS, api, deletePost, savePost, type Platform, type PostDraft, type SocialPost } from './data'
 import CostCheck from '../credits/CostCheck'
+import { nextBestTimes, whenText } from './bestTimes'
 
 const IG = 'M7 3h10a4 4 0 0 1 4 4v10a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V7a4 4 0 0 1 4-4Zm5 5a4 4 0 1 0 0 8 4 4 0 0 0 0-8Zm5.5-1.5h.01'
 const FB = 'M14 8h3V4h-3a4 4 0 0 0-4 4v3H7v4h3v6h4v-6h3l1-4h-4V8Z'
@@ -53,9 +54,9 @@ export default function PostEditor({ post, initial, images, onClose, onSaved }: 
     return p
   }
 
-  const save = async (next: 'draft' | 'review', quiet = false) => {
+  const save = async (next: 'draft' | 'review', quiet = false, over: Partial<PostDraft> = {}) => {
     if (!user) return null
-    const newId = await savePost(id, { ...draft(), status: next }, user.uid)
+    const newId = await savePost(id, { ...draft(), ...over, status: next }, user.uid)
     setId(newId)
     if (!quiet) { toast(next === 'review' ? 'Sent for approval.' : 'Draft saved.'); onSaved() }
     return newId
@@ -66,21 +67,36 @@ export default function PostEditor({ post, initial, images, onClose, onSaved }: 
     try { await fn() } catch (e) { toast(serverMissing(e) ? 'The marketing server is not deployed yet, so posts cannot be approved or published.' : errorText(e), 'error') } finally { setBusy(null) }
   }
 
-  const approve = (now: boolean) => run(now ? 'now' : 'approve', async () => {
-    const p = problems(now)
+  // "Post" first asks when: the recommended time (the content plan's slot, or the next best slot from the study),
+  // now, or another time. Then it asks once more before anything is approved.
+  const planned = Boolean(post?.planItemId && post.scheduledFor && post.scheduledFor > Date.now() + 5 * 60_000)
+  const best = useMemo(() => nextBestTimes(reel ? 'reel' : 'photo', Date.now()), [reel])
+  const recommended = planned ? { at: post!.scheduledFor!, label: 'From your content plan' } : best[0]
+  const [choosing, setChoosing] = useState(false)
+  const [pick, setPick] = useState<'best' | 'now' | 'other'>('best')
+  const [other, setOther] = useState<number | null>(null)
+
+  const approve = (now: boolean, at: number | null = d.scheduledFor) => run(now ? 'now' : 'approve', async () => {
+    const p = problems(now).filter((x) => now || !/date and time|has passed/.test(x))
+    if (!now && !at) p.push('Choose a date and time.')
+    if (!now && at && at < Date.now()) p.push('The chosen time has passed.')
     if (p.length) { toast(p.join(' '), 'error'); return }
     const where = d.platforms.map((x) => (x === 'facebook' ? 'your Facebook Page' : 'Instagram @reddydesignstudio')).join(' and ')
     if (!(await confirm({
       title: now ? 'Publish this post now?' : 'Approve and schedule this post?',
-      body: now ? `It will be posted publicly to ${where} straight away.` : `It will be posted publicly to ${where} on ${new Date(d.scheduledFor!).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}. You can take it back to draft before then.`,
+      body: now ? `It will be posted publicly to ${where} straight away.` : `It will be posted publicly to ${where} on ${whenText(at!)}. You can take it back to draft before then.`,
       confirmLabel: now ? 'Publish now' : 'Approve',
     }))) return
-    const pid = await save('review', true)
+    const pid = await save('review', true, now ? {} : { scheduledFor: at })
     if (!pid) return
     const r = await api.approve(pid, now)
     toast(r.status === 'published' ? 'Published.' : 'Approved and scheduled.')
-    onSaved(); onClose()
+    setChoosing(false); onSaved(); onClose()
   })
+  const postChosen = () => {
+    if (pick === 'now') return approve(true)
+    return approve(false, pick === 'best' ? recommended?.at ?? null : other)
+  }
 
   const writeCaption = () => run('ai', async () => {
     const img = pickable.find((i) => i.id === d.imageId)
@@ -174,6 +190,11 @@ export default function PostEditor({ post, initial, images, onClose, onSaved }: 
                 <label htmlFor="post-when" className="mb-1 block text-sm font-semibold text-ink">When</label>
                 <input id="post-when" type="datetime-local" className="a-input sm:max-w-xs" value={toLocalInput(d.scheduledFor)}
                   onChange={(e) => setD({ ...d, scheduledFor: e.target.value ? new Date(e.target.value).getTime() : null })} />
+                {recommended && d.scheduledFor !== recommended.at && (
+                  <button type="button" className="mt-1 block text-xs font-medium text-emerald-700 underline" onClick={() => setD({ ...d, scheduledFor: recommended.at })}>
+                    Use the recommended time: {whenText(recommended.at)}
+                  </button>
+                )}
               </div>
             </fieldset>
           </div>
@@ -197,13 +218,52 @@ export default function PostEditor({ post, initial, images, onClose, onSaved }: 
         </div>
 
         <div className="sticky bottom-0 flex flex-wrap items-center justify-end gap-2 border-t border-black/5 bg-[#f6f3ee]/95 px-5 py-3 backdrop-blur">
+          {choosing && (
+            <div className="max-h-[70vh] w-full overflow-y-auto" role="group" aria-labelledby="post-when-title">
+              <div className="mb-3 flex items-center justify-between gap-2">
+                <h3 id="post-when-title" className="font-semibold text-ink">When should it go out?</h3>
+                <button type="button" className="text-sm text-stone hover:text-ink" onClick={() => setChoosing(false)}>Cancel</button>
+              </div>
+              <div className="grid grid-cols-1 gap-2 md:grid-cols-3">
+                {recommended && (
+                  <label className={`cursor-pointer rounded-2xl p-3 ring-2 transition ${pick === 'best' ? 'bg-emerald-50 ring-emerald-500' : 'ring-black/10 hover:bg-neutral-50'}`}>
+                    <input type="radio" name="post-when-pick" className="sr-only" checked={pick === 'best'} onChange={() => setPick('best')} />
+                    <span className="mb-1 inline-block rounded-full bg-emerald-600 px-2 py-0.5 text-[0.68rem] font-semibold text-white">Recommended</span>
+                    <span className="block text-base font-semibold text-ink">{whenText(recommended.at)}</span>
+                    <span className="block text-xs text-stone">{recommended.label} · best time to reach new people in Hyderabad</span>
+                  </label>
+                )}
+                <label className={`cursor-pointer rounded-2xl p-3 ring-2 transition ${pick === 'now' ? 'bg-sky-50 ring-sky-500' : 'ring-black/10 hover:bg-neutral-50'}`}>
+                  <input type="radio" name="post-when-pick" className="sr-only" checked={pick === 'now'} onChange={() => setPick('now')} />
+                  <span className="block text-base font-semibold text-ink">Post now</span>
+                  <span className="block text-xs text-stone">Goes out straight away{reel ? '. Reels can take a few minutes' : ''}.</span>
+                </label>
+                <label className={`cursor-pointer rounded-2xl p-3 ring-2 transition ${pick === 'other' ? 'bg-violet-50 ring-violet-500' : 'ring-black/10 hover:bg-neutral-50'}`}>
+                  <input type="radio" name="post-when-pick" className="sr-only" checked={pick === 'other'} onChange={() => setPick('other')} />
+                  <span className="block text-base font-semibold text-ink">Pick another time</span>
+                  <input type="datetime-local" aria-label="Another date and time" className="a-input mt-1 w-full min-w-0" value={toLocalInput(other)}
+                    onFocus={() => setPick('other')} onChange={(e) => setOther(e.target.value ? new Date(e.target.value).getTime() : null)} />
+                </label>
+              </div>
+              {best.length > 1 && !planned && (
+                <p className="mt-2 text-xs text-stone">Other good times: {best.slice(1).map((b, i) => (
+                  <button key={b.at} type="button" className="font-medium text-violet-700 underline" onClick={() => { setPick('other'); setOther(b.at) }}>{whenText(b.at)}{i < best.length - 2 ? ', ' : ''}</button>
+                ))}</p>
+              )}
+              <div className="mt-3 flex justify-end">
+                <button type="button" className="a-btn-primary" disabled={busy !== null || (pick === 'other' && !other)} onClick={postChosen}>
+                  {busy === 'now' ? 'Publishing…' : busy === 'approve' ? 'Approving…' : pick === 'now' ? 'Publish now' : 'Approve & schedule'}
+                </button>
+              </div>
+            </div>
+          )}
+          {!choosing && (<>
           {editable && id && <button type="button" className="mr-auto text-sm text-stone hover:text-red-700 hover:underline" disabled={busy !== null} onClick={remove}>Delete</button>}
           {editable && (
             <>
               <button type="button" className="a-btn" disabled={busy !== null} onClick={() => run('save', async () => { await save(d.status === 'review' ? 'review' : 'draft') })}>Save</button>
               {!admin && <button type="button" className="a-btn-primary" disabled={busy !== null} onClick={() => run('review', async () => { const p = problems(false); if (p.length) { toast(p.join(' '), 'error'); return } await save('review'); onClose() })}>Send for approval</button>}
-              {admin && <button type="button" className="a-btn" disabled={busy !== null} onClick={() => approve(true)}>{busy === 'now' ? 'Publishing…' : 'Publish now'}</button>}
-              {admin && <button type="button" className="a-btn-primary" disabled={busy !== null} onClick={() => approve(false)}><Glyph d={ICON.check} className="h-4 w-4" /> {busy === 'approve' ? 'Approving…' : 'Approve & schedule'}</button>}
+              {admin && <button type="button" className="a-btn-primary" disabled={busy !== null} onClick={() => { setPick(recommended ? 'best' : 'other'); setOther(d.scheduledFor && d.scheduledFor > Date.now() ? d.scheduledFor : null); setChoosing(true) }}><Glyph d={ICON.check} className="h-4 w-4" /> Post…</button>}
             </>
           )}
           {(status === 'scheduled' || status === 'failed') && (
@@ -212,6 +272,7 @@ export default function PostEditor({ post, initial, images, onClose, onSaved }: 
           {status === 'failed' && admin && (
             <button type="button" className="a-btn-primary" disabled={busy !== null} onClick={() => run('retry', async () => { await api.approve(post!.id, true); toast('Published.'); onSaved(); onClose() })}>Try publishing again</button>
           )}
+          </>)}
         </div>
       </div>
     </div>
