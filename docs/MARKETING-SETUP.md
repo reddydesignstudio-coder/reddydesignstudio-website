@@ -236,3 +236,18 @@ to top up, what to buy and which login the account uses. Nothing is ever bought 
    set as the GitHub Actions variable `VITE_FCM_VAPID_KEY`.
 2. On the phone, open the Admin Panel, go to Credits & alerts and press **Turn on notifications on this device**.
    On iPhone, first add the Admin Panel to the Home Screen (Share → Add to Home Screen) and open it from there.
+
+### AI presenter (Kling Avatar + Sarvam)
+
+Admin → AI reel studio → **AI presenter**. Uses the same `KLING_API_KEY` and `SARVAM_API_KEY`; nothing new to set up.
+
+1. Make a portrait in the Image studio (kind **AI presenter**, 9:16, about ₹6). Use an invented person, not a real one
+   unless they have agreed in writing.
+2. Save a presenter: name, photo, voice, usual language (free).
+3. Write a script of up to about a minute and press **Make talking video**. The confirm step shows the Kling and Sarvam
+   balances, this video's cost and what is left after it.
+
+- Cost: Kling Avatar 0.4 units a second at 720p (0.8 at 1080p), recorded at ₹9.20 a unit (override with
+  `marketingSettings/video.inrPerUnit`). A 30 second video is about 12 units, ≈ ₹110, plus about ₹1.50 of voice.
+- Four talking videos per person per day. If Kling fails, the video is not charged; only the voice is.
+- Every video gets an "AI presenter" badge on screen. Keep "AI presenter" in the caption when posting.

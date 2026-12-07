@@ -4,7 +4,7 @@ import { addDoc, collection, getDocs, limit, orderBy, query, serverTimestamp } f
 import { getDb } from '../../../lib/firebase'
 import { callServer } from '../server'
 
-export type Kind = 'exterior' | 'interior' | 'landscape' | 'furniture' | 'festival' | 'other'
+export type Kind = 'exterior' | 'interior' | 'landscape' | 'furniture' | 'festival' | 'presenter' | 'other'
 export type Ratio = '1:1' | '4:5' | '9:16' | '16:9'
 export type Size = '1K' | '2K'
 export type ImageStatus = 'new' | 'saved' | 'discarded' | 'failed'
@@ -31,6 +31,8 @@ export const KINDS: { id: Kind; label: string; cls: string; d: string; ideas: st
     ideas: ['Custom walnut dining table for eight with cane chairs', 'Floating TV unit in fluted oak with hidden lighting'] },
   { id: 'festival', label: 'Festival', cls: 'from-rose-500 to-amber-500', d: 'M12 3c2 3 2 5 0 7-2-2-2-4 0-7Zm-7 18h14M7 21v-5a5 5 0 0 1 10 0v5',
     ideas: ['Sankranti morning: kites over a courtyard home, rangoli at the entrance', 'Diwali evening: diyas along the steps of a contemporary villa'] },
+  { id: 'presenter', label: 'AI presenter', cls: 'from-violet-500 to-purple-700', d: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7 9a7 7 0 0 1 14 0',
+    ideas: ['A friendly Indian woman in her early 30s, smart casual linen blazer, warm smile, soft studio light', 'A calm Indian man in his late 30s, light kurta, friendly and confident, softly blurred living room behind'] },
   { id: 'other', label: 'Other', cls: 'from-stone-500 to-stone-700', d: 'M12 3v4m0 10v4M3 12h4m10 0h4M6 6l2.5 2.5m7 7L18 18M6 18l2.5-2.5m7-7L18 6',
     ideas: ['Architect sketching on a drafting table with material samples'] },
 ]

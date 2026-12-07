@@ -149,12 +149,13 @@ export const marketingCreditsTestAlert = onCall({ secrets: [gmailAppPassword] },
  */
 export const marketingSpendPreview = onCall(async (request) => {
   await requireRole(request, ['super_admin', 'admin', 'marketing'])
-  const d = (request.data ?? {}) as { area?: unknown; costInr?: unknown; clips?: unknown }
+  const d = (request.data ?? {}) as { area?: unknown; costInr?: unknown; clips?: unknown; units?: unknown }
   const area = String(d.area) as SpendArea
   if (!SPEND_AREAS.includes(area)) throw new HttpsError('invalid-argument', 'Unknown kind of spending.')
   const costInr = Number(d.costInr)
   if (!Number.isFinite(costInr) || costInr < 0 || costInr > 1_000_000) throw new HttpsError('invalid-argument', 'Cost must be a number.')
   const clips = Math.min(50, Math.max(1, Math.round(Number(d.clips) || 1)))
+  const units = Number(d.units) > 0 && Number(d.units) <= 1000 ? Number(d.units) : null
   const [budgets, month] = await Promise.all([loadBudgets(), spentThisMonth()])
   const cap = Number(budgets[PROVIDERS[area].capField]) || 0
   const id = AREA_CREDIT[area]
@@ -170,6 +171,6 @@ export const marketingSpendPreview = onCall(async (request) => {
       balance = { remaining: round2(reading.amount - fromInr(id, await ledgerSince(CREDITS[id].ledger!, reading.at))), checkedAt: Date.now(), note: 'Estimated: the balance you entered minus what this app has spent since.' }
     } else balance = stored
   }
-  const units = area === 'video' ? Number((await db().doc('marketingSettings/video').get()).get('unitsPerClip')) : NaN
-  return spendCheck(area, costInr, clips, cap, month[area] ?? 0, balance, Number.isFinite(units) && units > 0 && units <= 100 ? units : KLING_UNITS_PER_CLIP)
+  const perClip = area === 'video' ? Number((await db().doc('marketingSettings/video').get()).get('unitsPerClip')) : NaN
+  return spendCheck(area, costInr, clips, cap, month[area] ?? 0, balance, Number.isFinite(perClip) && perClip > 0 && perClip <= 100 ? perClip : KLING_UNITS_PER_CLIP, units)
 })

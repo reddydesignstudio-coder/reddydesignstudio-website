@@ -464,6 +464,29 @@ test('clip library: server-made only; the team can rename, admins can remove fin
   await assertSucceeds(deleteDoc(doc(admin(), 'marketingClips', 'c1')))
 })
 
+test('AI presenter: presenters and talking videos are server-only; admins remove finished videos', async () => {
+  const m = as('marketing-uid')
+  const talk = { status: 'done', title: 'Studio intro', url: 'https://res.cloudinary.com/prds/video/upload/v1/t.mp4', costInr: 111.6 }
+  await assertFails(setDoc(doc(m, 'marketingPresenters', 'p0'), { name: 'Priya', imageUrl: 'https://res.cloudinary.com/prds/image/upload/p.png' }))
+  await assertFails(setDoc(doc(m, 'marketingTalks', 't0'), talk))
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    await setDoc(doc(ctx.firestore(), 'marketingPresenters', 'p1'), { name: 'Priya' })
+    await setDoc(doc(ctx.firestore(), 'marketingTalks', 't1'), talk)
+    await setDoc(doc(ctx.firestore(), 'marketingTalks', 't2'), { ...talk, status: 'running' })
+  })
+  await assertSucceeds(getDoc(doc(as('viewer-uid'), 'marketingPresenters', 'p1')))
+  await assertSucceeds(getDoc(doc(as('viewer-uid'), 'marketingTalks', 't1')))
+  await assertFails(getDoc(doc(as('sales-uid'), 'marketingTalks', 't1')))
+  await assertFails(updateDoc(doc(m, 'marketingTalks', 't1'), { costInr: 0 }))
+  await assertFails(updateDoc(doc(m, 'marketingPresenters', 'p1'), { name: 'X' }))
+  await assertFails(deleteDoc(doc(m, 'marketingTalks', 't1')))
+  await assertFails(deleteDoc(doc(admin(), 'marketingTalks', 't2')), 'a video still being made cannot be removed')
+  await assertSucceeds(deleteDoc(doc(admin(), 'marketingTalks', 't1')))
+  // The team can save its own presenter portrait to the image library.
+  await assertSucceeds(setDoc(doc(m, 'marketingImages', 'pp1'), { source: 'upload', kind: 'presenter', idea: 'Presenter', ratio: '9:16', status: 'saved',
+    url: 'https://res.cloudinary.com/prds/image/upload/v1/p.png', branded: false, costInr: 0, uid: 'marketing-uid', createdAt: serverTimestamp() }))
+})
+
 test('credit alerts: balances and alerts are server-only; admins register their own push token', async () => {
   await env.withSecurityRulesDisabled(async (ctx) => {
     await setDoc(doc(ctx.firestore(), 'marketingCredits', 'kling'), { level: 'low', remaining: 10 })

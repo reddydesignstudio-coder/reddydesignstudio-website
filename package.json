@@ -10,7 +10,7 @@
     "typecheck": "tsc -b",
     "preview": "vite preview",
     "test:rules": "npx -y firebase-tools@14 emulators:exec --project demo-prds-rules --only firestore \"node --test scripts/test-rules.mjs\"",
-    "test:functions": "npm --prefix functions run build && node scripts/prepare-functions-env.mjs && npx -y firebase-tools@14 emulators:exec --project demo-prds-functions --only auth,firestore,functions \"node --test --test-concurrency=1 scripts/test-functions.mjs scripts/test-meta.mjs scripts/test-assistant.mjs scripts/test-images.mjs scripts/test-social.mjs scripts/test-reels.mjs scripts/test-whatsapp.mjs scripts/test-analytics.mjs scripts/test-credits.mjs\""
+    "test:functions": "npm --prefix functions run build && node scripts/prepare-functions-env.mjs && npx -y firebase-tools@14 emulators:exec --project demo-prds-functions --only auth,firestore,functions \"node --test --test-concurrency=1 scripts/test-functions.mjs scripts/test-meta.mjs scripts/test-assistant.mjs scripts/test-images.mjs scripts/test-social.mjs scripts/test-reels.mjs scripts/test-presenter.mjs scripts/test-whatsapp.mjs scripts/test-analytics.mjs scripts/test-credits.mjs\""
   },
   "dependencies": {
     "@fontsource-variable/jost": "^5.3.0",
