@@ -14,6 +14,8 @@ import { getFirestore, FieldValue, Timestamp } from 'firebase-admin/firestore'
 import { onCall, HttpsError } from 'firebase-functions/https'
 import { defineSecret } from 'firebase-functions/params'
 import { requireRole } from './roles.js'
+import { markOut } from './alerts.js'
+import { outOfCredit } from './creditsCore.js'
 import { audit } from './audit.js'
 import { reserveSpend, settleSpend } from './budget.js'
 import type { Role } from './config.js'
@@ -26,8 +28,8 @@ import {
 } from './reelsCore.js'
 
 /** Kling's single API key ("api-key-kling-…"), sent as a Bearer token. It replaced the old Access Key + Secret Key pair. */
-const klingKey = defineSecret('KLING_API_KEY')
-const sarvamKey = defineSecret('SARVAM_API_KEY')
+export const klingKey = defineSecret('KLING_API_KEY')
+export const sarvamKey = defineSecret('SARVAM_API_KEY')
 const TEAM: Role[] = ['super_admin', 'admin', 'marketing']
 const db = () => getFirestore()
 const run = promisify(execFile)
@@ -129,6 +131,7 @@ async function startPaidClip(uid: string, cfg: VideoSettings, scene: Scene, purp
   const taskId = String((r.json.data as { task_id?: unknown } | undefined)?.task_id ?? '')
   if (problem || !taskId) {
     await settleSpend(reservation.id, null)
+    if (outOfCredit('kling', r.status, r.json)) await markOut('kling', problem ?? 'Kling has no units left.')
     throw new HttpsError('failed-precondition', problem ?? 'Kling did not start the clip.')
   }
   return { taskId, path: req.path, reservationId: reservation.id }
@@ -380,6 +383,10 @@ export const marketingReelVoice = onCall({ secrets: [sarvamKey], timeoutSeconds:
   if (!audio) {
     await settleSpend(reservation.id, null)
     if (res.status === 401 || res.status === 403) throw new HttpsError('failed-precondition', 'The Sarvam key was refused. A super admin should check it in Secret Manager.')
+    if (outOfCredit('sarvam', res.status, j)) {
+      await markOut('sarvam', 'Sarvam says no credits are left.')
+      throw new HttpsError('resource-exhausted', 'Sarvam credits are used up. The owner has been emailed; top up in the Sarvam dashboard, then try again.')
+    }
     if (res.status === 429) throw new HttpsError('resource-exhausted', 'Sarvam is busy or out of credits. Try again later.')
     throw new HttpsError('unavailable', `Sarvam could not read the voiceover (${res.status}${j.error?.message ? `: ${j.error.message.slice(0, 150)}` : ''}).`)
   }
@@ -468,6 +475,13 @@ export const marketingReelAssemble = onCall({ timeoutSeconds: 540, memory: '2GiB
     await rm(dir, { recursive: true, force: true })
   }
 })
+
+/** Kling's free resource-pack query (QPS ≤ 1), used by the hourly credit check. */
+export async function klingAccountCosts(): Promise<{ status: number; json: Record<string, unknown> }> {
+  const cfg = await settings()
+  const now = Date.now()
+  return kling(cfg, 'GET', `account/costs?start_time=${now - 365 * 86400000}&end_time=${now}`)
+}
 
 // ---------- Connection tests ----------
 

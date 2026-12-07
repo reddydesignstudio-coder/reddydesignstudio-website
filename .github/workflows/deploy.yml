@@ -31,6 +31,7 @@ jobs:
       VITE_CLOUDINARY_CLOUD_NAME: ${{ vars.VITE_CLOUDINARY_CLOUD_NAME }}
       VITE_CLOUDINARY_UPLOAD_PRESET: ${{ vars.VITE_CLOUDINARY_UPLOAD_PRESET }}
       VITE_SITE_URL: ${{ vars.VITE_SITE_URL || 'https://reddydesignstudio.com' }}
+      VITE_FCM_VAPID_KEY: ${{ vars.VITE_FCM_VAPID_KEY }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

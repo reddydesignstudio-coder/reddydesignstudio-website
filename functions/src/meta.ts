@@ -9,6 +9,7 @@ import { createHmac } from 'node:crypto'
 import { getFirestore, FieldValue } from 'firebase-admin/firestore'
 import { onCall, HttpsError, type CallableRequest } from 'firebase-functions/https'
 import { onSchedule } from 'firebase-functions/scheduler'
+import { klingKey } from './reels.js'
 import { defineSecret } from 'firebase-functions/params'
 import { logger } from 'firebase-functions'
 import { requireRole } from './roles.js'
@@ -221,7 +222,7 @@ export const marketingMetaSync = onCall({ secrets }, async (request) => {
 })
 
 /** Every hour: fresh spend figures and the budget guard. */
-export const marketingMetaGuard = onSchedule({ schedule: 'every 60 minutes', timeZone: 'Asia/Kolkata', retryCount: 0, secrets }, async () => {
+export const marketingMetaGuard = onSchedule({ schedule: 'every 60 minutes', timeZone: 'Asia/Kolkata', retryCount: 0, secrets: [...secrets, klingKey], timeoutSeconds: 300 }, async () => {
   try {
     const r = await syncAll('system')
     logger.info('Meta guard', r)
@@ -229,6 +230,15 @@ export const marketingMetaGuard = onSchedule({ schedule: 'every 60 minutes', tim
   } catch (e) {
     logger.warn('Meta guard could not run', (e as Error).message)
     await recordRun('metaGuard', false, 'Could not reach Meta.', (e as Error).message)
+  }
+  // Credit alerts ride on this hourly run, so no extra scheduler job is needed (the free tier allows three).
+  try {
+    const { checkCredits } = await import('./credits.js')
+    const r = await checkCredits()
+    const failed = Object.entries(r).filter(([, v]) => v !== 'checked')
+    await recordRun('creditAlerts', failed.length === 0, failed.length ? `${failed.length} balance(s) could not be read.` : 'All balances checked.', failed.map(([k, v]) => `${k}: ${v}`).join('; ') || null)
+  } catch (e) {
+    await recordRun('creditAlerts', false, 'Balances not checked.', (e as Error).message)
   }
 })
 
