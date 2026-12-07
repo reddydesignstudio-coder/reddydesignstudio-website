@@ -174,13 +174,12 @@ npx firebase-tools functions:secrets:set WHATSAPP_VERIFY_TOKEN --project <websit
 ### Kling video clips and Sarvam voiceover (Phase 8)
 
 1. **Kling:** on the Kling AI developer platform (app.klingai.com/global/dev), buy a small **prepaid** resource pack
-   (no auto top-up) and create an API key pair (Access Key + Secret Key).
+   (no auto top-up) and create one API key (it starts with `api-key-kling-`). Leave the IP allowlist off.
 2. **Sarvam:** on dashboard.sarvam.ai, add prepaid credits and create an API subscription key.
-3. Store all three yourself (paste each only at the terminal prompt):
+3. Store both yourself (paste each only at the terminal prompt):
 
 ```bash
-npx firebase-tools functions:secrets:set KLING_ACCESS_KEY --project <website-project-id>
-npx firebase-tools functions:secrets:set KLING_SECRET_KEY --project <website-project-id>
+npx firebase-tools functions:secrets:set KLING_API_KEY --project <website-project-id>
 npx firebase-tools functions:secrets:set SARVAM_API_KEY --project <website-project-id>
 ```
 

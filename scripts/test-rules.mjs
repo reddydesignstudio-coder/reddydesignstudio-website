@@ -445,6 +445,25 @@ test('reels: the team writes the script; clips, voice, video, cost and status ar
   await assertSucceeds(deleteDoc(doc(m, 'marketingReels', 'r1')))
 })
 
+test('clip library: server-made only; the team can rename, admins can remove finished clips', async () => {
+  const m = as('marketing-uid')
+  const clip = { status: 'done', label: 'Teak living room', url: 'https://res.cloudinary.com/prds/video/upload/v1/c.mp4', visual: 'Teak living room', imageUrl: '', costInr: 40, source: 'library' }
+  await assertFails(setDoc(doc(m, 'marketingClips', 'c0'), clip))
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    await setDoc(doc(ctx.firestore(), 'marketingClips', 'c1'), clip)
+    await setDoc(doc(ctx.firestore(), 'marketingClips', 'c2'), { ...clip, status: 'running' })
+  })
+  await assertSucceeds(getDoc(doc(as('viewer-uid'), 'marketingClips', 'c1')))
+  await assertFails(getDoc(doc(as('sales-uid'), 'marketingClips', 'c1')))
+  await assertSucceeds(updateDoc(doc(m, 'marketingClips', 'c1'), { label: 'Living room push-in' }))
+  await assertFails(updateDoc(doc(m, 'marketingClips', 'c1'), { costInr: 0 }))
+  await assertFails(updateDoc(doc(m, 'marketingClips', 'c1'), { url: 'https://evil.example.com/x.mp4' }))
+  await assertFails(updateDoc(doc(as('viewer-uid'), 'marketingClips', 'c1'), { label: 'x' }))
+  await assertFails(deleteDoc(doc(m, 'marketingClips', 'c1')))
+  await assertFails(deleteDoc(doc(admin(), 'marketingClips', 'c2')), 'a clip still being made cannot be removed')
+  await assertSucceeds(deleteDoc(doc(admin(), 'marketingClips', 'c1')))
+})
+
 test('WhatsApp: contacts by the team only; conversations, templates and sending are server-only', async () => {
   const m = as('marketing-uid')
   const c = (o = {}) => ({ name: 'Ravi Kumar', phone: '+91 98480 12345', waId: '919848012345', tags: ['client'], optIn: true, optInNote: 'Agreed at site visit',

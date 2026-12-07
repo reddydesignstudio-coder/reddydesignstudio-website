@@ -1,25 +1,16 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { createHmac } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createRequire } from 'node:module'
 import {
-  CLIP_SECONDS, cleanCloudinary, cleanStoryboard, clipRequest, decodePng, ffmpegArgs, isCloudinaryAsset, klingJwt, missingForAssembly,
+  CLIP_SECONDS, cleanCloudinary, cleanStoryboard, clipRequest, decodePng, ffmpegArgs, isCloudinaryAsset, missingForAssembly,
   parseTask, sceneKey, startFrameUrl, storyboardPrompt, totalSeconds, videoSettings, voiceCostInr, voiceKey, voiceRequest, voiceText, type Scene,
 } from './reelsCore.js'
 
 const scene = (o: Partial<Scene> = {}): Scene => ({ visual: 'Slow dolly into a teak-panelled living room', onScreenText: 'Warm teak', voiceover: 'Warm teak, soft light.', imageUrl: '', ...o })
-
-test('Kling JWT is a valid HS256 token with iss, exp and nbf', () => {
-  const t = klingJwt('ak123', 'sk456', 1_000_000)
-  const [h, b, s] = t.split('.')
-  assert.deepEqual(JSON.parse(Buffer.from(h, 'base64url').toString()), { alg: 'HS256', typ: 'JWT' })
-  assert.deepEqual(JSON.parse(Buffer.from(b, 'base64url').toString()), { iss: 'ak123', exp: 1_001_800, nbf: 999_995 })
-  assert.equal(s, createHmac('sha256', 'sk456').update(`${h}.${b}`).digest('base64url'))
-})
 
 test('settings fall back to safe defaults', () => {
   assert.equal(videoSettings(null).inrPerClip, 40)

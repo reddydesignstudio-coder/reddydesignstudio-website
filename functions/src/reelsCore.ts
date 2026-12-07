@@ -39,16 +39,6 @@ export function videoSettings(raw: unknown): VideoSettings {
 
 // ---------- Kling ----------
 
-const b64url = (b: Buffer | string) => Buffer.from(b).toString('base64url')
-
-/** Kling signs each request with a short-lived JWT (HS256) made from the access key and secret key. */
-export function klingJwt(accessKey: string, secretKey: string, nowSec = Math.floor(Date.now() / 1000)): string {
-  const head = b64url(JSON.stringify({ alg: 'HS256', typ: 'JWT' }))
-  const body = b64url(JSON.stringify({ iss: accessKey, exp: nowSec + 1800, nbf: nowSec - 5 }))
-  const sig = createHmac('sha256', secretKey).update(`${head}.${body}`).digest('base64url')
-  return `${head}.${body}.${sig}`
-}
-
 export interface Scene {
   visual: string
   onScreenText: string

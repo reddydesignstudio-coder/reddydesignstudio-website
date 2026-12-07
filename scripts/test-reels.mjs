@@ -3,7 +3,6 @@
 import { test, before, after } from 'node:test'
 import assert from 'node:assert/strict'
 import http from 'node:http'
-import { createHmac } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -34,12 +33,7 @@ const OVERLAY = make(['-f', 'lavfi', '-i', 'color=c=white@0.0:s=1080x1920,format
 
 /* ---------- Fake Kling ---------- */
 const kling = { calls: [], tasks: {} }
-const jwtOk = (h) => {
-  const [a, b, s] = String(h ?? '').replace(/^Bearer /, '').split('.')
-  if (!a || !b || s !== createHmac('sha256', 'fake-kling-sk').update(`${a}.${b}`).digest('base64url')) return false
-  const p = JSON.parse(Buffer.from(b, 'base64url').toString())
-  return p.iss === 'fake-kling-ak' && p.exp > Date.now() / 1000
-}
+const jwtOk = (h) => String(h ?? '') === 'Bearer fake-kling-key'
 const klingServer = http.createServer(async (req, res) => {
   let raw = ''
   for await (const c of req) raw += c
@@ -269,6 +263,51 @@ test('assembly: real ffmpeg makes a 1080x1920 reel with captions, end card and v
   assert.equal(d.status, 'ready')
   assert.equal(d.withVoice, true)
   assert.equal(d.busy, false)
+})
+
+test('clip library: clips made ahead are kept on Cloudinary and go into a reel for free', async () => {
+  const list = async () => {
+    const r = await fetch(`${base}/marketingClips?pageSize=100`, { headers: H })
+    return ((await r.json()).documents ?? []).map((d) => ({ id: d.name.split('/').pop(), ...plain({ mapValue: { fields: d.fields } }) }))
+  }
+  // Clips finished inside reels are already in the library.
+  assert.ok((await list()).filter((c) => c.source === 'reel' && c.status === 'done').length >= 2)
+  await signInAs('reels-viewer@example.com')
+  await fails(call('marketingClipMake', { visual: 'Slow push-in on a teak living room at golden hour' }), 'permission-denied')
+  await signInAs('reels-marketing@example.com')
+  await fails(call('marketingClipMake', { visual: 'short' }), 'invalid-argument')
+  await fails(call('marketingClipMake', { visual: 'Slow push-in on a teak living room', imageUrl: 'https://evil.test/x.jpg' }), 'invalid-argument')
+  const before = kling.calls.length
+  const m = await call('marketingClipMake', { visual: 'Slow push-in on a teak living room at golden hour' })
+  assert.equal(m.estimateInr, 40)
+  assert.equal(kling.calls.length, before + 1)
+  let r
+  for (let i = 0; i < 6 && (!r || r.state === 'running'); i++) r = await call('marketingClipCheck', { id: m.id, cloudinary: CLOUD })
+  assert.equal(r.state, 'done')
+  const saved = await read(`marketingClips/${m.id}`)
+  assert.equal(saved.status, 'done')
+  assert.equal(saved.source, 'library')
+  assert.equal(saved.costInr, 40)
+  assert.match(saved.url, /^https:\/\/res\.cloudinary\.com\/prds\/video\/upload\//)
+  // A clip Kling cannot make is not charged.
+  const f = await call('marketingClipMake', { visual: 'FAIL this library shot, a villa garden' })
+  let fr
+  for (let i = 0; i < 6 && (!fr || fr.state === 'running'); i++) fr = await call('marketingClipCheck', { id: f.id, cloudinary: CLOUD })
+  assert.equal(fr.state, 'failed')
+  assert.equal((await read(`marketingClips/${f.id}`)).costInr, 0)
+  // Using a saved clip in a reel costs nothing and does not call Kling.
+  await seed('marketingReels/reel00000004', reel({ scenes: [scene(4), scene(5)] }))
+  const calls = kling.calls.length
+  await fails(call('marketingReelUseClip', { id: 'reel00000004', index: 0, clipId: f.id }), 'failed-precondition', /not ready/)
+  const u = await call('marketingReelUseClip', { id: 'reel00000004', index: 0, clipId: m.id })
+  assert.equal(u.url, saved.url)
+  assert.equal(kling.calls.length, calls)
+  const d = await read('marketingReels/reel00000004')
+  assert.equal(d.clips['0'].status, 'done')
+  assert.equal(d.clips['0'].costInr, 0)
+  assert.equal(d.clips['0'].libraryClipId, m.id)
+  assert.equal(d.costInr, 0)
+  await fails(call('marketingReelAssemble', { id: 'reel00000004', cloudinary: CLOUD, endCard: PNG }), 'failed-precondition', /scene 2/)
 })
 
 test('connection tests: Kling uses a free list call', async () => {

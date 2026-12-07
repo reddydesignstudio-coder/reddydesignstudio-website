@@ -21,12 +21,12 @@ import { claudeKey, paidCall } from './assistant.js'
 import { QUALIFY_MODEL } from './assistantCore.js'
 import {
   LANGUAGES, MAX_SCENES, MAX_VOICE_CHARS, MIN_SCENES, SPEAKERS, STORYBOARD_SCHEMA, STORYBOARD_SYSTEM, VOICE_MODEL,
-  cleanCloudinary, cleanStoryboard, clipRequest, decodePng, ffmpegArgs, isCloudinaryAsset, klingJwt, missingForAssembly, parseTask,
-  sceneKey, storyboardPrompt, toScenes, videoSettings, voiceCostInr, voiceKey, voiceRequest, voiceText, type Language, type Speaker, type VideoSettings,
+  cleanCloudinary, cleanStoryboard, clipRequest, decodePng, ffmpegArgs, isCloudinaryAsset, missingForAssembly, parseTask,
+  sceneKey, storyboardPrompt, toScenes, videoSettings, voiceCostInr, voiceKey, voiceRequest, voiceText, type Language, type Scene, type Speaker, type VideoSettings,
 } from './reelsCore.js'
 
-const klingAccess = defineSecret('KLING_ACCESS_KEY')
-const klingSecret = defineSecret('KLING_SECRET_KEY')
+/** Kling's single API key ("api-key-kling-…"), sent as a Bearer token. It replaced the old Access Key + Secret Key pair. */
+const klingKey = defineSecret('KLING_API_KEY')
 const sarvamKey = defineSecret('SARVAM_API_KEY')
 const TEAM: Role[] = ['super_admin', 'admin', 'marketing']
 const db = () => getFirestore()
@@ -42,7 +42,7 @@ async function kling(cfg: VideoSettings, method: 'GET' | 'POST', path: string, b
   const base = (process.env.KLING_API_BASE || cfg.klingBase).replace(/\/$/, '')
   const res = await fetch(`${base}/${path}`, {
     method,
-    headers: { authorization: `Bearer ${klingJwt(klingAccess.value(), klingSecret.value())}`, ...(body ? { 'content-type': 'application/json' } : {}) },
+    headers: { authorization: `Bearer ${klingKey.value().trim()}`, ...(body ? { 'content-type': 'application/json' } : {}) },
     body: body ? JSON.stringify(body) : undefined,
     signal: AbortSignal.timeout(30_000),
   })
@@ -97,6 +97,51 @@ async function refreshTotals(ref: FirebaseFirestore.DocumentReference) {
   await ref.update({ costInr: Math.round(total * 100) / 100, busy: clips.some((c) => c.status === 'running') || d.status === 'assembling' })
 }
 
+/** Daily limit per person, the monthly budget reservation and the Kling request for one paid clip.
+ *  If Kling does not start the clip, the reservation is released and nothing is recorded as spent. */
+async function startPaidClip(uid: string, cfg: VideoSettings, scene: Scene, purpose: string): Promise<{ taskId: string; path: string; reservationId: string }> {
+  // Daily limit per person, so a slip of the finger cannot run up the bill.
+  const day = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10)
+  const usageRef = db().doc(`marketingReelUsage/${uid}-${day}`)
+  const used = await db().runTransaction(async (tx) => {
+    const s = await tx.get(usageRef)
+    const n = (s.exists ? Number(s.get('count')) : 0) + 1
+    if (n <= cfg.dailyClipLimit) tx.set(usageRef, { uid, day, count: n, expiresAt: Timestamp.fromMillis(Date.now() + 3 * 86400000) })
+    return n
+  })
+  if (used > cfg.dailyClipLimit) throw new HttpsError('resource-exhausted', `You have started ${cfg.dailyClipLimit} paid clips today. That is the daily limit.`)
+
+  let reservation: { id: string }
+  try {
+    reservation = await reserveSpend('video', cfg.inrPerClip, { uid, purpose })
+  } catch (e) {
+    throw new HttpsError('resource-exhausted', `Video monthly limit: ${(e as Error).message}`)
+  }
+  const req = clipRequest(scene, cfg)
+  let r: { status: number; json: Record<string, unknown> }
+  try {
+    r = await kling(cfg, 'POST', req.path, req.body)
+  } catch (e) {
+    await settleSpend(reservation.id, null)
+    throw new HttpsError('unavailable', `Could not reach Kling (${(e as Error).name === 'TimeoutError' ? 'timed out' : 'network'}). Nothing was charged.`)
+  }
+  const problem = klingProblem(r)
+  const taskId = String((r.json.data as { task_id?: unknown } | undefined)?.task_id ?? '')
+  if (problem || !taskId) {
+    await settleSpend(reservation.id, null)
+    throw new HttpsError('failed-precondition', problem ?? 'Kling did not start the clip.')
+  }
+  return { taskId, path: req.path, reservationId: reservation.id }
+}
+
+/** Every finished clip is also kept in the clip library, so it can be used in any later reel without paying again. */
+async function addToLibrary(c: { url: string; visual: string; imageUrl: string; costInr: number; by: string; source: 'library' | 'reel'; reelId?: string }) {
+  await db().collection('marketingClips').add({
+    status: 'done', label: c.visual.slice(0, 80), url: c.url, visual: c.visual, imageUrl: c.imageUrl, costInr: c.costInr, source: c.source,
+    reelId: c.reelId ?? null, by: c.by, createdAt: FieldValue.serverTimestamp(), endedAt: Date.now(),
+  })
+}
+
 // ---------- Storyboard ----------
 
 export const marketingReelStoryboard = onCall({ secrets: [claudeKey] }, async (request) => {
@@ -125,7 +170,7 @@ export const marketingReelStoryboard = onCall({ secrets: [claudeKey] }, async (r
 
 // ---------- Clips ----------
 
-export const marketingReelClip = onCall({ secrets: [klingAccess, klingSecret] }, async (request) => {
+export const marketingReelClip = onCall({ secrets: [klingKey] }, async (request) => {
   const { uid } = await requireRole(request, TEAM)
   const index = Number((request.data as { index?: unknown })?.index)
   const { ref, id, data } = await loadReel((request.data as { id?: unknown })?.id)
@@ -140,39 +185,9 @@ export const marketingReelClip = onCall({ secrets: [klingAccess, klingSecret] },
   if (existing?.status === 'done' && existing.key === key) throw new HttpsError('failed-precondition', 'This scene already has a clip for this shot. Change the shot to make a new one.')
 
   const cfg = await settings()
-  // Daily limit per person, so a slip of the finger cannot run up the bill.
-  const day = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10)
-  const usageRef = db().doc(`marketingReelUsage/${uid}-${day}`)
-  const used = await db().runTransaction(async (tx) => {
-    const s = await tx.get(usageRef)
-    const n = (s.exists ? Number(s.get('count')) : 0) + 1
-    if (n <= cfg.dailyClipLimit) tx.set(usageRef, { uid, day, count: n, expiresAt: Timestamp.fromMillis(Date.now() + 3 * 86400000) })
-    return n
-  })
-  if (used > cfg.dailyClipLimit) throw new HttpsError('resource-exhausted', `You have started ${cfg.dailyClipLimit} paid clips today. That is the daily limit.`)
-
-  let reservation: { id: string }
-  try {
-    reservation = await reserveSpend('video', cfg.inrPerClip, { uid, purpose: `reel clip ${index + 1}: ${String(data.title ?? '').slice(0, 60)}` })
-  } catch (e) {
-    throw new HttpsError('resource-exhausted', `Video monthly limit: ${(e as Error).message}`)
-  }
-  const req = clipRequest(scene, cfg)
-  let r: { status: number; json: Record<string, unknown> }
-  try {
-    r = await kling(cfg, 'POST', req.path, req.body)
-  } catch (e) {
-    await settleSpend(reservation.id, null)
-    throw new HttpsError('unavailable', `Could not reach Kling (${(e as Error).name === 'TimeoutError' ? 'timed out' : 'network'}). Nothing was charged.`)
-  }
-  const problem = klingProblem(r)
-  const taskId = String((r.json.data as { task_id?: unknown } | undefined)?.task_id ?? '')
-  if (problem || !taskId) {
-    await settleSpend(reservation.id, null)
-    throw new HttpsError('failed-precondition', problem ?? 'Kling did not start the clip.')
-  }
+  const { taskId, path, reservationId } = await startPaidClip(uid, cfg, scene, `reel clip ${index + 1}: ${String(data.title ?? '').slice(0, 60)}`)
   await ref.update({
-    [`clips.${index}`]: { status: 'running', taskId, path: req.path, key, visual: scene.visual, imageUrl: scene.imageUrl, reservationId: reservation.id, startedAt: Date.now(), by: uid, costInr: 0 },
+    [`clips.${index}`]: { status: 'running', taskId, path, key, visual: scene.visual, imageUrl: scene.imageUrl, reservationId, startedAt: Date.now(), by: uid, costInr: 0 },
     busy: true,
   })
   await audit('reel.clip.started', { id, index, taskId, estimateInr: cfg.inrPerClip, model: cfg.klingModel, mode: cfg.klingMode }, uid)
@@ -180,12 +195,12 @@ export const marketingReelClip = onCall({ secrets: [klingAccess, klingSecret] },
 })
 
 /** Asks Kling how a clip is doing. When it is ready, the clip is copied to Cloudinary (Kling's own links expire). */
-export const marketingReelClipCheck = onCall({ secrets: [klingAccess, klingSecret], timeoutSeconds: 300, memory: '512MiB' }, async (request) => {
+export const marketingReelClipCheck = onCall({ secrets: [klingKey], timeoutSeconds: 300, memory: '512MiB' }, async (request) => {
   const { uid } = await requireRole(request, TEAM)
   const index = Number((request.data as { index?: unknown })?.index)
   const c = cloud((request.data as { cloudinary?: unknown })?.cloudinary)
   const { ref, id, data } = await loadReel((request.data as { id?: unknown })?.id)
-  const clip = (data.clips ?? {})[index] as { status?: string; taskId?: string; path?: string; reservationId?: string } | undefined
+  const clip = (data.clips ?? {})[index] as { status?: string; taskId?: string; path?: string; reservationId?: string; visual?: string; imageUrl?: string; by?: string } | undefined
   if (!clip || clip.status !== 'running' || !clip.taskId || !clip.path) return { state: clip?.status ?? 'none' }
   const cfg = await settings()
   let r: { status: number; json: Record<string, unknown> }
@@ -229,8 +244,102 @@ export const marketingReelClipCheck = onCall({ secrets: [klingAccess, klingSecre
   }
   await ref.update({ [`clips.${index}`]: { ...clip, status: 'done', url, reservationId: null, costInr: cfg.inrPerClip, endedAt: Date.now() } })
   await refreshTotals(ref)
+  const made = clip as { visual?: string; imageUrl?: string; by?: string }
+  await addToLibrary({ url, visual: String(made.visual ?? ''), imageUrl: String(made.imageUrl ?? ''), costInr: cfg.inrPerClip, by: String(made.by ?? uid), source: 'reel', reelId: id })
   await audit('reel.clip.done', { id, index, costInr: cfg.inrPerClip }, uid)
   return { state: 'done', url }
+})
+
+// ---------- Clip library ----------
+// Clips can be made ahead of time (for example to use prepaid Kling units before they expire) and kept on Cloudinary.
+// Any saved clip can then be put into a scene of any reel for free.
+
+const CLOUDINARY_PHOTO = /^https:\/\/res\.cloudinary\.com\/[A-Za-z0-9_-]+\/image\/upload\//
+
+export const marketingClipMake = onCall({ secrets: [klingKey] }, async (request) => {
+  const { uid } = await requireRole(request, TEAM)
+  const d = (request.data ?? {}) as { visual?: unknown; imageUrl?: unknown; label?: unknown }
+  const scene: Scene = { ...toScenes([{ visual: d.visual, imageUrl: d.imageUrl }])[0] }
+  if (scene.visual.length < 10) throw new HttpsError('invalid-argument', 'Describe the shot first.')
+  if (scene.imageUrl && !CLOUDINARY_PHOTO.test(scene.imageUrl)) throw new HttpsError('invalid-argument', 'The start photo must come from the image library.')
+  const label = String(d.label ?? '').replace(/\p{Cc}+/gu, ' ').trim().slice(0, 80) || scene.visual.slice(0, 80)
+  const cfg = await settings()
+  const { taskId, path, reservationId } = await startPaidClip(uid, cfg, scene, `library clip: ${label.slice(0, 60)}`)
+  const ref = await db().collection('marketingClips').add({
+    status: 'running', label, visual: scene.visual, imageUrl: scene.imageUrl, taskId, path, reservationId, costInr: 0, source: 'library',
+    reelId: null, by: uid, createdAt: FieldValue.serverTimestamp(), startedAt: Date.now(),
+  })
+  await audit('clip.started', { id: ref.id, taskId, estimateInr: cfg.inrPerClip, model: cfg.klingModel, mode: cfg.klingMode }, uid)
+  return { id: ref.id, estimateInr: cfg.inrPerClip }
+})
+
+export const marketingClipCheck = onCall({ secrets: [klingKey], timeoutSeconds: 300, memory: '512MiB' }, async (request) => {
+  const { uid } = await requireRole(request, TEAM)
+  const c = cloud((request.data as { cloudinary?: unknown })?.cloudinary)
+  const cid = String((request.data as { id?: unknown })?.id ?? '')
+  if (!/^[A-Za-z0-9]{10,40}$/.test(cid)) throw new HttpsError('invalid-argument', 'Unknown clip.')
+  const ref = db().doc(`marketingClips/${cid}`)
+  const clip = (await ref.get()).data() as { status?: string; taskId?: string; path?: string; reservationId?: string | null } | undefined
+  if (!clip) throw new HttpsError('not-found', 'This clip was deleted.')
+  if (clip.status !== 'running' || !clip.taskId || !clip.path) return { state: clip.status ?? 'none' }
+  const cfg = await settings()
+  let r: { status: number; json: Record<string, unknown> }
+  try {
+    r = await kling(cfg, 'GET', `${clip.path}/${encodeURIComponent(clip.taskId)}`)
+  } catch {
+    return { state: 'running' }
+  }
+  const problem = klingProblem(r)
+  if (problem) return { state: 'running', note: problem }
+  const t = parseTask(r.json)
+  if (t.state === 'running') return { state: 'running' }
+  const claimed = await db().runTransaction(async (tx) => {
+    const s = await tx.get(ref)
+    if (s.get('status') !== 'running' || s.get('taskId') !== clip.taskId) return false
+    tx.update(ref, { status: 'saving' })
+    return true
+  })
+  if (!claimed) return { state: 'running' }
+  if (t.state === 'failed') {
+    if (clip.reservationId) await settleSpend(clip.reservationId, null)
+    await ref.update({ status: 'failed', error: t.error, costInr: 0, reservationId: null, endedAt: Date.now() })
+    await audit('clip.failed', { id: cid, error: t.error }, uid)
+    return { state: 'failed', error: t.error }
+  }
+  if (clip.reservationId) await settleSpend(clip.reservationId, cfg.inrPerClip)
+  let url: string
+  try {
+    url = await cloudinaryUpload(c, t.url, 'clip.mp4')
+  } catch (e) {
+    // Paid for, but the copy failed: keep Kling's link (valid for about 30 days) so the next check can retry the copy.
+    await ref.update({ status: 'running', reservationId: null, costInr: cfg.inrPerClip, klingUrl: t.url })
+    return { state: 'running', note: (e as Error).message }
+  }
+  await ref.update({ status: 'done', url, reservationId: null, costInr: cfg.inrPerClip, endedAt: Date.now() })
+  await audit('clip.done', { id: cid, costInr: cfg.inrPerClip }, uid)
+  return { state: 'done', url }
+})
+
+/** Puts a saved clip into one scene of a reel. Free: the clip was paid for when it was made. */
+export const marketingReelUseClip = onCall(async (request) => {
+  const { uid } = await requireRole(request, TEAM)
+  const index = Number((request.data as { index?: unknown })?.index)
+  const cid = String((request.data as { clipId?: unknown })?.clipId ?? '')
+  if (!/^[A-Za-z0-9]{10,40}$/.test(cid)) throw new HttpsError('invalid-argument', 'Unknown clip.')
+  const { ref, id, data } = await loadReel((request.data as { id?: unknown })?.id)
+  if (data.status === 'assembling') throw new HttpsError('failed-precondition', 'This reel is being put together. Try again in a minute.')
+  const scenes = toScenes(data.scenes)
+  if (!Number.isInteger(index) || index < 0 || index >= scenes.length) throw new HttpsError('invalid-argument', 'Unknown scene.')
+  if ((data.clips ?? {})[index]?.status === 'running') throw new HttpsError('failed-precondition', 'A clip is still being made for this scene.')
+  const saved = (await db().doc(`marketingClips/${cid}`).get()).data()
+  if (!saved || saved.status !== 'done' || typeof saved.url !== 'string') throw new HttpsError('failed-precondition', 'This clip is not ready.')
+  const scene = scenes[index]
+  await ref.update({
+    [`clips.${index}`]: { status: 'done', url: saved.url, key: sceneKey(scene), visual: scene.visual, imageUrl: scene.imageUrl, costInr: 0, libraryClipId: cid, by: uid, endedAt: Date.now() },
+  })
+  await refreshTotals(ref)
+  await audit('reel.clip.fromLibrary', { id, index, clipId: cid }, uid)
+  return { url: saved.url }
 })
 
 // ---------- Voiceover ----------
@@ -375,7 +484,7 @@ export async function testKling(): Promise<{ ok: boolean; message: string; accou
   }
 }
 
-export const marketingKlingTest = onCall({ secrets: [klingAccess, klingSecret] }, async (request) => {
+export const marketingKlingTest = onCall({ secrets: [klingKey] }, async (request) => {
   const { uid } = await requireRole(request, ['super_admin', 'admin'])
   const r = await testKling()
   await db().doc('marketingIntegrations/videoGeneration').set({
