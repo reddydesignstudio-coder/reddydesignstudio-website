@@ -91,3 +91,7 @@ export { marketingAssistantChat, marketingIdeaDecide, marketingLeadQualify, mark
 export { marketingImageGenerate, marketingImageDecide, marketingGeminiTest } from './images.js'
 export { marketingPostApprove, marketingPostUnschedule, marketingPostCaption } from './social.js'
 export { marketingReelStoryboard, marketingReelClip, marketingReelClipCheck, marketingReelVoice, marketingReelAssemble, marketingKlingTest, marketingSarvamTest } from './reels.js'
+export {
+  marketingWaSaveSettings, marketingWaTest, marketingWaSyncTemplates, marketingWaSubmitStarters, marketingWaSend, marketingWaBroadcastPreview,
+  marketingWaBroadcastSend, marketingWaBroadcastReturn, marketingWaWebhook, marketingWaLeadWelcome, marketingWaMarkRead,
+} from './whatsapp.js'

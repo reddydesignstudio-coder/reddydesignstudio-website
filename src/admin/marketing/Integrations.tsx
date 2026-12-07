@@ -89,6 +89,8 @@ export default function Integrations() {
           ? await callServer<void, { ok: boolean; message: string }>('marketingGeminiTest')
           : id === 'videoGeneration'
             ? await callServer<void, { ok: boolean; message: string }>('marketingKlingTest')
+            : id === 'whatsapp'
+              ? await callServer<void, { ok: boolean; message: string }>('marketingWaTest')
             : id === 'voiceover'
               ? await callServer<void, { ok: boolean; message: string }>('marketingSarvamTest')
               : await callServer<{ id: string }, { ok: boolean; message: string }>('marketingTestIntegration', { id })
@@ -150,7 +152,7 @@ export default function Integrations() {
               </div>
               <div className="flex shrink-0 items-center gap-2">
                 <Badge tone={TONE[i.status]}>{LABEL[i.status]}</Badge>
-                {canTest && (i.phase <= 2 || ['claude', 'imageGeneration', 'videoGeneration', 'voiceover'].includes(i.id)) && (
+                {canTest && (i.phase <= 2 || ['claude', 'imageGeneration', 'videoGeneration', 'voiceover', 'whatsapp'].includes(i.id)) && (
                   <button type="button" className="a-btn" disabled={offline || testing === i.id} onClick={() => test(i.id)}>
                     {testing === i.id ? 'Testing…' : 'Test connection'}
                   </button>

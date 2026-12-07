@@ -24,6 +24,7 @@ import {
 const TOKEN = defineSecret('META_SYSTEM_USER_TOKEN')
 const APP_SECRET = defineSecret('META_APP_SECRET')
 export const secrets = [TOKEN, APP_SECRET]
+export const appSecret = () => APP_SECRET.value()
 
 const TEAM = ['super_admin', 'admin', 'marketing'] as const
 const db = () => getFirestore()
@@ -34,12 +35,12 @@ export class MetaError extends Error {
   constructor(message: string, readonly code?: number) { super(message) }
 }
 
-function graphBase(): string {
+export function graphBase(): string {
   // Tests point this at a fake Meta server. In production it is always the real Graph API.
   return (process.env.META_GRAPH_BASE || 'https://graph.facebook.com').replace(/\/$/, '')
 }
 
-function token(): string {
+export function token(): string {
   const t = TOKEN.value()
   if (!t) throw new HttpsError('failed-precondition', 'The Meta access token has not been stored on the server yet. See docs/MARKETING-SETUP.md.')
   return t

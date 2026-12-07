@@ -146,6 +146,31 @@ npx firebase-tools functions:secrets:set GEMINI_API_KEY --project <website-proje
 - Images are made only when someone presses **Make image**. Saved images go to Cloudinary (the same unsigned preset as
   website photos); the PRDS logo and tagline are drawn in the browser, not by the AI.
 
+### WhatsApp Business Platform (Phase 9)
+
+1. In Meta Business Suite → WhatsApp Manager, add the studio number (+91 88860 23222) to the portfolio's WhatsApp Business
+   Account. If the number is on the WhatsApp Business app today, choose "coexistence" so the phone app keeps working.
+   Set the display name (Prashanth Reddy Design Studio) and wait for Meta to approve it. Add a payment method in INR.
+2. Give the system user **prds-server** the WhatsApp account (Full control of messages) and add the permissions
+   `whatsapp_business_messaging` and `whatsapp_business_management` to the app; generate a new system-user token that
+   includes them and store it again as `META_SYSTEM_USER_TOKEN`.
+3. Store a verify token you make up (any long random text), at the terminal prompt:
+
+```bash
+npx firebase-tools functions:secrets:set WHATSAPP_VERIFY_TOKEN --project <website-project-id>
+```
+
+4. After deploying functions: Meta app → WhatsApp → Configuration → Webhook URL
+   `https://asia-south1-<website-project-id>.cloudfunctions.net/marketingWaWebhook`, the same verify token, subscribe to **messages**.
+5. Admin Panel → WhatsApp manager → Templates & settings: enter the phone number ID, WhatsApp Business Account ID and
+   Meta app ID, press **Test connection**, then **Submit PRDS templates** (free; Meta reviews them).
+
+- Prices recorded per delivered template (India, 2026): marketing ₹1.10, utility ₹0.25. Replies within 24 hours of the
+  person's last message are free. A super admin can change the recorded prices after the first bill.
+- Marketing messages (festival greetings) go only to contacts marked "Agreed", never to anyone who replied STOP, at most
+  300 people per greeting, and only after an admin confirms the count and cost. The WhatsApp monthly limit is checked first.
+- The enquiry thank-you and the auto-reply are off until an admin switches them on.
+
 ### Kling video clips and Sarvam voiceover (Phase 8)
 
 1. **Kling:** on the Kling AI developer platform (app.klingai.com/global/dev), buy a small **prepaid** resource pack

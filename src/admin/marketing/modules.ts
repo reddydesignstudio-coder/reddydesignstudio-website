@@ -42,7 +42,7 @@ export const MARKETING_MODULES: MarketingModule[] = [
     summary: 'Month view of festivals, studio events and every planned post, with drag-and-drop rescheduling of drafts.', needs: [] },
   { slug: 'leads', label: 'Lead management CRM', icon: 'users', phase: 3, status: 'available', roles: ['super_admin', 'admin', 'marketing', 'sales'],
     summary: 'Every enquiry from the website, Facebook, Instagram, WhatsApp and referrals in one place, with lead IDs, statuses, Kanban, follow-ups and duplicate detection.', needs: [] },
-  { slug: 'whatsapp', label: 'WhatsApp manager', icon: 'chat', phase: 9, status: 'planned', roles: ['super_admin', 'admin', 'sales'],
+  { slug: 'whatsapp', label: 'WhatsApp manager', icon: 'chat', phase: 9, status: 'available', roles: ['super_admin', 'admin', 'marketing'],
     summary: 'Official WhatsApp Business Platform inbox, approved welcome and follow-up messages, and human handover. No unsolicited bulk messages.',
     needs: ['Phone number registered on the WhatsApp Business Platform', 'Meta-approved display name and message templates'] },
   { slug: 'analytics', label: 'Campaign analytics', icon: 'chart', phase: 10, status: 'planned', roles: ALL,

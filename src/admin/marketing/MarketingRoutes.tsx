@@ -12,6 +12,7 @@ const AssistantPage = lazy(() => import('./assistant/AssistantPage'))
 const AdsPage = lazy(() => import('./ads/AdsPage'))
 const CampaignEditor = lazy(() => import('./ads/CampaignEditor'))
 const ImageStudio = lazy(() => import('./images/ImageStudio'))
+const WhatsAppPage = lazy(() => import('./whatsapp/WhatsAppPage'))
 const ReelStudio = lazy(() => import('./video/ReelStudio'))
 const SocialPage = lazy(() => import('./social/SocialPage').then((m) => ({ default: m.SocialPage })))
 const CalendarPage = lazy(() => import('./social/SocialPage').then((m) => ({ default: m.CalendarPage })))
@@ -30,6 +31,7 @@ function ModulePage() {
   if (m.slug === 'instagram-ads') return <AdsPage instagram />
   if (m.slug === 'images') return <ImageStudio />
   if (m.slug === 'video') return <ReelStudio />
+  if (m.slug === 'whatsapp') return <WhatsAppPage />
   if (m.slug === 'social') return <SocialPage />
   if (m.slug === 'calendar') return <CalendarPage />
   return <PlannedModule module={m} />
