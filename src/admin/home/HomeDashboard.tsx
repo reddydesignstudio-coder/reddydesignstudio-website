@@ -301,6 +301,7 @@ function Today({ data }: { data: HomeData }) {
               <span className="flex shrink-0 flex-col items-end gap-1">
                 <span className={`h-1.5 w-6 rounded-full ${KIND[t.kind]}`} aria-hidden="true" />
                 <span className={`text-[0.68rem] font-medium ${t.urgent && !isDone ? 'text-rose-700' : 'text-stone'}`}>{t.when}</span>
+                <Link to={t.to} className="rounded-full bg-ink px-2.5 py-0.5 text-[0.68rem] font-semibold text-white hover:bg-ink/80">Open</Link>
               </span>
             </li>
           )

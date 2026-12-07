@@ -9,6 +9,7 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 import { getFirestore, FieldValue, Timestamp } from 'firebase-admin/firestore'
 import { onCall, HttpsError } from 'firebase-functions/https'
@@ -22,7 +23,7 @@ import type { Role } from './config.js'
 import { claudeKey, paidCall } from './assistant.js'
 import { QUALIFY_MODEL } from './assistantCore.js'
 import {
-  LANGUAGES, MAX_SCENES, MAX_VOICE_CHARS, MIN_SCENES, SPEAKERS, STORYBOARD_SCHEMA, STORYBOARD_SYSTEM, VOICE_MODEL,
+  LANGUAGES, MAX_SCENES, assFor, MAX_VOICE_CHARS, MIN_SCENES, SPEAKERS, STORYBOARD_SCHEMA, STORYBOARD_SYSTEM, VOICE_MODEL,
   cleanCloudinary, cleanStoryboard, clipRequest, decodePng, ffmpegArgs, isCloudinaryAsset, missingForAssembly, parseTask,
   sceneKey, storyboardPrompt, toScenes, videoSettings, voiceCostInr, voiceKey, voiceRequest, voiceText, type Language, type Scene, type Speaker, type VideoSettings,
 } from './reelsCore.js'
@@ -33,6 +34,8 @@ export const sarvamKey = defineSecret('SARVAM_API_KEY')
 const TEAM: Role[] = ['super_admin', 'admin', 'marketing']
 const db = () => getFirestore()
 const run = promisify(execFile)
+/** Liberation Sans Bold (SIL OFL), shipped with the functions for captions that ffmpeg draws itself. */
+export const FONTS_DIR = fileURLToPath(new URL('../assets/fonts/', import.meta.url)).replace(/\/$/, '')
 
 export async function settings(): Promise<VideoSettings> {
   return videoSettings((await db().doc('marketingSettings/video').get()).data())
@@ -76,7 +79,7 @@ export async function cloudinaryUpload(c: { cloud: string; preset: string }, fil
 
 // ---------- Helpers ----------
 
-async function loadReel(id: unknown) {
+export async function loadReel(id: unknown) {
   const rid = String(id ?? '')
   if (!/^[A-Za-z0-9]{10,40}$/.test(rid)) throw new HttpsError('invalid-argument', 'Unknown reel.')
   const ref = db().doc(`marketingReels/${rid}`)
@@ -101,7 +104,7 @@ async function refreshTotals(ref: FirebaseFirestore.DocumentReference) {
 
 /** Daily limit per person, the monthly budget reservation and the Kling request for one paid clip.
  *  If Kling does not start the clip, the reservation is released and nothing is recorded as spent. */
-async function startPaidClip(uid: string, cfg: VideoSettings, scene: Scene, purpose: string): Promise<{ taskId: string; path: string; reservationId: string }> {
+export async function startPaidClip(uid: string, cfg: VideoSettings, scene: Scene, purpose: string): Promise<{ taskId: string; path: string; reservationId: string }> {
   // Daily limit per person, so a slip of the finger cannot run up the bill.
   const day = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10)
   const usageRef = db().doc(`marketingReelUsage/${uid}-${day}`)
@@ -149,7 +152,12 @@ async function addToLibrary(c: { url: string; visual: string; imageUrl: string; 
 
 export const marketingReelStoryboard = onCall({ secrets: [claudeKey] }, async (request) => {
   const { uid } = await requireRole(request, TEAM)
-  const d = (request.data ?? {}) as { brief?: unknown; scenes?: unknown; language?: unknown; photos?: unknown }
+  return writeStoryboard(uid, request.data)
+})
+
+/** Claude plans the reel's shots, captions and voiceover lines (also used by the automatic content plan). */
+export async function writeStoryboard(uid: string, input: unknown) {
+  const d = (input ?? {}) as { brief?: unknown; scenes?: unknown; language?: unknown; photos?: unknown }
   const brief = String(d.brief ?? '').replace(/\p{Cc}+/gu, ' ').trim().slice(0, 1200)
   if (brief.length < 10) throw new HttpsError('invalid-argument', 'Describe the reel in a sentence or two first.')
   const n = Math.min(MAX_SCENES, Math.max(MIN_SCENES, Math.round(Number(d.scenes) || 4)))
@@ -169,14 +177,18 @@ export const marketingReelStoryboard = onCall({ secrets: [claudeKey] }, async (r
   const s = cleanStoryboard(parsed)
   if (!s) throw new HttpsError('unavailable', `Claude did not return a storyboard (₹${cost.toFixed(2)} was used). Try again.`)
   return { ...s, costInr: cost }
-})
+}
 
 // ---------- Clips ----------
 
 export const marketingReelClip = onCall({ secrets: [klingKey] }, async (request) => {
   const { uid } = await requireRole(request, TEAM)
-  const index = Number((request.data as { index?: unknown })?.index)
-  const { ref, id, data } = await loadReel((request.data as { id?: unknown })?.id)
+  return startReelClip(uid, (request.data as { id?: unknown })?.id, Number((request.data as { index?: unknown })?.index))
+})
+
+/** Starts the paid Kling clip for one scene of a reel (also used by the automatic content plan). */
+export async function startReelClip(uid: string, reelId: unknown, index: number) {
+  const { ref, id, data } = await loadReel(reelId)
   const scenes = toScenes(data.scenes)
   if (!Number.isInteger(index) || index < 0 || index >= scenes.length) throw new HttpsError('invalid-argument', 'Unknown scene.')
   const scene = scenes[index]
@@ -195,14 +207,19 @@ export const marketingReelClip = onCall({ secrets: [klingKey] }, async (request)
   })
   await audit('reel.clip.started', { id, index, taskId, estimateInr: cfg.inrPerClip, model: cfg.klingModel, mode: cfg.klingMode }, uid)
   return { ok: true, estimateInr: cfg.inrPerClip }
-})
+}
 
 /** Asks Kling how a clip is doing. When it is ready, the clip is copied to Cloudinary (Kling's own links expire). */
 export const marketingReelClipCheck = onCall({ secrets: [klingKey], timeoutSeconds: 300, memory: '512MiB' }, async (request) => {
   const { uid } = await requireRole(request, TEAM)
   const index = Number((request.data as { index?: unknown })?.index)
   const c = cloud((request.data as { cloudinary?: unknown })?.cloudinary)
-  const { ref, id, data } = await loadReel((request.data as { id?: unknown })?.id)
+  return checkReelClip(uid, (request.data as { id?: unknown })?.id, index, c)
+})
+
+/** Asks Kling about one running clip and, when it is ready, settles its cost and copies it to Cloudinary. */
+export async function checkReelClip(uid: string, reelId: unknown, index: number, c: { cloud: string; preset: string }): Promise<{ state: string; url?: string; error?: string; note?: string }> {
+  const { ref, id, data } = await loadReel(reelId)
   const clip = (data.clips ?? {})[index] as { status?: string; taskId?: string; path?: string; reservationId?: string; visual?: string; imageUrl?: string; by?: string } | undefined
   if (!clip || clip.status !== 'running' || !clip.taskId || !clip.path) return { state: clip?.status ?? 'none' }
   const cfg = await settings()
@@ -251,7 +268,7 @@ export const marketingReelClipCheck = onCall({ secrets: [klingKey], timeoutSecon
   await addToLibrary({ url, visual: String(made.visual ?? ''), imageUrl: String(made.imageUrl ?? ''), costInr: cfg.inrPerClip, by: String(made.by ?? uid), source: 'reel', reelId: id })
   await audit('reel.clip.done', { id, index, costInr: cfg.inrPerClip }, uid)
   return { state: 'done', url }
-})
+}
 
 // ---------- Clip library ----------
 // Clips can be made ahead of time (for example to use prepaid Kling units before they expire) and kept on Cloudinary.
@@ -350,7 +367,12 @@ export const marketingReelUseClip = onCall(async (request) => {
 export const marketingReelVoice = onCall({ secrets: [sarvamKey], timeoutSeconds: 120 }, async (request) => {
   const { uid } = await requireRole(request, TEAM)
   const c = cloud((request.data as { cloudinary?: unknown })?.cloudinary)
-  const { ref, id, data } = await loadReel((request.data as { id?: unknown })?.id)
+  return makeReelVoice(uid, (request.data as { id?: unknown })?.id, c)
+})
+
+/** Reads the reel's voiceover with Sarvam (reused for free when the lines have not changed). */
+export async function makeReelVoice(uid: string, reelId: unknown, c: { cloud: string; preset: string }): Promise<{ url: string; costInr: number; reused: boolean }> {
+  const { ref, id, data } = await loadReel(reelId)
   const language: Language = data.language in LANGUAGES ? data.language : 'en-IN'
   const speaker: Speaker = data.speaker in SPEAKERS ? data.speaker : 'shubh'
   const text = voiceText(toScenes(data.scenes))
@@ -403,7 +425,7 @@ export const marketingReelVoice = onCall({ secrets: [sarvamKey], timeoutSeconds:
   await refreshTotals(ref)
   await audit('reel.voice', { id, chars: text.length, costInr: estimate, language, speaker }, uid)
   return { url, costInr: estimate, reused: false }
-})
+}
 
 // ---------- Assembly ----------
 
@@ -411,14 +433,24 @@ export const marketingReelAssemble = onCall({ timeoutSeconds: 540, memory: '2GiB
   const { uid } = await requireRole(request, TEAM)
   const d = (request.data ?? {}) as { id?: unknown; cloudinary?: unknown; overlays?: unknown; endCard?: unknown; useVoice?: unknown }
   const c = cloud(d.cloudinary)
-  const { ref, id, data } = await loadReel(d.id)
+  const endCard = decodePng(d.endCard)
+  if (!endCard) throw new HttpsError('invalid-argument', 'The end card image is missing.')
+  const overlays = (Array.isArray(d.overlays) ? d.overlays : []).map((o) => (o ? decodePng(o) : null))
+  return assembleReel(uid, d.id, c, { overlays, endCard, useVoice: d.useVoice as boolean | undefined })
+})
+
+/** Puts the reel together with ffmpeg. Captions come as PNG overlays drawn in the browser, or (automatic reels)
+ *  are drawn by ffmpeg from the scenes' on-screen text when `drawCaptions` is set. */
+export async function assembleReel(uid: string, reelId: unknown, c: { cloud: string; preset: string },
+  o: { overlays: (Buffer | null)[]; endCard: Buffer; useVoice?: boolean; drawCaptions?: boolean }): Promise<{ url: string }> {
+  const d = { useVoice: o.useVoice }
+  const { ref, id, data } = await loadReel(reelId)
   const scenes = toScenes(data.scenes)
   const clips = (data.clips ?? {}) as Record<string, { status: 'running' | 'done' | 'failed'; url?: string; key?: string }>
   const missing = missingForAssembly({ scenes, clips })
   if (missing.length) throw new HttpsError('failed-precondition', `Still needed: ${missing.join(', ')}.`)
-  const endCard = decodePng(d.endCard)
-  if (!endCard) throw new HttpsError('invalid-argument', 'The end card image is missing.')
-  const overlays = (Array.isArray(d.overlays) ? d.overlays : []).slice(0, scenes.length).map((o) => (o ? decodePng(o) : null))
+  const endCard = o.endCard
+  const overlays = o.overlays.slice(0, scenes.length)
   const useVoice = d.useVoice !== false && Boolean(data.voice?.url) && data.voice?.key === voiceKey(voiceText(scenes), data.language, data.speaker)
   if (d.useVoice === true && !useVoice) throw new HttpsError('failed-precondition', 'The voiceover is out of date. Make it again after changing the lines.')
   const urls = scenes.map((_, i) => clips[i].url!)
@@ -457,8 +489,13 @@ export const marketingReelAssemble = onCall({ timeoutSeconds: 540, memory: '2GiB
     const voiceFile = useVoice ? await fetchTo(data.voice.url, 'voice.wav') : null
     const musicFile = music ? await fetchTo(music, 'music') : null
     const out = join(dir, 'reel.mp4')
+    let subs: { file: string; fontsDir: string } | null = null
+    if (o.drawCaptions) {
+      subs = { file: join(dir, 'captions.ass'), fontsDir: FONTS_DIR }
+      await writeFile(subs.file, assFor(scenes))
+    }
     const ffmpeg = createRequire(import.meta.url)('ffmpeg-static') as string
-    await run(ffmpeg, ffmpegArgs({ clips: clipFiles, overlays: ovFiles, endCard: endFile, voice: voiceFile, music: musicFile, out, preset: process.env.FFMPEG_PRESET || 'medium' }),
+    await run(ffmpeg, ffmpegArgs({ clips: clipFiles, overlays: ovFiles, endCard: endFile, voice: voiceFile, music: musicFile, out, preset: process.env.FFMPEG_PRESET || 'medium', subs }),
       { timeout: 420_000, maxBuffer: 10 * 1024 * 1024 })
     const file = new Blob([await readFile(out)], { type: 'video/mp4' })
     const url = await cloudinaryUpload(c, file, 'reel.mp4')
@@ -474,7 +511,7 @@ export const marketingReelAssemble = onCall({ timeoutSeconds: 540, memory: '2GiB
   } finally {
     await rm(dir, { recursive: true, force: true })
   }
-})
+}
 
 /** Kling's free resource-pack query (QPS ≤ 1), used by the hourly credit check. */
 export async function klingAccountCosts(): Promise<{ status: number; json: Record<string, unknown> }> {

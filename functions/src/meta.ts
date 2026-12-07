@@ -500,7 +500,10 @@ export const marketingMetaLeadsNow = onCall({ secrets }, async (request: Callabl
 })
 
 /** Every 15 minutes: new Facebook and Instagram form leads into the CRM. */
-export const marketingMetaLeadsPoll = onSchedule({ schedule: 'every 15 minutes', timeZone: 'Asia/Kolkata', retryCount: 0, secrets }, async () => {
+/** Keys the content plan needs inside this job (named here, not imported, to avoid a module import cycle). */
+const PLAN_SECRET_NAMES = ['ANTHROPIC_API_KEY', 'GEMINI_API_KEY', 'KLING_API_KEY', 'SARVAM_API_KEY']
+
+export const marketingMetaLeadsPoll = onSchedule({ schedule: 'every 15 minutes', timeZone: 'Asia/Kolkata', retryCount: 0, secrets: [...secrets, ...PLAN_SECRET_NAMES], timeoutSeconds: 540, memory: '1GiB' }, async () => {
   if (await jobOn('leadsPoll')) {
     try {
       const r = await pullLeads()
@@ -512,7 +515,20 @@ export const marketingMetaLeadsPoll = onSchedule({ schedule: 'every 15 minutes',
     }
   }
   // Phase 7: approved posts whose time has come are published here too (one scheduler job keeps within the free tier).
-  if (!(await jobOn('scheduledPosts'))) return
+  if (await jobOn('scheduledPosts')) await publishDue()
+  // Content plan: make due items, check on reels being made, add next week (same job, same free tier).
+  if (!(await jobOn('contentPlan'))) return
+  try {
+    const { runPlan } = await import('./plan.js')
+    const r = await runPlan()
+    await recordRun('contentPlan', true, `${r.started} started, ${r.advanced} checked, ${r.added} added for next week${r.skippedForLimit ? `, ${r.skippedForLimit} over the monthly limit` : ''}.`)
+  } catch (e) {
+    logger.warn('Content plan could not run', (e as Error).message)
+    await recordRun('contentPlan', false, 'The content plan could not run.', (e as Error).message)
+  }
+})
+
+async function publishDue() {
   try {
     const { publishDuePosts } = await import('./social.js')
     const n = await publishDuePosts()
@@ -522,4 +538,4 @@ export const marketingMetaLeadsPoll = onSchedule({ schedule: 'every 15 minutes',
     logger.warn('Scheduled posts could not be published', (e as Error).message)
     await recordRun('scheduledPosts', false, 'Posts could not be published.', (e as Error).message)
   }
-})
+}

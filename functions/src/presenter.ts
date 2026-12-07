@@ -87,7 +87,12 @@ async function speak(text: string, language: Parameters<typeof voiceRequest>[1],
 export const marketingTalkStart = onCall({ secrets: [klingKey, sarvamKey], timeoutSeconds: 180 }, async (request) => {
   const { uid } = await requireRole(request, TEAM)
   const c = cloud((request.data as { cloudinary?: unknown })?.cloudinary)
-  const t = cleanTalk(request.data)
+  return startTalk(uid, request.data, c)
+})
+
+/** Reads the script with Sarvam and asks Kling for the talking video (also used by the automatic content plan). */
+export async function startTalk(uid: string, input: unknown, c: { cloud: string; preset: string }) {
+  const t = cleanTalk(input)
   if (typeof t === 'string') throw new HttpsError('invalid-argument', t)
   const presenter = (await db().doc(`marketingPresenters/${t.presenterId}`).get()).data()
   if (!presenter) throw new HttpsError('not-found', 'This presenter was deleted.')
@@ -170,7 +175,7 @@ export const marketingTalkStart = onCall({ secrets: [klingKey, sarvamKey], timeo
   })
   await audit('talk.started', { id: ref.id, taskId, seconds, mode: t.mode, estimateInr, voiceInr }, uid)
   return { id: ref.id, seconds, estimateInr, voiceInr }
-})
+}
 
 export const marketingTalkCheck = onCall({ secrets: [klingKey], timeoutSeconds: 300, memory: '1GiB' }, async (request) => {
   const { uid } = await requireRole(request, TEAM)
@@ -180,6 +185,11 @@ export const marketingTalkCheck = onCall({ secrets: [klingKey], timeoutSeconds: 
   if (!ID.test(tid)) throw new HttpsError('invalid-argument', 'Unknown video.')
   const badge = decodePng(d.badge, 500_000)
   if (!badge) throw new HttpsError('invalid-argument', 'The "AI presenter" badge is missing.')
+  return checkTalk(uid, tid, c, badge)
+})
+
+/** Asks Kling about a talking video; when ready, settles its cost, burns in the badge and copies it to Cloudinary. */
+export async function checkTalk(uid: string, tid: string, c: { cloud: string; preset: string }, badge: Buffer): Promise<{ state: string; url?: string; error?: string; note?: string }> {
   const ref = db().doc(`marketingTalks/${tid}`)
   const talk = (await ref.get()).data() as { status?: string; taskId?: string; reservationId?: string | null; seconds?: number; mode?: TalkMode; voiceCostInr?: number; klingUrl?: string; videoCostInr?: number } | undefined
   if (!talk) throw new HttpsError('not-found', 'This video was deleted.')
@@ -255,4 +265,4 @@ export const marketingTalkCheck = onCall({ secrets: [klingKey], timeoutSeconds: 
   } finally {
     await rm(dir, { recursive: true, force: true })
   }
-})
+}

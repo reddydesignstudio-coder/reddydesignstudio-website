@@ -17,7 +17,7 @@ import {
   type GenerateResponse,
 } from './imagesCore.js'
 
-const geminiKey = defineSecret('GEMINI_API_KEY')
+export const geminiKey = defineSecret('GEMINI_API_KEY')
 const TEAM: Role[] = ['super_admin', 'admin', 'marketing']
 const db = () => getFirestore()
 const base = () => (process.env.GEMINI_API_BASE || 'https://generativelanguage.googleapis.com').replace(/\/$/, '')
@@ -38,7 +38,12 @@ const apiError = (j: unknown) => ((j as { error?: { message?: string } })?.error
 
 export const marketingImageGenerate = onCall({ secrets: [geminiKey], timeoutSeconds: 150, memory: '512MiB' }, async (request) => {
   const { uid } = await requireRole(request, TEAM)
-  const r = cleanRequest(request.data)
+  return generateImage(uid, request.data)
+})
+
+/** Makes one image with Gemini inside the monthly image limit (also used by the automatic content plan). */
+export async function generateImage(uid: string, input: unknown): Promise<{ id: string; mimeType: string; data: string; costInr: number }> {
+  const r = cleanRequest(input)
   if (typeof r === 'string') throw new HttpsError('invalid-argument', r)
 
   // Rate limit per person per hour.
@@ -93,7 +98,7 @@ export const marketingImageGenerate = onCall({ secrets: [geminiKey], timeoutSeco
   await audit('image.generated', { id: ref.id, kind: r.kind, size: r.size, costInr: cost, ok: !('error' in picked) }, uid)
   if ('error' in picked) throw new HttpsError('aborted', `${picked.error} (₹${cost.toFixed(2)} was used.)`)
   return { id: ref.id, mimeType: picked.mimeType, data: picked.data, costInr: cost }
-})
+}
 
 /** Records what the person did with a made image: saved to the library (with its Cloudinary address) or discarded. */
 export const marketingImageDecide = onCall(async (request) => {

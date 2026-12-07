@@ -10,6 +10,8 @@ export interface SocialPost {
   id: string; title: string; caption: string; hashtags: string[]; platforms: Platform[]; imageUrl: string; imageId: string
   ratio: string; kind: string; festival: string; scheduledFor: number | null; status: PostStatus
   results: Partial<Record<Platform, { id: string; at: number }>>; error: string | null; createdAt: number; publishedAt: number | null
+  /** Reels are vertical videos (made by the content plan); everything else is a photo post. */
+  mediaType: 'image' | 'reel'; videoUrl: string; trial: boolean; aiMade: boolean; planItemId: string
 }
 export type PostDraft = Pick<SocialPost, 'title' | 'caption' | 'hashtags' | 'platforms' | 'imageUrl' | 'imageId' | 'ratio' | 'kind' | 'festival' | 'scheduledFor' | 'status'>
 export interface CalendarEvent { id: string; title: string; date: string; note: string }
@@ -35,6 +37,7 @@ export async function listPosts(): Promise<SocialPost[]> {
       id: d.id, title: x.title ?? '', caption: x.caption ?? '', hashtags: x.hashtags ?? [], platforms: x.platforms ?? [], imageUrl: x.imageUrl ?? '',
       imageId: x.imageId ?? '', ratio: x.ratio ?? '', kind: x.kind ?? '', festival: x.festival ?? '', scheduledFor: millis(x.scheduledFor),
       status: x.status ?? 'draft', results: x.results ?? {}, error: x.error ?? null, createdAt: millis(x.createdAt) ?? 0, publishedAt: millis(x.publishedAt),
+      mediaType: x.mediaType === 'reel' ? 'reel' : 'image', videoUrl: x.videoUrl ?? '', trial: x.trial === true, aiMade: x.aiMade === true, planItemId: x.planItemId ?? '',
     }
   })
 }
@@ -75,3 +78,6 @@ export const api = {
 
 /** Local calendar day key, e.g. 2027-01-15. */
 export const dayKey = (ms: number) => { const d = new Date(ms); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
+
+/** A still frame of a Cloudinary video, for cards and previews. */
+export const videoPoster = (url: string) => url.replace('/video/upload/', '/video/upload/so_1,f_jpg,w_600/').replace(/\.mp4$/, '.jpg')

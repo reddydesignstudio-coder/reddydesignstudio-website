@@ -286,7 +286,12 @@ service cloud.firestore {
     // publishing (status scheduled, publishing, published, failed) happen only in Cloud Functions.
     function validPost(d) {
       return d.keys().hasOnly(['title', 'caption', 'hashtags', 'platforms', 'imageUrl', 'imageId', 'ratio', 'kind', 'festival',
-          'scheduledFor', 'status', 'createdBy', 'createdAt', 'updatedBy', 'updatedAt', 'approvedBy', 'approvedAt', 'results', 'error', 'publishedAt', 'publishingAt'])
+          'scheduledFor', 'status', 'createdBy', 'createdAt', 'updatedBy', 'updatedAt', 'approvedBy', 'approvedAt', 'results', 'error', 'publishedAt', 'publishingAt',
+          'mediaType', 'videoUrl', 'trial', 'aiMade', 'planItemId'])
+        && d.get('mediaType', 'image') in ['image', 'reel']
+        && d.get('videoUrl', '') is string && d.get('videoUrl', '').size() < 500
+        && (d.get('videoUrl', '') == '' || d.get('videoUrl', '').matches('^https://res[.]cloudinary[.]com/[A-Za-z0-9_-]+/video/upload/.+'))
+        && d.get('trial', false) is bool && d.get('aiMade', false) is bool
         && d.title is string && d.title.size() <= 120
         && d.caption is string && d.caption.size() <= 2200
         && d.hashtags is list && d.hashtags.size() <= 30
@@ -309,6 +314,11 @@ service cloud.firestore {
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title', 'caption', 'hashtags', 'platforms', 'imageUrl', 'imageId',
             'ratio', 'kind', 'festival', 'scheduledFor', 'status', 'updatedBy', 'updatedAt']);
       allow delete: if hasRole(['super_admin', 'admin', 'marketing']) && resource.data.status in ['draft', 'review'];
+    }
+    // Content plan: dated posts, reels and ad reminders. Written only by Cloud Functions (marketingPlan*), read by the team.
+    match /marketingPlanItems/{id} {
+      allow read: if hasRole(['super_admin', 'admin', 'marketing', 'viewer']);
+      allow write: if false;
     }
     // Phase 7: studio events on the content calendar (festivals are built in; these are PRDS's own dates).
     match /marketingCalendarEvents/{id} {

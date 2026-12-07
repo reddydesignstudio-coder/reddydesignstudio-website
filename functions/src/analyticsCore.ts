@@ -217,6 +217,7 @@ export const JOBS = [
   { id: 'metaGuard', label: 'Ad spending guard (pauses ads at the monthly limit)', locked: true, default: true, where: 'Every hour' },
   { id: 'creditAlerts', label: 'Credit alerts (email and phone when a balance is low or used up)', locked: true, default: true, where: 'Every hour' },
   { id: 'scheduledPosts', label: 'Publish approved posts at their time', locked: false, default: true, where: 'Every 15 minutes' },
+  { id: 'contentPlan', label: 'Content plan: make posts and reels 2 days ahead (when switched on) and add next week', locked: false, default: true, where: 'Every 15 minutes' },
   { id: 'autoQualify', label: 'AI rates new leads (about ₹0.10 each)', locked: false, default: true, where: 'Each new lead' },
   { id: 'waThanks', label: 'WhatsApp thank-you to new enquiries (about ₹0.25 each)', locked: false, default: false, where: 'Each new lead' },
   { id: 'waAutoAck', label: 'WhatsApp auto-reply (free)', locked: false, default: false, where: 'When someone writes first' },

@@ -34,7 +34,7 @@ const SECTIONS: Section[] = [
     ...live(['whatsapp']),
   ] },
   { id: 'ads', label: 'Advertising', icon: 'megaphone', tone: TONES.pink, items: live(['facebook-ads', 'instagram-ads', 'analytics']) },
-  { id: 'ai', label: 'AI & content', icon: 'spark', tone: TONES.violet, items: live(['assistant', 'images', 'video', 'social', 'calendar']) },
+  { id: 'ai', label: 'AI & content', icon: 'spark', tone: TONES.violet, items: live(['plan', 'assistant', 'images', 'video', 'social', 'calendar']) },
   { id: 'setup', label: 'Reports & setup', icon: 'plug', tone: TONES.stone, items: live(['reports', 'automation', 'integrations']) },
   { id: 'portfolio', label: 'Portfolio', icon: 'grid', tone: TONES.amber, roles: SITE, items: [
     { to: '/admin/projects', label: 'Projects & galleries', icon: 'grid' },
