@@ -12,6 +12,8 @@ import {
   getReel, listReels, saveReel, uploadMusic, voiceText, type Reel, type Scene, type Script,
 } from './data'
 import { captionPng, drawCaption, drawEndCard, endCardPng } from './draw'
+import ClipLibrary, { SavedClipPicker } from './ClipLibrary'
+import type { SavedClip } from './data'
 
 const FILM = 'M4 5h16v14H4zM8 5v14m8-14v14M4 9h4m8 0h4M4 15h4m8 0h4'
 const MIC = 'M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3Zm-6 8a6 6 0 0 0 12 0M12 17v4'
@@ -27,6 +29,7 @@ export default function ReelStudio() {
   const toast = useToast()
   const [reels, setReels] = useState<Reel[] | null>(null)
   const [openId, setOpenId] = useState<string | 'new' | null>(null)
+  const [tab, setTab] = useState<'reels' | 'clips'>('reels')
   const load = useCallback(() => { listReels().then(setReels).catch((e) => { setReels([]); toast(errorText(e), 'error') }) }, [toast])
   useEffect(load, [load])
 
@@ -37,7 +40,15 @@ export default function ReelStudio() {
         intro={<>Plan a reel with Claude, animate your own site photos (or describe a shot) with Kling, add a voiceover in English, Telugu or Hindi, and put it together as a 1080 × 1920 reel with captions and your end card. Each clip costs about ₹{CLIP_ESTIMATE_INR} and is made only when you press its button. Nothing is posted from here.</>}
         actions={<button type="button" className="a-btn-primary" onClick={() => setOpenId('new')}><span className="h-4 w-4"><Glyph d={ICON.plus} /></span>New reel</button>}
       />
-      {openId ? (
+      {!openId && (
+        <div className="mb-4 inline-flex rounded-xl bg-white p-1 ring-1 ring-black/5" role="tablist">
+          {([['reels', 'Reels'], ['clips', 'Clip library']] as const).map(([k, t]) => (
+            <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}
+              className={`rounded-lg px-4 py-1.5 text-sm font-medium ${tab === k ? 'bg-gradient-to-r from-amber-400 to-orange-600 text-white shadow' : 'text-stone hover:bg-neutral-50'}`}>{t}</button>
+          ))}
+        </div>
+      )}
+      {!openId && tab === 'clips' ? <ClipLibrary /> : openId ? (
         <Editor key={openId} id={openId === 'new' ? null : openId} onClose={() => { setOpenId(null); load() }} onCreated={(id) => { setOpenId(id); load() }} />
       ) : reels === null ? <Spinner /> : reels.length === 0 ? (
         <Welcome onStart={() => setOpenId('new')} />
@@ -130,6 +141,7 @@ function Editor({ id, onClose, onCreated }: { id: string | null; onClose: () => 
   const [busy, setBusy] = useState<string | null>(null)
   const [library, setLibrary] = useState<StudioImage[]>([])
   const [picking, setPicking] = useState<number | null>(null)
+  const [pickingClip, setPickingClip] = useState<number | null>(null)
   const [count, setCount] = useState(4)
   const [captions, setCaptions] = useState(true)
   const [logo, setLogo] = useState(true)
@@ -200,6 +212,23 @@ function Editor({ id, onClose, onCreated }: { id: string | null; onClose: () => 
       await api.clip(rid, i)
       await refresh(rid)
       toast(`Clip ${i + 1} started. It appears here when Kling finishes.`)
+    } catch (e) { fail(e) } finally { setBusy(null) }
+  }
+
+  /** Puts a saved library clip into scene i (free). An empty shot description takes the clip's own description. */
+  const applySaved = async (i: number, clip: SavedClip) => {
+    setPickingClip(null)
+    setBusy(`clip${i}`)
+    try {
+      const scenes = s.scenes.map((x, j) => (j === i && !x.visual.trim() ? { ...x, visual: clip.visual } : x))
+      const script = { ...s, scenes, title: s.title.trim() || s.brief.trim().slice(0, 60) || 'New reel' }
+      setS(script)
+      let rid = reel?.id ?? id
+      if (!rid) { rid = await createReel(script, uid); onCreated(rid) } else await saveReel(rid, script, uid)
+      setDirty(false)
+      await api.useClip(rid, i, clip.id)
+      await refresh(rid)
+      toast(`Scene ${i + 1} now uses the saved clip (free).`)
     } catch (e) { fail(e) } finally { setBusy(null) }
   }
 
@@ -339,11 +368,12 @@ function Editor({ id, onClose, onCreated }: { id: string | null; onClose: () => 
                 </div>
                 <div className="flex flex-wrap items-center gap-2 border-t border-black/5 bg-neutral-50 px-3 py-2 text-sm">
                   {stale ? <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-amber-800">Shot changed: make a new clip</span>
-                    : c?.status === 'done' ? <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-emerald-800">✓ Clip ready · ₹{c.costInr ?? CLIP_ESTIMATE_INR}</span>
+                    : c?.status === 'done' ? <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-emerald-800">{c.libraryClipId ? '✓ Saved clip · free' : `✓ Clip ready · ₹${c.costInr ?? CLIP_ESTIMATE_INR}`}</span>
                     : c?.status === 'running' || c?.status === 'saving' ? <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-amber-800">Kling is making it…</span>
                     : c?.status === 'failed' ? <span className="rounded-full bg-rose-100 px-2.5 py-0.5 text-rose-800" title={c.error}>Not made, not charged</span>
                     : <span className="text-stone">No clip yet</span>}
                   <span className="flex-1" />
+                  {c?.status !== 'running' && <button type="button" className="a-btn !py-1" disabled={busy !== null} onClick={() => setPickingClip(i)}>Use saved clip</button>}
                   {c?.status === 'running' ? <button type="button" className="a-btn !py-1" onClick={check}>Check now</button>
                     : <button type="button" className="a-btn !py-1" disabled={busy !== null} onClick={() => makeClip(i)}>{busy === `clip${i}` ? 'Starting…' : c?.status === 'done' ? `New clip · ₹${CLIP_ESTIMATE_INR}` : `Make clip · ₹${CLIP_ESTIMATE_INR}`}</button>}
                 </div>
@@ -417,6 +447,7 @@ function Editor({ id, onClose, onCreated }: { id: string | null; onClose: () => 
         </div>
       </Step>
 
+      {pickingClip !== null && <SavedClipPicker onClose={() => setPickingClip(null)} onPick={(c) => applySaved(pickingClip, c)} />}
       {picking !== null && <PhotoPicker library={library} onClose={() => setPicking(null)} onPick={(url) => { editScene(picking, { imageUrl: url }); setPicking(null) }} />}
     </div>
   )

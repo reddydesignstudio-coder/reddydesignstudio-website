@@ -8,7 +8,7 @@ import { callServer } from '../server'
 export type Language = 'en-IN' | 'te-IN' | 'hi-IN'
 export type Speaker = 'shubh' | 'aditya' | 'rahul' | 'priya' | 'ritu' | 'kavya'
 export interface Scene { visual: string; onScreenText: string; voiceover: string; imageUrl: string }
-export interface Clip { status: 'running' | 'saving' | 'done' | 'failed'; url?: string; error?: string; key?: string; costInr?: number; startedAt?: number; visual?: string; imageUrl?: string }
+export interface Clip { status: 'running' | 'saving' | 'done' | 'failed'; url?: string; error?: string; key?: string; costInr?: number; startedAt?: number; visual?: string; imageUrl?: string; libraryClipId?: string }
 export interface Reel {
   id: string; title: string; brief: string; language: Language; speaker: Speaker; scenes: Scene[]; caption: string; hashtags: string[]; musicUrl: string
   status: 'draft' | 'assembling' | 'ready' | 'failed'; clips: Record<string, Clip>; voice: { url: string; key: string; chars?: number; text?: string; language?: string; speaker?: string } | null
@@ -78,6 +78,10 @@ export const api = {
   clip: (id: string, index: number) => callServer<{ id: string; index: number }, { ok: boolean; estimateInr: number }>('marketingReelClip', { id, index }),
   check: (id: string, index: number) => callServer<object, { state: string; url?: string; error?: string; note?: string }>('marketingReelClipCheck', { id, index, cloudinary: cloudinary() }),
   voice: (id: string) => callServer<object, { url: string; costInr: number; reused: boolean }>('marketingReelVoice', { id, cloudinary: cloudinary() }),
+  makeClip: (visual: string, imageUrl: string, label: string) =>
+    callServer<object, { id: string; estimateInr: number }>('marketingClipMake', { visual, imageUrl, label }),
+  checkClip: (id: string) => callServer<object, { state: string; url?: string; error?: string; note?: string }>('marketingClipCheck', { id, cloudinary: cloudinary() }),
+  useClip: (id: string, index: number, clipId: string) => callServer<object, { url: string }>('marketingReelUseClip', { id, index, clipId }),
   assemble: (id: string, overlays: (string | null)[], endCard: string, useVoice: boolean) =>
     callServer<object, { url: string }>('marketingReelAssemble', { id, cloudinary: cloudinary(), overlays, endCard, useVoice }),
 }
@@ -96,3 +100,23 @@ export async function uploadMusic(file: File): Promise<string> {
   if (!res.ok || !j.secure_url) throw new Error(j.error?.message || 'Upload failed. Please try again.')
   return j.secure_url
 }
+
+// ---------- Clip library ----------
+// Every finished clip is kept here (on Cloudinary, so it never expires) and can be put into any reel for free.
+export interface SavedClip {
+  id: string; status: 'running' | 'saving' | 'done' | 'failed'; label: string; url: string | null; visual: string; imageUrl: string
+  costInr: number; source: 'library' | 'reel'; reelId: string | null; createdAt: number; error: string | null
+}
+export async function listClips(): Promise<SavedClip[]> {
+  const snap = await getDocs(query(collection(db(), 'marketingClips'), orderBy('createdAt', 'desc'), limit(200)))
+  return snap.docs.map((d) => {
+    const x = d.data()
+    return {
+      id: d.id, status: (x.status as SavedClip['status']) ?? 'running', label: String(x.label ?? ''), url: (x.url as string) ?? null,
+      visual: String(x.visual ?? ''), imageUrl: String(x.imageUrl ?? ''), costInr: Number(x.costInr) || 0, source: x.source === 'reel' ? 'reel' : 'library',
+      reelId: (x.reelId as string) ?? null, createdAt: millis(x.createdAt), error: (x.error as string) ?? null,
+    }
+  })
+}
+export const renameClip = (id: string, label: string) => updateDoc(doc(db(), 'marketingClips', id), { label: label.slice(0, 80) })
+export const deleteClip = (id: string) => deleteDoc(doc(db(), 'marketingClips', id))

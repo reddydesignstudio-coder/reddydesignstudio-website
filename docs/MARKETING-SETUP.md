@@ -174,13 +174,12 @@ npx firebase-tools functions:secrets:set WHATSAPP_VERIFY_TOKEN --project <websit
 ### Kling video clips and Sarvam voiceover (Phase 8)
 
 1. **Kling:** on the Kling AI developer platform (app.klingai.com/global/dev), buy a small **prepaid** resource pack
-   (no auto top-up) and create an API key pair (Access Key + Secret Key).
+   (no auto top-up) and create one API key (it starts with `api-key-kling-`). Leave the IP allowlist off.
 2. **Sarvam:** on dashboard.sarvam.ai, add prepaid credits and create an API subscription key.
-3. Store all three yourself (paste each only at the terminal prompt):
+3. Store both yourself (paste each only at the terminal prompt):
 
 ```bash
-npx firebase-tools functions:secrets:set KLING_ACCESS_KEY --project <website-project-id>
-npx firebase-tools functions:secrets:set KLING_SECRET_KEY --project <website-project-id>
+npx firebase-tools functions:secrets:set KLING_API_KEY --project <website-project-id>
 npx firebase-tools functions:secrets:set SARVAM_API_KEY --project <website-project-id>
 ```
 
@@ -211,3 +210,29 @@ The server reads Google Analytics with its own Google account, so no key or pass
 
 Reports are not saved to Google Drive: a server account has no storage in a personal Drive. Use **Save as PDF** or
 **Excel (CSV)** on each report instead.
+
+### Credit alerts: email and phone notifications
+
+Every hour the server checks the balance of each prepaid service (Claude, Gemini, Kling, Sarvam and the Meta ad
+account). When one drops to about 20%, or runs out, the owner gets an email and a phone notification that say where
+to top up, what to buy and which login the account uses. Nothing is ever bought automatically.
+
+- Kling is read live from its account. Claude, Sarvam and Meta have no balance API: enter the balance once in
+  Admin → Integrations → **Credits & alerts**, and the app subtracts what it spends. A service that refuses a request
+  for lack of credit is marked "used up" straight away.
+- Gemini has no prepaid balance; its limit is the monthly spend cap in AI Studio.
+
+**Email (once, after Blaze):**
+
+1. The Gmail account that sends the alerts needs 2-Step Verification on. Then open Google Account → Security →
+   **App passwords**, create one named "PRDS alerts" and keep it in your password manager.
+2. `npx firebase-tools functions:secrets:set GMAIL_APP_PASSWORD --project <website-project-id>` and paste it there.
+3. In Admin → Integrations → Credits & alerts → **Where alerts go, and which login each account uses**: enter the sending Gmail address, the address that
+   receives alerts, and the login email of each account. Save, then press **Send a test alert**.
+
+**Phone notifications:**
+
+1. The Web Push key (Firebase console → Project settings → Cloud Messaging → Web Push certificates) is public and is
+   set as the GitHub Actions variable `VITE_FCM_VAPID_KEY`.
+2. On the phone, open the Admin Panel, go to Credits & alerts and press **Turn on notifications on this device**.
+   On iPhone, first add the Admin Panel to the Home Screen (Share → Add to Home Screen) and open it from there.

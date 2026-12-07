@@ -33,6 +33,8 @@ jobs:
       VITE_SITE_URL: ${{ vars.VITE_SITE_URL || 'https://reddydesignstudio.com' }}
       # Google Analytics 4 measurement ID (public). Empty turns analytics off.
       VITE_GA_MEASUREMENT_ID: ${{ vars.VITE_GA_MEASUREMENT_ID || 'G-S274S20FG0' }}
+      # Public Web Push key for phone notifications (not a secret).
+      VITE_FCM_VAPID_KEY: ${{ vars.VITE_FCM_VAPID_KEY || 'BFBW4P2UEHBHBhPEjMpRSNG4WK805pjKS8rZopKuw15EnGgAw9Q36FWOnvKzlhA519W2Y3hpSZB0nX8KoVv50Y0' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

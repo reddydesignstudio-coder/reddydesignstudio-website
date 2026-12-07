@@ -7,6 +7,7 @@ import { callServer, serverMissing, type BudgetStatus, type IntegrationStatus } 
 import { formatDateTime, inr } from './format'
 import MetaCard from './ads/MetaCard'
 import AssistantSettingsCard from './assistant/SettingsCard'
+import CreditsCard from './credits/CreditsCard'
 
 /** Shown when the marketing server is not deployed yet. Mirrors functions/src/config.ts. */
 const CATALOGUE: Omit<IntegrationStatus, 'status' | 'account' | 'lastTestedAt' | 'lastError'>[] = [
@@ -166,6 +167,7 @@ export default function Integrations() {
 
       {role !== 'marketing' && role !== 'viewer' && <MetaCard offline={offline} onTested={loadStatus} />}
       {canTest && <AssistantSettingsCard />}
+      {canTest && <CreditsCard />}
 
       <Card
         title="Monthly spending limits"

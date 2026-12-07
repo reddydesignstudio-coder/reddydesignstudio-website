@@ -368,6 +368,36 @@ service cloud.firestore {
             'hashtags', 'musicUrl', 'updatedBy', 'updatedAt']);
       allow delete: if hasRole(['super_admin', 'admin', 'marketing']) && resource.data.get('busy', false) != true;
     }
+    // Credit alerts: balances and sent alerts are written only by Cloud Functions; admins see them.
+    // Each admin may register their own browser for push notifications (the token is only readable by the server).
+    match /marketingCredits/{id} {
+      allow read: if hasRole(['super_admin', 'admin']);
+      allow write: if false;
+    }
+    match /marketingAlerts/{id} {
+      allow read: if hasRole(['super_admin', 'admin']);
+      allow write: if false;
+    }
+    match /marketingPushTokens/{id} {
+      allow create, update: if hasRole(['super_admin', 'admin'])
+        && request.resource.data.keys().hasOnly(['token', 'uid', 'device', 'createdAt'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.token is string && request.resource.data.token.size() > 20 && request.resource.data.token.size() < 600
+        && request.resource.data.device is string && request.resource.data.device.size() <= 120
+        && request.resource.data.createdAt == request.time;
+      allow delete: if hasRole(['super_admin', 'admin']) && resource.data.uid == request.auth.uid;
+      allow read: if false;
+    }
+    // Clip library: finished Kling clips kept on Cloudinary for reuse in any reel. Made and filled in only by Cloud Functions;
+    // the team may rename a clip, and an admin may remove it from the list (the paid file stays on Cloudinary).
+    match /marketingClips/{id} {
+      allow read: if hasRole(['super_admin', 'admin', 'marketing', 'viewer']);
+      allow create: if false;
+      allow update: if hasRole(['super_admin', 'admin', 'marketing'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['label'])
+        && request.resource.data.label is string && request.resource.data.label.size() <= 80;
+      allow delete: if hasRole(['super_admin', 'admin']) && resource.data.status in ['done', 'failed'];
+    }
     // Phase 9: WhatsApp. Contacts are kept by the marketing team; whether someone agreed to messages is recorded
     // with a note of how. Conversations, templates, opt-outs (STOP) and sending are server-only. Greetings to many people
     // are drafted here and sent only by an admin through the server.

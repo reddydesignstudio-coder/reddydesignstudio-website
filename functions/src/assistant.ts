@@ -7,6 +7,8 @@ import { getFirestore, FieldValue, Timestamp } from 'firebase-admin/firestore'
 import { onCall, HttpsError } from 'firebase-functions/https'
 import { onDocumentCreated } from 'firebase-functions/firestore'
 import { defineSecret } from 'firebase-functions/params'
+import { markOut } from './alerts.js'
+import { outOfCredit } from './creditsCore.js'
 import { requireRole } from './roles.js'
 import { audit } from './audit.js'
 import { loadBudgets, reserveSpend, settleSpend, spentThisMonth, monthKeyIst } from './budget.js'
@@ -45,6 +47,10 @@ export async function paidCall(params: Anthropic.MessageCreateParamsNonStreaming
     await settleSpend(reservation.id, null)
     if (e instanceof Anthropic.AuthenticationError) throw new HttpsError('failed-precondition', 'The Claude API key was refused. A super admin should check it in Secret Manager.')
     if (e instanceof Anthropic.RateLimitError) throw new HttpsError('resource-exhausted', 'Claude is busy right now. Try again in a minute.')
+    if (e instanceof Anthropic.APIError && outOfCredit('claude', e.status ?? 0, e.error ?? e.message)) {
+      await markOut('claude', 'Claude says the credit balance is too low.')
+      throw new HttpsError('resource-exhausted', 'Claude credits are used up. The owner has been emailed; top up in the Claude Console, then try again.')
+    }
     if (e instanceof Anthropic.APIError) throw new HttpsError('unavailable', `Claude could not answer (${e.status ?? 'network'}). Try again shortly.`)
     throw e
   }

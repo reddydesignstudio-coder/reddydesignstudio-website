@@ -90,7 +90,7 @@ export {
 export { marketingAssistantChat, marketingIdeaDecide, marketingLeadQualify, marketingLeadQualifyOnCreate, marketingClaudeTest } from './assistant.js'
 export { marketingImageGenerate, marketingImageDecide, marketingGeminiTest } from './images.js'
 export { marketingPostApprove, marketingPostUnschedule, marketingPostCaption } from './social.js'
-export { marketingReelStoryboard, marketingReelClip, marketingReelClipCheck, marketingReelVoice, marketingReelAssemble, marketingKlingTest, marketingSarvamTest } from './reels.js'
+export { marketingReelStoryboard, marketingReelClip, marketingReelClipCheck, marketingReelVoice, marketingReelAssemble, marketingClipMake, marketingClipCheck, marketingReelUseClip, marketingKlingTest, marketingSarvamTest } from './reels.js'
 export {
   marketingWaSaveSettings, marketingWaTest, marketingWaSyncTemplates, marketingWaSubmitStarters, marketingWaSend, marketingWaBroadcastPreview,
   marketingWaBroadcastSend, marketingWaBroadcastReturn, marketingWaWebhook, marketingWaLeadWelcome, marketingWaMarkRead,
@@ -98,3 +98,6 @@ export {
 export {
   marketingAnalytics, marketingGa4SaveSettings, marketingGa4Test, marketingReportGenerate, marketingAutomationStatus, marketingAutomationSave,
 } from './analytics.js'
+
+export { marketingCreditsSetBalance, marketingCreditsCheck, marketingCreditsSettings, marketingCreditsTestAlert } from './credits.js'
+export { marketingCreditAlert } from './alerts.js'

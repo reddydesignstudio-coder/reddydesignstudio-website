@@ -6,6 +6,8 @@ import './init.js'
 import { getFirestore, FieldValue, Timestamp } from 'firebase-admin/firestore'
 import { onCall, HttpsError } from 'firebase-functions/https'
 import { defineSecret } from 'firebase-functions/params'
+import { markOut } from './alerts.js'
+import { outOfCredit } from './creditsCore.js'
 import { requireRole } from './roles.js'
 import { audit } from './audit.js'
 import { reserveSpend, settleSpend } from './budget.js'
@@ -68,6 +70,10 @@ export const marketingImageGenerate = onCall({ secrets: [geminiKey], timeoutSeco
     await settleSpend(reservation.id, null)
     if (res.status === 400 && /api key/i.test(apiError(res.json))) throw new HttpsError('failed-precondition', 'The Gemini API key was refused. A super admin should check it in Secret Manager.')
     if (res.status === 401 || res.status === 403) throw new HttpsError('failed-precondition', 'The Gemini API key was refused or has no access to this model.')
+    if (outOfCredit('gemini', res.status, res.json)) {
+      await markOut('gemini', 'Google stopped image making: the Gemini spend cap is reached.')
+      throw new HttpsError('resource-exhausted', 'The Gemini spend cap for this month is reached. The owner has been emailed.')
+    }
     if (res.status === 429) throw new HttpsError('resource-exhausted', 'Google is busy or the Gemini quota is used up. Try again in a minute.')
     if (res.status === 400) throw new HttpsError('invalid-argument', `Google could not make this image: ${apiError(res.json) || 'bad request'}.`)
     throw new HttpsError('unavailable', `Google could not make the image right now (${res.status}). Try again shortly.`)
