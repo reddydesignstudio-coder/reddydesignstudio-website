@@ -67,7 +67,7 @@ export default function PlanPage() {
   const spent = (items ?? []).filter((i) => i.madeMonth === month).reduce((s, i) => s + i.costInr, 0)
   const limit = settings?.monthlyLimitInr ?? 1500
   const due = useMemo(() => reminders(items ?? [], posts, now, Boolean(settings?.autoMake)), [items, posts, now, settings])
-  const shown = (items ?? []).filter((i) => showPast || i.slot > now - 86_400_000)
+  const shown = (items ?? []).filter((i) => showPast || i.slot > now - 86_400_000).sort((a, b) => a.slot - b.slot)
   const weeks = useMemo(() => {
     const m = new Map<string, PlanItem[]>()
     for (const i of shown) { const k = weekOf(i.slot); if (!m.has(k)) m.set(k, []); m.get(k)!.push(i) }
@@ -122,7 +122,7 @@ export default function PlanPage() {
 
       {items === null ? <Spinner /> : (
         <>
-          <div className="mb-6 grid gap-4 lg:grid-cols-3">
+          <div className="mb-6 grid grid-cols-1 gap-4 lg:grid-cols-3">
             <section className={`${panel} bg-gradient-to-br from-violet-600 to-fuchsia-600 text-white ring-0`}>
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
@@ -137,13 +137,13 @@ export default function PlanPage() {
                 )}
               </div>
               {admin && settings && (
-                <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <label className="text-sm text-white/90">Monthly limit (₹)
                     <span className="mt-1 flex gap-2"><input id="plan-limit" inputMode="numeric" className="a-input min-w-0 text-ink" value={limitText} onChange={(e) => setLimitText(e.target.value)} />
                       <button type="button" className="rounded-xl bg-white px-3 text-sm font-semibold text-violet-700" onClick={saveLimit}>Save</button></span>
                   </label>
                   <label className="text-sm text-white/90">Presenter for presenter reels
-                    <select id="plan-presenter" className="a-input mt-1 text-ink" value={settings.presenterId} onChange={(e) => run('presenter', async () => { await api.settings({ presenterId: e.target.value }); load() })}>
+                    <select id="plan-presenter" className="a-input mt-1 w-full min-w-0 text-ink" value={settings.presenterId} onChange={(e) => run('presenter', async () => { await api.settings({ presenterId: e.target.value }); load() })}>
                       <option value="">None (use an AI reel)</option>
                       {presenters.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
                     </select>
