@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect } from 'react'
 import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { recordPageView } from './lib/attribution'
+import { gaPageView } from './lib/ga'
 import { AuthProvider } from './context/AuthContext'
 import { SiteProvider } from './context/SiteContext'
 import { Layout } from './components/layout/Layout'
@@ -26,7 +27,11 @@ const AdminApp = lazy(() => import('./admin/AdminApp'))
 function TrackPages() {
   const { pathname, search } = useLocation()
   useEffect(() => {
-    if (!pathname.startsWith('/admin')) recordPageView(pathname, search)
+    if (pathname.startsWith('/admin')) return
+    recordPageView(pathname, search)
+    // Let the page set its title first.
+    const t = setTimeout(() => gaPageView(pathname), 300)
+    return () => clearTimeout(t)
   }, [pathname, search])
   return null
 }

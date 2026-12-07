@@ -9,6 +9,7 @@ interface ImportMetaEnv {
   readonly VITE_CLOUDINARY_UPLOAD_PRESET?: string
   readonly VITE_SITE_URL?: string
   readonly VITE_USE_EMULATORS?: string
+  readonly VITE_GA_MEASUREMENT_ID?: string
 }
 
 interface ImportMeta {

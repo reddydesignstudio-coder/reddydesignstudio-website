@@ -31,6 +31,8 @@ jobs:
       VITE_CLOUDINARY_CLOUD_NAME: ${{ vars.VITE_CLOUDINARY_CLOUD_NAME }}
       VITE_CLOUDINARY_UPLOAD_PRESET: ${{ vars.VITE_CLOUDINARY_UPLOAD_PRESET }}
       VITE_SITE_URL: ${{ vars.VITE_SITE_URL || 'https://reddydesignstudio.com' }}
+      # Google Analytics 4 measurement ID (public). Empty turns analytics off.
+      VITE_GA_MEASUREMENT_ID: ${{ vars.VITE_GA_MEASUREMENT_ID || 'G-MTCKV52QG5' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

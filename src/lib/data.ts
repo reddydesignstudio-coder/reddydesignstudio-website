@@ -201,6 +201,7 @@ export async function submitEnquiry(input: EnquiryInput, attribution?: Attributi
     status: 'new',
     createdAt: serverTimestamp(),
   })
+  void import('./ga').then((m) => m.gaEnquirySent()).catch(() => {})
   // Where the visitor came from is saved separately, so the enquiry itself never depends on it.
   if (attribution) {
     try {
