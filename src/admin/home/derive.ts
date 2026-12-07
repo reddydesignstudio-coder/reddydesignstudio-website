@@ -224,10 +224,11 @@ export function ago(t: number, now: number): string {
 
 /* ---------- Health ---------- */
 
-/** Share of open leads with nothing overdue or waiting. Shown as "Follow-ups on track". */
+/** Share of open leads that are on track: no follow-up time already passed, and no new lead left uncontacted for
+ *  over a day. A follow-up due later today still counts as on track. Shown as "Follow-ups on track". */
 export function onTrack(d: HomeData): { pct: number; open: number; behind: number } | null {
   if (!d.leads) return null
   const o = d.leads.filter(open)
-  const behind = o.filter((l) => needsAttention(l, d.now)).length
+  const behind = o.filter((l) => (l.followUpAt !== null && l.followUpAt < d.now) || needsAttention(l, d.now) === 'uncontacted').length
   return { pct: o.length ? Math.round(((o.length - behind) / o.length) * 100) : 100, open: o.length, behind }
 }

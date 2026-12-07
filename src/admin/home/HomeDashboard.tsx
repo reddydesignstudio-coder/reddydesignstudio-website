@@ -10,7 +10,7 @@ import { useAuth } from '../../context/AuthContext'
 import { useActor } from '../marketing/leads/shared'
 import { loadHome, type HomeData } from './data'
 import {
-  SOURCES, STAGES, activity, adBudget, ago, credits, inr, kpis, nextFestival, onTrack, tasks, week, weeks, incoming,
+  SOURCES, STAGES, activity, timeOf, adBudget, ago, credits, inr, kpis, nextFestival, onTrack, tasks, week, weeks, incoming,
   type EventKind, type SourceId, type TaskKind,
 } from './derive'
 
@@ -23,6 +23,12 @@ export default function HomeDashboard() {
   const reload = () => loadHome(actor).then(setData)
   useEffect(() => {
     reload()
+    // Keep every open tab current: reload when the tab comes back into view and every 5 minutes while it is open,
+    // so a phone and a computer never show different numbers because one page was opened hours earlier.
+    const onShow = () => { if (document.visibilityState === 'visible') reload() }
+    document.addEventListener('visibilitychange', onShow)
+    const timer = window.setInterval(onShow, 5 * 60 * 1000)
+    return () => { document.removeEventListener('visibilitychange', onShow); window.clearInterval(timer) }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [actor])
   if (!data) return <Spinner />
@@ -32,7 +38,7 @@ export default function HomeDashboard() {
 export function HomeView({ data, name, onReload }: { data: HomeData; name: string; onReload?: () => void }) {
   return (
     <>
-      <Hero data={data} name={name} />
+      <Hero data={data} name={name} onReload={onReload} />
       <Kpis data={data} />
       <div className="mb-6 grid grid-cols-1 gap-6 lg:grid-cols-[1.55fr_1fr]">
         <div className="lg:order-2"><Today data={data} /></div>
@@ -62,7 +68,7 @@ function NotConnected({ children }: { children: ReactNode }) {
 
 /* ---------------- Hero ---------------- */
 
-function Hero({ data, name }: { data: HomeData; name: string }) {
+function Hero({ data, name, onReload }: { data: HomeData; name: string; onReload?: () => void }) {
   const actions = [
     { label: 'New lead', icon: 'users', to: '/admin/marketing/leads', cls: 'from-sky-400 to-indigo-500' },
     { label: 'Create a post', icon: 'image', to: '/admin/marketing/social', cls: 'from-fuchsia-500 to-pink-500' },
@@ -100,6 +106,9 @@ function Hero({ data, name }: { data: HomeData; name: string }) {
             <p className="font-semibold text-white">Follow-ups on track</p>
             <p className="text-xs text-bone/65">
               {!track ? 'Lead CRM not connected' : track.open === 0 ? 'No open leads right now' : <>{track.open - track.behind} of {track.open} open leads<br />{track.behind ? `${track.behind} need you` : 'Nothing overdue'}</>}
+            </p>
+            <p className="mt-1 text-[0.65rem] text-bone/45">
+              Updated {timeOf(data.now)}{onReload && <> · <button type="button" className="underline hover:text-bone" onClick={onReload}>Refresh</button></>}
             </p>
           </div>
         </div>
