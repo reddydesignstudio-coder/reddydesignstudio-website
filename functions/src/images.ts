@@ -91,7 +91,7 @@ export async function generateImage(uid: string, input: unknown): Promise<{ id: 
   const picked = pickImage(out)
   const ref = db().collection('marketingImages').doc()
   await ref.set({
-    kind: r.kind, idea: r.idea, text: r.text, ratio: r.ratio, size: r.size, hasReference: Boolean(r.reference), prompt: buildPrompt(r),
+    kind: r.kind, look: r.look, idea: r.idea, text: r.text, ratio: r.ratio, size: r.size, hasReference: Boolean(r.reference), prompt: buildPrompt(r),
     model: IMAGE_MODEL, costInr: cost, status: 'error' in picked ? 'failed' : 'new', error: 'error' in picked ? picked.error : null,
     url: null, branded: false, uid, createdAt: FieldValue.serverTimestamp(), decidedAt: null, decidedBy: null,
   })

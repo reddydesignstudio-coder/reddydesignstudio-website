@@ -43,7 +43,18 @@ const KIND_GUIDE: Record<Kind, string> = {
   other: 'A high-quality photograph for an architecture and interior design studio in Hyderabad, India.',
 }
 
+/** How the picture is drawn. Photo is the default; the others are for concept and design-story posts. */
+export const LOOKS = {
+  photo: '',
+  render: 'a polished architectural 3D visualisation (high-end V-Ray / Corona style render), crisp and clean',
+  sketch: 'a hand-drawn architectural pencil and ink sketch on white paper, confident linework, light shading',
+  watercolour: 'an architectural watercolour illustration with soft washes over fine ink lines',
+} as const
+export type Look = keyof typeof LOOKS
+
 export interface ImageRequest {
+  /** Photo unless the prompt builder chose another look. */
+  look: Look
   kind: Kind
   idea: string
   ratio: Ratio
@@ -76,19 +87,22 @@ export function cleanRequest(d: unknown): ImageRequest | string {
     if (data.length > 9_000_000) return 'The starting photo must be under about 6 MB.'
     reference = { mimeType, data }
   }
-  return { kind, idea, ratio, size, text, reference }
+  const look = (Object.keys(LOOKS) as Look[]).find((l) => l === x.look) ?? 'photo'
+  return { look, kind, idea, ratio, size, text, reference }
 }
 
 /** The full instruction sent to the model. Our own logo is added later in the browser, never by the model. */
 export function buildPrompt(r: ImageRequest): string {
+  const drawn = r.look && r.look !== 'photo' ? LOOKS[r.look] : ''
   const lines = [
     KIND_GUIDE[r.kind],
+    drawn ? `Draw it as ${drawn}, not as a photograph.` : '',
     `Subject: ${r.idea}`,
     r.reference ? 'Use the attached photo as the starting point: keep its layout and architecture recognisable while applying the request.' : '',
     r.text
       ? `Include this text exactly once, spelled exactly, in clean elegant lettering that suits the image: "${r.text}". No other words.`
       : 'Do not include any text, letters, logos, signatures or watermarks.',
-    'Photorealistic, high detail, balanced composition with some calm space near one bottom corner for a small logo.',
+    drawn ? 'High detail, balanced composition with some calm space near one bottom corner for a small logo.' : 'Photorealistic, high detail, balanced composition with some calm space near one bottom corner for a small logo.',
     'Avoid: distorted geometry, extra limbs, warped faces, gibberish signs, cartoon or plastic CGI look.',
   ]
   return lines.filter(Boolean).join('\n')

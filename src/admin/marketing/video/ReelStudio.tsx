@@ -16,6 +16,7 @@ import ClipLibrary, { SavedClipPicker } from './ClipLibrary'
 import PresenterStudio from './Presenter'
 import type { SavedClip } from './data'
 import CostCheck from '../credits/CostCheck'
+import PromptBuilder, { BuildShotButton } from '../prompt/PromptBuilder'
 
 const FILM = 'M4 5h16v14H4zM8 5v14m8-14v14M4 9h4m8 0h4M4 15h4m8 0h4'
 const MIC = 'M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3Zm-6 8a6 6 0 0 0 12 0M12 17v4'
@@ -143,6 +144,7 @@ function Editor({ id, onClose, onCreated }: { id: string | null; onClose: () => 
   const [busy, setBusy] = useState<string | null>(null)
   const [library, setLibrary] = useState<StudioImage[]>([])
   const [picking, setPicking] = useState<number | null>(null)
+  const [building, setBuilding] = useState<number | null>(null)
   const [pickingClip, setPickingClip] = useState<number | null>(null)
   const [count, setCount] = useState(4)
   const [captions, setCaptions] = useState(true)
@@ -371,6 +373,7 @@ function Editor({ id, onClose, onCreated }: { id: string | null; onClose: () => 
                   </div>
                   <div className="min-w-0 flex-1 space-y-2">
                     <textarea className="a-input min-h-20 text-sm" value={sc.visual} placeholder="The shot: subject, materials, light and one slow camera move" aria-label={`Scene ${i + 1} shot`} onChange={(e) => editScene(i, { visual: e.target.value })} />
+                    <BuildShotButton onClick={() => setBuilding(i)} />
                     <input className="a-input text-sm" value={sc.onScreenText} placeholder="Words on screen (2–6)" aria-label={`Scene ${i + 1} words on screen`} onChange={(e) => editScene(i, { onScreenText: e.target.value })} />
                     <textarea className="a-input min-h-14 text-sm" value={sc.voiceover} placeholder="Voiceover line (about 12 words)" aria-label={`Scene ${i + 1} voiceover`} onChange={(e) => editScene(i, { voiceover: e.target.value })} />
                   </div>
@@ -457,6 +460,9 @@ function Editor({ id, onClose, onCreated }: { id: string | null; onClose: () => 
       </Step>
 
       {pickingClip !== null && <SavedClipPicker onClose={() => setPickingClip(null)} onPick={(c) => applySaved(pickingClip, c)} />}
+      {building !== null && (
+        <PromptBuilder target="clip" photo={Boolean(s.scenes[building]?.imageUrl)} onClose={() => setBuilding(null)} onUse={(t) => { editScene(building, { visual: t }); setBuilding(null); toast(`Scene ${building + 1} shot filled in.`) }} />
+      )}
       {picking !== null && <PhotoPicker library={library} onClose={() => setPicking(null)} onPick={(url) => { editScene(picking, { imageUrl: url }); setPicking(null) }} />}
     </div>
   )

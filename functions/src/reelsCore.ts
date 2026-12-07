@@ -47,6 +47,9 @@ export interface Scene {
   imageUrl: string
 }
 
+/** Longest shot description (Kling accepts up to 2,500 characters; the prompt builder stays well under). */
+export const VISUAL_MAX = 900
+
 const NEGATIVE = 'text, letters, watermark, logo, distorted architecture, warped lines, people faces close-up, blurry, low quality, cartoon'
 
 /** Cloudinary crops the start frame to 9:16 JPEG on the fly so Kling gets the right shape. */
@@ -143,7 +146,7 @@ export function cleanStoryboard(v: unknown): { title: string; scenes: Omit<Scene
   const o = v as { title?: unknown; scenes?: unknown; caption?: unknown; hashtags?: unknown } | null
   if (!o || !Array.isArray(o.scenes) || o.scenes.length < 1) return null
   const scenes = o.scenes.slice(0, MAX_SCENES).map((s: { visual?: unknown; onScreenText?: unknown; voiceover?: unknown }) => ({
-    visual: clip(s?.visual, 600), onScreenText: clip(s?.onScreenText, 60), voiceover: clip(s?.voiceover, 300),
+    visual: clip(s?.visual, VISUAL_MAX), onScreenText: clip(s?.onScreenText, 60), voiceover: clip(s?.voiceover, 300),
   })).filter((s) => s.visual)
   if (!scenes.length) return null
   const hashtags = (Array.isArray(o.hashtags) ? o.hashtags : []).map((h) => clip(h, 60).replace(/^#+/, '').replace(/[^\p{L}\p{N}_]/gu, '')).filter(Boolean).slice(0, 30)
@@ -174,7 +177,7 @@ export function voiceKey(text: string, language: string, speaker: string): strin
 
 export function toScenes(v: unknown): Scene[] {
   return (Array.isArray(v) ? v : []).slice(0, MAX_SCENES).map((s: Partial<Scene>) => ({
-    visual: clip(s?.visual, 600), onScreenText: clip(s?.onScreenText, 60), voiceover: clip(s?.voiceover, 300), imageUrl: clip(s?.imageUrl, 500),
+    visual: clip(s?.visual, VISUAL_MAX), onScreenText: clip(s?.onScreenText, 60), voiceover: clip(s?.voiceover, 300), imageUrl: clip(s?.imageUrl, 500),
   }))
 }
 

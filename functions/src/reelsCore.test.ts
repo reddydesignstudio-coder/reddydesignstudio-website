@@ -126,3 +126,8 @@ test('automatic reels: captions as ASS subtitles, drawn by ffmpeg after the conc
   const graph = args[args.indexOf('-filter_complex') + 1]
   assert.match(graph, /concat=n=3:v=1:a=0\[vcat\];\[vcat\]subtitles=\/tmp\/x\/subs\.ass:fontsdir=\/srv\/assets\/fonts\[vout\]/)
 })
+
+test('shot descriptions from the prompt builder fit (up to 900 characters)', () => {
+  const long = 'A'.repeat(850)
+  assert.equal(cleanStoryboard({ title: 'T', scenes: [{ visual: long, onScreenText: '', voiceover: '' }], caption: '', hashtags: [] })!.scenes[0].visual.length, 850)
+})
