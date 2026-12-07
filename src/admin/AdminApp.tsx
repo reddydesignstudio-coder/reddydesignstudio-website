@@ -7,7 +7,7 @@ import { firebaseConfigured } from '../lib/firebase'
 import { ConfirmProvider, Spinner, ToastProvider } from './components/ui'
 import { AdminIcon } from './components/AdminIcon'
 
-const Overview = lazy(() => import('./modules/Overview'))
+const HomeDashboard = lazy(() => import('./home/HomeDashboard'))
 const ProjectsList = lazy(() => import('./modules/Projects').then((m) => ({ default: m.ProjectsList })))
 const ProjectEditor = lazy(() => import('./modules/Projects').then((m) => ({ default: m.ProjectEditor })))
 const Featured = lazy(() => import('./modules/Featured'))
@@ -142,11 +142,11 @@ export default function AdminApp() {
               </header>
             <main className="px-4 py-8 sm:px-8 sm:py-10">
               {/* Marketing pages (boards, dashboards) use the full width so nothing needs sideways scrolling. */}
-              <div className={`mx-auto ${location.pathname.startsWith('/admin/marketing') ? 'max-w-[90rem]' : 'max-w-5xl'}`}>
+              <div className={`mx-auto ${location.pathname.startsWith('/admin/marketing') || /^\/admin\/?$/.test(location.pathname) ? 'max-w-[90rem]' : 'max-w-5xl'}`}>
                 {location.pathname.startsWith('/admin/marketing') && <CreditBanner />}
                 <Suspense fallback={<Spinner />}>
                   <Routes>
-                    <Route index element={role && SITE.includes(role) ? <Overview /> : <Navigate to="/admin/marketing/dashboard" replace />} />
+                    <Route index element={role && SITE.includes(role) ? <HomeDashboard /> : <Navigate to="/admin/marketing/dashboard" replace />} />
                     <Route path="marketing/*" element={<MarketingRoutes />} />
                     <Route path="projects" element={site(<ProjectsList />)} />
                     <Route path="projects/:id" element={site(<ProjectEditor />)} />
