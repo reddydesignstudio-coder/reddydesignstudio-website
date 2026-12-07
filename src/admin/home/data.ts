@@ -13,6 +13,7 @@ import { api as analyticsApi, type Ga4 } from '../marketing/analytics/data'
 import { getSettings as getWaSettings, listThreads, type Thread } from '../marketing/whatsapp/data'
 import { getMetaIds, getSummary, type Summary } from '../marketing/ads/data'
 import { listImages, type StudioImage } from '../marketing/images/data'
+import { getPlanSettings, listPlan, type PlanItem } from '../marketing/plan/data'
 
 export interface HomeData {
   now: number
@@ -35,6 +36,9 @@ export interface HomeData {
   ads: Summary | null
   metaLinked: boolean
   whatsapp: { configured: boolean; threads: Thread[] | null }
+  /** Content plan items (create and post reminders); null when not readable. */
+  plan: PlanItem[] | null
+  planAuto: boolean
 }
 
 const ok = async <T,>(p: Promise<T>): Promise<T | null> => {
@@ -46,7 +50,7 @@ const ok = async <T,>(p: Promise<T>): Promise<T | null> => {
 }
 
 export async function loadHome(actor: Actor | null): Promise<HomeData> {
-  const [enquiries, leads, projects, starter, locations, posts, events, reels, clips, images, credits, budgets, spend, analytics, ads, meta, wa, threads] = await Promise.all([
+  const [enquiries, leads, projects, starter, locations, posts, events, reels, clips, images, credits, budgets, spend, analytics, ads, meta, wa, threads, plan, planSettings] = await Promise.all([
     ok(listEnquiries<Enquiry>()),
     actor ? ok(listLeads(actor)) : Promise.resolve(null),
     ok(listAll<Project>('projects')),
@@ -65,6 +69,8 @@ export async function loadHome(actor: Actor | null): Promise<HomeData> {
     ok(getMetaIds()),
     ok(getWaSettings()),
     ok(listThreads()),
+    ok(listPlan()),
+    ok(getPlanSettings()),
   ])
   return {
     now: Date.now(),
@@ -85,5 +91,7 @@ export async function loadHome(actor: Actor | null): Promise<HomeData> {
     ads,
     metaLinked: Boolean(meta?.adAccountId),
     whatsapp: { configured: Boolean(wa?.phoneNumberId), threads },
+    plan,
+    planAuto: Boolean(planSettings?.autoMake),
   }
 }

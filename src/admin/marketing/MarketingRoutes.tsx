@@ -17,6 +17,7 @@ const ReelStudio = lazy(() => import('./video/ReelStudio'))
 const AnalyticsPage = lazy(() => import('./analytics/AnalyticsPage'))
 const ReportsPage = lazy(() => import('./analytics/ReportsPage'))
 const AutomationPage = lazy(() => import('./analytics/AutomationPage'))
+const PlanPage = lazy(() => import('./plan/PlanPage'))
 const SocialPage = lazy(() => import('./social/SocialPage').then((m) => ({ default: m.SocialPage })))
 const CalendarPage = lazy(() => import('./social/SocialPage').then((m) => ({ default: m.CalendarPage })))
 
@@ -35,6 +36,7 @@ function ModulePage() {
   if (m.slug === 'images') return <ImageStudio />
   if (m.slug === 'video') return <ReelStudio />
   if (m.slug === 'whatsapp') return <WhatsAppPage />
+  if (m.slug === 'plan') return <PlanPage />
   if (m.slug === 'social') return <SocialPage />
   if (m.slug === 'calendar') return <CalendarPage />
   if (m.slug === 'analytics') return <AnalyticsPage />

@@ -36,6 +36,7 @@ export default function PostEditor({ post, initial, images, onClose, onSaved }: 
   const status = post?.status ?? 'draft'
   const editable = EDITABLE.includes(status)
   const pickable = useMemo(() => images.filter((i) => i.status === 'saved' && i.url), [images])
+  const reel = post?.mediaType === 'reel'
 
   useEffect(() => { const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose(); window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k) }, [onClose])
 
@@ -43,9 +44,10 @@ export default function PostEditor({ post, initial, images, onClose, onSaved }: 
   const problems = (now: boolean) => {
     const p: string[] = []
     if (!d.platforms.length) p.push('Choose Facebook, Instagram or both.')
-    if (!d.imageUrl) p.push('Choose an image.')
+    if (!reel && !d.imageUrl) p.push('Choose an image.')
+    if (reel && !post?.videoUrl) p.push('The reel video is not ready yet.')
     if (!d.caption.trim()) p.push('Write a caption.')
-    if (d.platforms.includes('instagram') && !igOk(d.ratio)) p.push('Instagram feed posts need a 4:5 or 1:1 image (9:16 is for stories).')
+    if (!reel && d.platforms.includes('instagram') && !igOk(d.ratio)) p.push('Instagram feed posts need a 4:5 or 1:1 image (9:16 is for stories).')
     if (!now && !d.scheduledFor) p.push('Choose a date and time.')
     if (!now && d.scheduledFor && d.scheduledFor < Date.now()) p.push('The chosen time has passed.')
     return p
@@ -117,6 +119,12 @@ export default function PostEditor({ post, initial, images, onClose, onSaved }: 
                 <label htmlFor="post-title" className="mb-1 block text-sm font-semibold text-ink">Title <span className="font-normal text-stone">(for your team; not posted)</span></label>
                 <input id="post-title" className="a-input" maxLength={120} value={d.title} onChange={(e) => setD({ ...d, title: e.target.value })} placeholder="e.g. Kokapet villa at dusk" />
               </div>
+              {reel ? (
+                <div>
+                  <p className="mb-1 text-sm font-semibold text-ink">Reel {post?.trial && <span className="ml-1 rounded-full bg-rose-900 px-2 py-0.5 text-xs font-medium text-white">Trial reel: shown to non-followers first</span>}</p>
+                  <p className="text-sm text-stone">Made by the content plan. Watch it in the preview; change the caption, hashtags or time here.{post?.aiMade ? ' It is labelled as made with AI.' : ''}</p>
+                </div>
+              ) : (
               <div>
                 <p className="mb-1 text-sm font-semibold text-ink">Image</p>
                 {!pickable.length ? (
@@ -134,6 +142,7 @@ export default function PostEditor({ post, initial, images, onClose, onSaved }: 
                   </ul>
                 )}
               </div>
+              )}
               <div>
                 <p className="mb-1 text-sm font-semibold text-ink">Post to</p>
                 <div className="flex flex-wrap gap-2">
@@ -177,7 +186,8 @@ export default function PostEditor({ post, initial, images, onClose, onSaved }: 
                 <img src="/logo-dark.png" alt="" className="h-7 w-7 rounded-full ring-1 ring-black/10" />
                 <span className="text-sm font-semibold">reddydesignstudio</span>
               </div>
-              {d.imageUrl ? <img src={d.imageUrl} alt="" className="w-full object-cover" style={{ aspectRatio: igOk(d.ratio) && d.ratio ? d.ratio.replace(':', '/') : '4/5' }} />
+              {reel && post?.videoUrl ? <video src={post.videoUrl} controls playsInline preload="metadata" className="aspect-[9/16] w-full bg-black object-contain" />
+                : d.imageUrl ? <img src={d.imageUrl} alt="" className="w-full object-cover" style={{ aspectRatio: igOk(d.ratio) && d.ratio ? d.ratio.replace(':', '/') : '4/5' }} />
                 : <div className="flex aspect-[4/5] items-center justify-center bg-stone-100 text-sm text-stone">Choose an image</div>}
               <p className="line-clamp-6 whitespace-pre-line px-3 py-2 text-xs text-ink"><b>reddydesignstudio</b> {fullText || <span className="text-stone">Your caption appears here.</span>}</p>
             </div>

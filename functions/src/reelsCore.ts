@@ -225,6 +225,8 @@ export interface AssemblyPlan {
   music: string | null
   out: string
   preset?: string
+  /** Captions drawn by ffmpeg itself (libass), used when no browser is there to draw the PNG overlays. */
+  subs?: { file: string; fontsDir: string } | null
 }
 
 export const totalSeconds = (clips: number) => clips * CLIP_SECONDS + END_CARD_SECONDS
@@ -256,7 +258,10 @@ export function ffmpegArgs(p: AssemblyPlan): string[] {
     else f.push(`[c${i}]null[v${i}]`)
   }
   f.push(`[${endIdx}:v]${fit},trim=duration=${END_CARD_SECONDS},setpts=PTS-STARTPTS[end]`)
-  f.push(`${Array.from({ length: n }, (_, i) => `[v${i}]`).join('')}[end]concat=n=${n + 1}:v=1:a=0[vout]`)
+  if (p.subs) {
+    f.push(`${Array.from({ length: n }, (_, i) => `[v${i}]`).join('')}[end]concat=n=${n + 1}:v=1:a=0[vcat]`)
+    f.push(`[vcat]subtitles=${filterPath(p.subs.file)}:fontsdir=${filterPath(p.subs.fontsDir)}[vout]`)
+  } else f.push(`${Array.from({ length: n }, (_, i) => `[v${i}]`).join('')}[end]concat=n=${n + 1}:v=1:a=0[vout]`)
 
   const fade = `afade=t=out:st=${total - 1.5}:d=1.5`
   const norm = 'aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo'
@@ -276,4 +281,48 @@ export function ffmpegArgs(p: AssemblyPlan): string[] {
     '-c:v', 'libx264', '-preset', p.preset ?? 'medium', '-crf', '21', '-profile:v', 'high', '-pix_fmt', 'yuv420p', '-r', '30',
     '-c:a', 'aac', '-b:a', '160k', '-ar', '48000', '-t', String(total), '-movflags', '+faststart', p.out)
   return args
+}
+
+// ---------- Captions drawn by ffmpeg (automatic reels) ----------
+
+/** A path inside an ffmpeg filter: only plain temp-folder paths are allowed, so nothing needs escaping. */
+export function filterPath(p: string): string {
+  if (!/^[A-Za-z0-9_./-]+$/.test(p)) throw new Error('Unsafe path for ffmpeg filter.')
+  return p
+}
+
+const assTime = (sec: number) => {
+  const cs = Math.max(0, Math.round(sec * 100))
+  const h = Math.floor(cs / 360000), m = Math.floor((cs % 360000) / 6000), s = Math.floor((cs % 6000) / 100), c = cs % 100
+  return `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}.${String(c).padStart(2, '0')}`
+}
+
+/** Splits a caption into at most two balanced lines. */
+export function captionLines(text: string, max = 24): string[] {
+  const words = text.split(/\s+/).filter(Boolean)
+  if (words.join(' ').length <= max) return [words.join(' ')]
+  let best = 1, bestDiff = Infinity
+  for (let i = 1; i < words.length; i++) {
+    const d = Math.abs(words.slice(0, i).join(' ').length - words.slice(i).join(' ').length)
+    if (d < bestDiff) { bestDiff = d; best = i }
+  }
+  return [words.slice(0, best).join(' '), words.slice(best).join(' ')]
+}
+
+/** An ASS subtitle file with one caption per scene (white on a dark box, lower third), in the reel's own timing.
+ *  Captions that are not plain Latin text are left out, because the bundled font has only Latin letters. */
+export function assFor(scenes: Pick<Scene, 'onScreenText'>[], font = 'Liberation Sans'): string {
+  const head = [
+    '[Script Info]', 'ScriptType: v4.00+', `PlayResX: ${W}`, `PlayResY: ${H}`, 'WrapStyle: 2', '',
+    '[V4+ Styles]',
+    'Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding',
+    `Style: Cap,${font},66,&H00FFFFFF,&H00FFFFFF,&H00191B1C,&H00191B1C,-1,0,0,0,100,100,0,0,3,20,0,2,90,90,330,1`,
+    '', '[Events]', 'Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text',
+  ]
+  const lines = scenes.map((sc, i) => {
+    const t = String(sc.onScreenText ?? '').replace(/[{}\\\r\n]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60)
+    if (!t || !/^[\x20-\x7E\u2018\u2019\u201C\u201D\u2013\u2014]+$/.test(t)) return null
+    return `Dialogue: 0,${assTime(i * CLIP_SECONDS + 0.3)},${assTime((i + 1) * CLIP_SECONDS - 0.2)},Cap,,0,0,0,,${captionLines(t).join('\\N')}`
+  }).filter(Boolean)
+  return [...head, ...lines, ''].join('\n')
 }

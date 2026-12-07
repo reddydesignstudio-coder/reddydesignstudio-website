@@ -102,3 +102,4 @@ export {
 export { marketingPresenterSave, marketingPresenterDelete, marketingTalkStart, marketingTalkCheck } from './presenter.js'
 export { marketingCreditsSetBalance, marketingCreditsCheck, marketingCreditsSettings, marketingCreditsTestAlert, marketingSpendPreview } from './credits.js'
 export { marketingCreditAlert } from './alerts.js'
+export { marketingPlanLoad, marketingPlanSettings, marketingPlanSave, marketingPlanAction, marketingPlanMakeNow, marketingPlanRunNow, marketingPlanAssemble } from './plan.js'

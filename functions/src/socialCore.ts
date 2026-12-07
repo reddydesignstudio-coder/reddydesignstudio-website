@@ -14,7 +14,17 @@ export interface Post {
   scheduledFor: number | null
   status: PostStatus
   results?: Partial<Record<Platform, { id: string; at: number }>>
+  /** 'reel' posts a vertical video (Instagram Reel, Facebook Reel); anything else is a photo post. */
+  mediaType?: 'image' | 'reel'
+  videoUrl?: string
+  /** Instagram trial reel: shown to non-followers first. */
+  trial?: boolean
+  /** Made with AI (images or video): Facebook gets the AI label, captions say "design concept". */
+  aiMade?: boolean
 }
+
+export const isReel = (p: Pick<Post, 'mediaType'>) => p.mediaType === 'reel'
+const CLOUDINARY_VIDEO = /^https:\/\/res\.cloudinary\.com\/[A-Za-z0-9_-]+\/video\/upload\/[A-Za-z0-9_./,:-]+\.mp4$/
 
 /** Caption plus hashtags, as posted. */
 export function fullCaption(p: Pick<Post, 'caption' | 'hashtags'>): string {
@@ -43,13 +53,15 @@ const ratioValue = (r: string) => { const [w, h] = r.split(':').map(Number); ret
 export function checkPost(p: Post, now: number, publishNow = false): string[] {
   const out: string[] = []
   if (!p.platforms.length) out.push('Choose Facebook, Instagram or both.')
-  if (!/^https:\/\/res\.cloudinary\.com\//.test(p.imageUrl)) out.push('Choose an image from the library.')
+  if (isReel(p)) {
+    if (!CLOUDINARY_VIDEO.test(p.videoUrl ?? '')) out.push('The reel video is not ready yet.')
+  } else if (!/^https:\/\/res\.cloudinary\.com\//.test(p.imageUrl)) out.push('Choose an image from the library.')
   if (!p.caption.trim()) out.push('Write a caption.')
   const text = fullCaption(p)
   if (p.platforms.includes('instagram')) {
     if (text.length > 2200) out.push('Instagram captions must be under 2,200 characters (including hashtags).')
     const r = ratioValue(p.ratio)
-    if (r !== null && (r < 0.79 || r > 1.92)) out.push('Instagram feed posts must be between 4:5 (tall) and 1.91:1 (wide). Use a 4:5 or 1:1 image.')
+    if (!isReel(p) && r !== null && (r < 0.79 || r > 1.92)) out.push('Instagram feed posts must be between 4:5 (tall) and 1.91:1 (wide). Use a 4:5 or 1:1 image.')
   }
   if (text.length > 60000) out.push('The caption is too long.')
   if (!publishNow) {
@@ -95,4 +107,28 @@ export function cleanCaption(v: unknown): { caption: string; hashtags: string[] 
   const caption = String(x.caption ?? '').trim().slice(0, 2000)
   if (!caption) return null
   return { caption, hashtags: cleanHashtags(x.hashtags).slice(0, 15) }
+}
+
+/* ---------- Reels (Instagram Reels and Facebook Reels) ---------- */
+
+/** Instagram REELS container. A trial reel goes to non-followers first and is shared with followers automatically
+ *  if it does well (graduation_strategy SS_PERFORMANCE). */
+export function igReelParams(p: Pick<Post, 'videoUrl' | 'trial'>, caption: string): Record<string, unknown> {
+  return {
+    media_type: 'REELS', video_url: p.videoUrl, caption, share_to_feed: 'true',
+    ...(p.trial ? { trial_params: { graduation_strategy: 'SS_PERFORMANCE' } } : {}),
+  }
+}
+
+/** Facebook Reels "finish" step: publish now, with Meta's AI label when the video was made with AI. */
+export function fbReelFinishParams(videoId: string, p: Pick<Post, 'aiMade'>, caption: string): Record<string, unknown> {
+  return { video_id: videoId, upload_phase: 'finish', video_state: 'PUBLISHED', description: caption, ...(p.aiMade ? { is_ai_generated: 'true' } : {}) }
+}
+
+/** Reads Facebook's upload status: 'done', 'failed' or 'waiting'. */
+export function fbUploadState(v: unknown): 'done' | 'failed' | 'waiting' {
+  const st = (v ?? {}) as { status?: { video_status?: string; uploading_phase?: { status?: string } } }
+  const up = st.status?.uploading_phase?.status
+  if (st.status?.video_status === 'error' || up === 'error') return 'failed'
+  return up === 'complete' ? 'done' : 'waiting'
 }
