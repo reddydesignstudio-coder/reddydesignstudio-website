@@ -20,6 +20,7 @@ import { appSecret, graphBase, secrets as metaSecrets, token } from './meta.js'
 import { GRAPH_VERSION } from './metaCore.js'
 import { findDuplicate, nextNumber } from './leads.js'
 import { leadCode, phoneKey } from './leadsCore.js'
+import { recordRun } from './jobs.js'
 import {
   MAX_BROADCAST, START_WORDS, STARTER_TEMPLATES, STOP_WORDS, cleanLanguage, cleanTemplateName, displayPhone, normalisePhone,
   parseWebhook, statusWins, templateMessage, templateNeeds, templatePrice, textMessage, validSignature, waSettings, windowOpen,
@@ -422,6 +423,7 @@ export async function handleWebhook(body: unknown): Promise<{ messages: number; 
     if (s.autoAck.enabled && !(prev?.ackAt && Date.now() - Number(prev.ackAt) < 86400000)) {
       const ok = await sendOne(m.waId, { uid: 'system', text: s.autoAck.text }).then(() => true).catch((e) => { logger.warn('auto-ack failed', (e as Error).message); return false })
       if (ok) await thread.set({ ackAt: Date.now() }, { merge: true })
+      await recordRun('waAutoAck', ok, ok ? 'Auto-reply sent.' : 'Auto-reply not sent.', ok ? null : 'See function logs.')
     }
   }
   for (const st of statuses) {
@@ -475,8 +477,10 @@ export const marketingWaLeadWelcome = onDocumentCreated({ document: 'marketingLe
     const first = String(lead.fullName ?? '').split(/\s+/)[0] || 'there'
     const r = await sendOne(waId, { uid: 'system', template: t, params: [first, 'Prashanth Reddy Design Studio'].slice(0, templateNeeds(t).bodyParams), name: String(lead.fullName ?? '') })
     await note(`WhatsApp thank-you sent (${t.name}, ₹${r.costInr.toFixed(2)}).`)
+    await recordRun('waThanks', true, `Thank-you sent for ${event.params.id}.`)
   } catch (e) {
     await note(`WhatsApp thank-you not sent: ${(e as Error).message}`.slice(0, 300))
+    await recordRun('waThanks', false, `Thank-you not sent for ${event.params.id}.`, (e as Error).message)
   }
 })
 

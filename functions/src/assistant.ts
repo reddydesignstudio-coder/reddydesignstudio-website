@@ -12,6 +12,7 @@ import { audit } from './audit.js'
 import { loadBudgets, reserveSpend, settleSpend, spentThisMonth, monthKeyIst } from './budget.js'
 import { PROVIDERS, type Provider, type Role } from './config.js'
 import { validateSpec } from './metaCore.js'
+import { recordRun } from './jobs.js'
 import {
   CHAT_MODEL, HOURLY_LIMIT, MAX_ROUNDS, MAX_TURNS, QUALIFY_MODEL, QUALIFY_SCHEMA, QUALIFY_SYSTEM, RESERVE_CHAT_INR, RESERVE_QUALIFY_INR,
   SYSTEM_PROMPT, TOOLS, chatTitle, cleanIdeas, cleanQualification, costInr, filterLeads, istDate, leadForModel, qualifyPrompt,
@@ -119,8 +120,10 @@ export const marketingLeadQualifyOnCreate = onDocumentCreated({ document: 'marke
   const settings = await db().doc('marketingSettings/assistant').get()
   if (settings.exists && settings.get('autoQualify') === false) return
   try {
-    await qualifyLead(event.params.id, { uid: null, name: 'AI assistant' })
+    const q = await qualifyLead(event.params.id, { uid: null, name: 'AI assistant' })
+    await recordRun('autoQualify', true, `${event.params.id} rated ${q.temperature}.`)
   } catch (e) {
+    await recordRun('autoQualify', false, `${event.params.id} not rated.`, (e as Error).message)
     // Out of budget or Claude unavailable: the lead is untouched and can be rated later from its page.
     console.warn('auto-qualify skipped', event.params.id, (e as Error).message)
   }

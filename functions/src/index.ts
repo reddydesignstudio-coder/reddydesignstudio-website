@@ -95,3 +95,6 @@ export {
   marketingWaSaveSettings, marketingWaTest, marketingWaSyncTemplates, marketingWaSubmitStarters, marketingWaSend, marketingWaBroadcastPreview,
   marketingWaBroadcastSend, marketingWaBroadcastReturn, marketingWaWebhook, marketingWaLeadWelcome, marketingWaMarkRead,
 } from './whatsapp.js'
+export {
+  marketingAnalytics, marketingGa4SaveSettings, marketingGa4Test, marketingReportGenerate, marketingAutomationStatus, marketingAutomationSave,
+} from './analytics.js'
