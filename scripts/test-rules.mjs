@@ -464,6 +464,25 @@ test('clip library: server-made only; the team can rename, admins can remove fin
   await assertSucceeds(deleteDoc(doc(admin(), 'marketingClips', 'c1')))
 })
 
+test('credit alerts: balances and alerts are server-only; admins register their own push token', async () => {
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    await setDoc(doc(ctx.firestore(), 'marketingCredits', 'kling'), { level: 'low', remaining: 10 })
+    await setDoc(doc(ctx.firestore(), 'marketingAlerts', 'a1'), { credit: 'kling', level: 'low' })
+  })
+  await assertSucceeds(getDoc(doc(admin(), 'marketingCredits', 'kling')))
+  await assertSucceeds(getDoc(doc(admin(), 'marketingAlerts', 'a1')))
+  await assertFails(getDoc(doc(as('marketing-uid'), 'marketingCredits', 'kling')))
+  await assertFails(setDoc(doc(admin(), 'marketingCredits', 'kling'), { level: 'ok' }))
+  await assertFails(setDoc(doc(admin(), 'marketingAlerts', 'a2'), { level: 'ok' }))
+  const tok = { token: 'f'.repeat(140), uid: 'admin-uid', device: 'Chrome on Android', createdAt: serverTimestamp() }
+  await assertSucceeds(setDoc(doc(admin(), 'marketingPushTokens', 't1'), tok))
+  await assertFails(getDoc(doc(admin(), 'marketingPushTokens', 't1')), 'tokens are not readable from browsers')
+  await assertFails(setDoc(doc(admin(), 'marketingPushTokens', 't2'), { ...tok, uid: 'someone-else' }))
+  await assertFails(setDoc(doc(as('marketing-uid'), 'marketingPushTokens', 't3'), { ...tok, uid: 'marketing-uid' }))
+  await assertFails(setDoc(doc(admin(), 'marketingPushTokens', 't4'), { ...tok, extra: 1 }))
+  await assertSucceeds(deleteDoc(doc(admin(), 'marketingPushTokens', 't1')))
+})
+
 test('WhatsApp: contacts by the team only; conversations, templates and sending are server-only', async () => {
   const m = as('marketing-uid')
   const c = (o = {}) => ({ name: 'Ravi Kumar', phone: '+91 98480 12345', waId: '919848012345', tags: ['client'], optIn: true, optInNote: 'Agreed at site visit',

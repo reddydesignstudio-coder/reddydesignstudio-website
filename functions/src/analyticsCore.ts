@@ -215,6 +215,7 @@ export const JOBS = [
   { id: 'leadsPoll', label: 'Fetch Facebook and Instagram form leads', locked: false, default: true, where: 'Every 15 minutes' },
   { id: 'leadReminders', label: 'Follow-up reminders', locked: false, default: true, where: 'Daily, 9 am' },
   { id: 'metaGuard', label: 'Ad spending guard (pauses ads at the monthly limit)', locked: true, default: true, where: 'Every hour' },
+  { id: 'creditAlerts', label: 'Credit alerts (email and phone when a balance is low or used up)', locked: true, default: true, where: 'Every hour' },
   { id: 'scheduledPosts', label: 'Publish approved posts at their time', locked: false, default: true, where: 'Every 15 minutes' },
   { id: 'autoQualify', label: 'AI rates new leads (about ₹0.10 each)', locked: false, default: true, where: 'Each new lead' },
   { id: 'waThanks', label: 'WhatsApp thank-you to new enquiries (about ₹0.25 each)', locked: false, default: false, where: 'Each new lead' },
