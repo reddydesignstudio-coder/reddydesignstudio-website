@@ -143,7 +143,7 @@ export default function ClipLibrary() {
         )}
       </section>
       {building !== null && (
-        <PromptBuilder target="clip" onClose={() => setBuilding(null)} onUse={(t) => { setShots((s) => s.map((y, j) => (j === building ? { ...y, visual: t } : y))); setBuilding(null) }} />
+        <PromptBuilder target="clip" photo={Boolean(shots[building]?.imageUrl)} onClose={() => setBuilding(null)} onUse={(t) => { setShots((s) => s.map((y, j) => (j === building ? { ...y, visual: t } : y))); setBuilding(null) }} />
       )}
       {picking !== null && <Picker photos={photos} onClose={() => setPicking(null)} onPick={(url) => { setShots((s) => s.map((y, j) => (j === picking ? { ...y, imageUrl: url } : y))); setPicking(null) }} />}
     </div>

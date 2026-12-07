@@ -61,7 +61,7 @@ export async function getReel(id: string): Promise<Reel | null> {
 }
 const scriptFields = (s: Script, uid: string) => ({
   title: s.title.slice(0, 120), brief: s.brief.slice(0, 1200), language: s.language, speaker: s.speaker,
-  scenes: s.scenes.slice(0, MAX_SCENES).map((x) => ({ visual: x.visual.slice(0, 600), onScreenText: x.onScreenText.slice(0, 60), voiceover: x.voiceover.slice(0, 300), imageUrl: x.imageUrl })),
+  scenes: s.scenes.slice(0, MAX_SCENES).map((x) => ({ visual: x.visual.slice(0, 900), onScreenText: x.onScreenText.slice(0, 60), voiceover: x.voiceover.slice(0, 300), imageUrl: x.imageUrl })),
   caption: s.caption.slice(0, 2200), hashtags: s.hashtags.slice(0, 30), musicUrl: s.musicUrl, updatedBy: uid, updatedAt: serverTimestamp(),
 })
 export async function createReel(s: Script, uid: string): Promise<string> {

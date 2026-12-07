@@ -7,10 +7,11 @@ import { useAuth } from '../../../context/AuthContext'
 import { errorText, useConfirm, useToast } from '../../components/ui'
 import { Glyph, ICON } from '../leads/look'
 import {
-  ALIVE, ANGLES, DECOR, LIGHTS, MATERIALS, MOODS, MOVES, OCCASIONS, OPENINGS, PACES, PALETTES, PEOPLE, PRESETS, ROOMS, SPACES, START, STYLES, TONE, VIEWS, ZOOMS,
+  ALIVE, ANGLES, AVOIDS, CEILINGS, DECOR, FINISHES, FOCUS, FURNITURE, HOMES, LIGHTS, LOOKS, MATERIALS, MOODS, MOVES, OCCASIONS, OPENINGS, PACES,
+  PALETTES, PEOPLE, PRESETS, ROOMS, ROOM_FOR_WORDS, SPACES, START, STOREYS, STYLES, TONE, VIEWS, ZOOMS, decorTitle, fits,
   type Opt, type Recipe, type Space, type Target, type ToneId,
 } from './options'
-import { ADDED, LIMIT, compose, promptText, strength } from './compose'
+import { ADDED, LIMIT, compose, inside, promptText, strength, valid } from './compose'
 import { deleteFavourite, listFavourites, saveFavourite, toRecipe, type Favourite } from './favourites'
 
 const MAX_PICKS = 4
@@ -29,106 +30,52 @@ function lastRecipe(target: Target): Recipe {
   return { ...START, target }
 }
 
-export default function PromptBuilder({ target, onUse, onClose }: { target: Target; onUse: (text: string, r: Recipe) => void; onClose: () => void }) {
+export default function PromptBuilder({ target, photo = false, onUse, onClose }: {
+  target: Target
+  /** The clip starts from the person's own photo: offer "only the movement" (Kling keeps what is in the photo). */
+  photo?: boolean
+  onUse: (text: string, r: Recipe) => void
+  onClose: () => void
+}) {
   const [r, setR] = useState<Recipe>(() => lastRecipe(target))
   const favs = useFavourites()
   const [sheet, setSheet] = useState(false)
+  const [quick, setQuick] = useState(false)
+  const [moveOnly, setMoveOnly] = useState(photo)
+  const animate = photo && moveOnly
   const set = (p: Partial<Recipe>) => setR((x) => ({ ...x, ...p }))
-  const toggle = (key: 'materials' | 'decor' | 'alive', id: string) =>
+  const toggle = (key: 'materials' | 'furniture' | 'decor' | 'alive' | 'avoid', id: string) =>
     setR((x) => {
       const has = x[key].includes(id)
-      if (!has && x[key].length >= MAX_PICKS) return x
+      const max = key === 'avoid' ? 8 : MAX_PICKS
+      if (!has && x[key].length >= max) return x
       return { ...x, [key]: has ? x[key].filter((v) => v !== id) : [...x[key], id] }
     })
-  const setSpace = (space: Space) => set({ space, room: ROOMS[space][0].id, angle: space === 'exterior' ? 'low' : r.angle })
+  const setSpace = (space: Space) => setR((x) => {
+    const room = ROOMS[space][0].id
+    const next = { ...x, space, room }
+    // Drop picks that no longer fit, and pick sensible camera defaults for the new kind of space.
+    return {
+      ...next,
+      materials: valid(MATERIALS, x.materials, next), furniture: valid(FURNITURE, x.furniture, next), decor: valid(DECOR, x.decor, next),
+      angle: space === 'exterior' ? 'street' : space === 'landscape' ? 'eye' : space === 'furniture' ? 'eye' : x.angle === 'street' || x.angle === 'drone' ? 'corner' : x.angle,
+      zoom: space === 'furniture' ? 'medium' : x.zoom,
+    }
+  })
+  const setRoom = (room: string) => setR((x) => {
+    const next = { ...x, room }
+    return { ...next, furniture: valid(FURNITURE, x.furniture, next) }
+  })
 
   const isClip = r.target === 'clip'
+  const label = (t: string) => <p className="mb-2 mt-4 text-xs font-semibold uppercase tracking-wide text-ink/70">{t}</p>
   const steps = useMemo(() => {
-    const s: { id: string; tone: ToneId; title: string; help: string; body: ReactNode }[] = []
-    s.push({ id: 'space', tone: 'space', title: 'What do you want to see?', help: 'The kind of space and which room or building.', body: (
+    const s: { id: string; tone: ToneId; title: string; help: string; essential?: boolean; body: ReactNode }[] = []
+    const roomFurniture = fits(FURNITURE, r.space, r.room)
+    const spaceDecor = fits(DECOR, r.space)
+    const motion = { id: 'motion', tone: 'motion' as ToneId, essential: true, title: 'How should the camera move?', help: 'Kling makes a 5-second clip. One slow move looks best.', body: (
       <>
-        <Segment opts={SPACES} value={r.space} onPick={(id) => setSpace(id as Space)} tone="space" />
-        <Chips opts={ROOMS[r.space]} value={[r.room]} onPick={(id) => set({ room: id })} tone="space" className="mt-3" />
-      </>
-    ) })
-    s.push({ id: 'style', tone: 'style', title: 'Design style', help: 'The overall look.', body: (
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-5">
-        {STYLES.map((o) => (
-          <Tile key={o.id} on={r.style === o.id} tone="style" onClick={() => set({ style: o.id })}>
-            <span className="block text-sm font-semibold">{o.label}</span>
-            <span className={`block text-[0.7rem] leading-tight ${r.style === o.id ? 'text-white/85' : 'text-stone'}`}>{o.hint}</span>
-          </Tile>
-        ))}
-      </div>
-    ) })
-    s.push({ id: 'colour', tone: 'colour', title: 'Colour theme', help: 'The main colours in the picture.', body: (
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-        {PALETTES.map((o) => (
-          <button key={o.id} type="button" aria-pressed={r.palette === o.id} onClick={() => set({ palette: o.id })}
-            className={`min-w-0 rounded-2xl p-2 text-left transition ${r.palette === o.id ? 'bg-amber-50 ring-2 ring-amber-500 shadow-md' : 'bg-white ring-1 ring-black/10 hover:ring-black/25'}`}>
-            <span className="flex h-9 overflow-hidden rounded-xl">{o.swatch!.map((c) => <span key={c} className="flex-1" style={{ background: c }} />)}</span>
-            <span className="mt-1.5 flex items-center gap-1 text-xs font-semibold text-ink">
-              {r.palette === o.id && <Glyph d={ICON.check} className="h-3.5 w-3.5 text-amber-600" />}{o.label}
-            </span>
-          </button>
-        ))}
-      </div>
-    ) })
-    s.push({ id: 'material', tone: 'material', title: 'Materials & finishes', help: `Pick up to ${MAX_PICKS}.`, body: (
-      <Chips opts={MATERIALS} value={r.materials} onPick={(id) => toggle('materials', id)} tone="material" multi />
-    ) })
-    s.push({ id: 'decor', tone: 'decor', title: 'Decor & artefacts', help: `What you want placed in the scene. Pick up to ${MAX_PICKS}.`, body: (
-      <Chips opts={DECOR} value={r.decor} onPick={(id) => toggle('decor', id)} tone="decor" multi />
-    ) })
-    s.push({ id: 'light', tone: 'light', title: 'Day or night?', help: 'Time of day and the kind of light.', body: (
-      <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
-        {LIGHTS.map((o) => (
-          <button key={o.id} type="button" aria-pressed={r.light === o.id} onClick={() => set({ light: o.id })}
-            className={`min-w-0 overflow-hidden rounded-2xl text-left transition ${r.light === o.id ? 'ring-[3px] ring-orange-500 shadow-md' : 'ring-1 ring-black/10 hover:ring-black/25'}`}>
-            <span className={`block h-12 bg-gradient-to-br ${o.grad}`} />
-            <span className="flex items-center gap-1 bg-white px-2 py-1.5 text-xs font-semibold text-ink">
-              {r.light === o.id && <Glyph d={ICON.check} className="h-3.5 w-3.5 text-orange-600" />}{o.label}
-            </span>
-          </button>
-        ))}
-      </div>
-    ) })
-    if (r.space === 'interior') s.push({ id: 'view', tone: 'view', title: 'Window, balcony & view', help: 'What opens to the outside, and what we see through it.', body: (
-      <>
-        <Chips opts={OPENINGS} value={[r.opening]} onPick={(id) => set({ opening: id })} tone="view" />
-        {r.opening !== 'none' && (
-          <>
-            <p className="mb-2 mt-4 text-xs font-semibold uppercase tracking-wide text-teal-800">The view outside</p>
-            <Chips opts={VIEWS} value={[r.view]} onPick={(id) => set({ view: id })} tone="view" />
-          </>
-        )}
-      </>
-    ) })
-    s.push({ id: 'camera', tone: 'camera', title: 'Camera angle & zoom', help: 'Where the camera stands and how close it is.', body: (
-      <>
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-          {ANGLES.map((o) => (
-            <Tile key={o.id} on={r.angle === o.id} tone="camera" onClick={() => set({ angle: o.id })}>
-              <span className="flex items-center gap-2"><AngleIcon id={o.id} on={r.angle === o.id} /><span className="text-sm font-semibold">{o.label}</span></span>
-              <span className={`mt-0.5 block text-[0.7rem] leading-tight ${r.angle === o.id ? 'text-white/85' : 'text-stone'}`}>{o.hint}</span>
-            </Tile>
-          ))}
-        </div>
-        <p className="mb-2 mt-4 text-xs font-semibold uppercase tracking-wide text-violet-800">Zoom</p>
-        <div className="flex items-center gap-3">
-          <span className="text-xs text-stone">Whole room</span>
-          <input type="range" min={0} max={2} step={1} value={ZOOMS.findIndex((z) => z.id === r.zoom)} aria-label="Zoom"
-            onChange={(e) => set({ zoom: ZOOMS[Number(e.target.value)].id })} className="h-2 min-w-0 flex-1 cursor-pointer accent-violet-600" />
-          <span className="text-xs text-stone">Close detail</span>
-        </div>
-        <div className="mt-1 grid grid-cols-3 text-center text-xs font-semibold">
-          {ZOOMS.map((z) => <span key={z.id} className={r.zoom === z.id ? 'text-violet-700' : 'text-stone/70'}>{z.label}</span>)}
-        </div>
-      </>
-    ) })
-    if (isClip) s.push({ id: 'motion', tone: 'motion', title: 'How should the camera move?', help: 'Kling makes a 5-second clip. One slow move looks best.', body: (
-      <>
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4">
           {MOVES.map((o) => (
             <Tile key={o.id} on={r.move === o.id} tone="motion" onClick={() => set({ move: o.id })}>
               <span className="block text-sm font-semibold">{o.label}</span>
@@ -136,31 +83,162 @@ export default function PromptBuilder({ target, onUse, onClose }: { target: Targ
             </Tile>
           ))}
         </div>
-        <p className="mb-2 mt-4 text-xs font-semibold uppercase tracking-wide text-rose-800">Speed</p>
+        {label('Speed')}
         <Segment opts={PACES} value={r.pace} onPick={(id) => set({ pace: id })} tone="motion" />
-        <p className="mb-2 mt-4 text-xs font-semibold uppercase tracking-wide text-rose-800">Something alive in the shot</p>
+        {label('Something alive in the shot')}
         <Chips opts={ALIVE} value={r.alive} onPick={(id) => toggle('alive', id)} tone="motion" multi />
       </>
+    ) }
+    const light = { id: 'light', tone: 'light' as ToneId, essential: true, title: animate ? 'Light in the clip' : 'Day or night?', help: animate ? 'Match the light in your photo.' : 'Time of day and the kind of light.', body: (
+      <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 xl:grid-cols-7">
+        {LIGHTS.map((o) => (
+          <button key={o.id} type="button" aria-pressed={r.light === o.id} onClick={() => set({ light: o.id })}
+            className={`min-w-0 overflow-hidden rounded-2xl text-left transition ${r.light === o.id ? 'ring-[3px] ring-orange-500 shadow-md' : 'ring-1 ring-black/10 hover:ring-black/25'}`}>
+            <span className={`block h-12 bg-gradient-to-br ${o.grad}`} />
+            <span className="flex items-center gap-1 bg-white px-2 py-1.5 text-xs font-semibold text-ink">
+              {r.light === o.id && <Glyph d={ICON.check} className="h-3.5 w-3.5 shrink-0 text-orange-600" />}<span className="truncate">{o.label}</span>
+            </span>
+          </button>
+        ))}
+      </div>
+    ) }
+    const extraInput = (
+      <>
+        <label className="mb-1.5 mt-4 block text-xs font-semibold uppercase tracking-wide text-ink/70" htmlFor="pb-extra">Anything else? <span className="font-normal normal-case text-stone">(optional)</span></label>
+        <input id="pb-extra" className="a-input" maxLength={200} value={r.extra} onChange={(e) => set({ extra: e.target.value })} placeholder="e.g. a reading nook by the window with a cane armchair" />
+      </>
+    )
+
+    if (animate) {
+      s.push(motion, light, { id: 'extra', tone: 'extra', title: 'Anything else?', help: 'Optional: one more thing that should happen in the clip.', body: extraInput })
+      return s
+    }
+
+    s.push({ id: 'space', tone: 'space', essential: true, title: 'What do you want to see?', help: 'The kind of space, then which room, building or piece.', body: (
+      <>
+        <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
+          {SPACES.map((o) => (
+            <Tile key={o.id} on={r.space === o.id} tone="space" onClick={() => setSpace(o.id as Space)}>
+              <span className="block text-center text-sm font-semibold leading-tight">{o.label}</span>
+            </Tile>
+          ))}
+        </div>
+        <Chips opts={ROOMS[r.space]} value={[r.room]} onPick={setRoom} tone="space" className="mt-3" />
+        {r.space === 'interior' && <>{label('Type of home')}<Chips opts={HOMES} value={[r.home]} onPick={(id) => set({ home: id })} tone="space" /></>}
+        {r.space === 'exterior' && <>{label('Floors')}<Chips opts={STOREYS} value={[r.storeys]} onPick={(id) => set({ storeys: id })} tone="space" /></>}
+      </>
     ) })
+    s.push({ id: 'style', tone: 'style', essential: true, title: 'Design style & budget', help: 'The overall look, and how premium the finishes are.', body: (
+      <>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
+          {STYLES.map((o) => (
+            <Tile key={o.id} on={r.style === o.id} tone="style" onClick={() => set({ style: o.id })}>
+              <span className="block text-sm font-semibold">{o.label}</span>
+              <span className={`block text-[0.7rem] leading-tight ${r.style === o.id ? 'text-white/85' : 'text-stone'}`}>{o.hint}</span>
+            </Tile>
+          ))}
+        </div>
+        {label('Budget level')}
+        <Chips opts={FINISHES} value={[r.finish]} onPick={(id) => set({ finish: id })} tone="style" />
+      </>
+    ) })
+    s.push({ id: 'colour', tone: 'colour', essential: true, title: 'Colour theme', help: 'The main colours in the picture.', body: (
+      <>
+        <div className={`grid grid-cols-2 gap-2 sm:grid-cols-5 ${r.paletteText.trim() ? 'opacity-50' : ''}`}>
+          {PALETTES.map((o) => (
+            <button key={o.id} type="button" aria-pressed={r.palette === o.id && !r.paletteText.trim()} onClick={() => set({ palette: o.id, paletteText: '' })}
+              className={`min-w-0 rounded-2xl p-2 text-left transition ${r.palette === o.id && !r.paletteText.trim() ? 'bg-amber-50 ring-2 ring-amber-500 shadow-md' : 'bg-white ring-1 ring-black/10 hover:ring-black/25'}`}>
+              <span className="flex h-9 overflow-hidden rounded-xl">{o.swatch!.map((c) => <span key={c} className="flex-1" style={{ background: c }} />)}</span>
+              <span className="mt-1.5 flex items-center gap-1 text-xs font-semibold text-ink">
+                {r.palette === o.id && !r.paletteText.trim() && <Glyph d={ICON.check} className="h-3.5 w-3.5 shrink-0 text-amber-600" />}<span className="truncate">{o.label}</span>
+              </span>
+            </button>
+          ))}
+        </div>
+        <label className="mb-1.5 mt-4 block text-xs font-semibold uppercase tracking-wide text-ink/70" htmlFor="pb-colours">Or your own colours</label>
+        <input id="pb-colours" className="a-input" maxLength={80} value={r.paletteText} onChange={(e) => set({ paletteText: e.target.value })} placeholder="e.g. teal blue, mustard yellow and walnut" />
+      </>
+    ) })
+    s.push({ id: 'material', tone: 'material', title: 'Materials & finishes', help: `Pick up to ${MAX_PICKS}.`, body: (
+      <Chips opts={fits(MATERIALS, r.space)} value={r.materials} onPick={(id) => toggle('materials', id)} tone="material" multi />
+    ) })
+    if (roomFurniture.length) s.push({ id: 'furniture', tone: 'decor', title: 'Main furniture', help: `The key pieces for this room. Pick up to ${MAX_PICKS}.`, body: (
+      <Chips opts={roomFurniture} value={r.furniture} onPick={(id) => toggle('furniture', id)} tone="decor" multi />
+    ) })
+    s.push({ id: 'decor', tone: 'decor', title: decorTitle(r.space), help: `What you want to see in the picture. Pick up to ${MAX_PICKS}.`, body: (
+      <Chips opts={spaceDecor} value={r.decor} onPick={(id) => toggle('decor', id)} tone="decor" multi />
+    ) })
+    if (inside(r)) s.push({ id: 'ceiling', tone: 'material', title: 'Ceiling', help: 'Ceilings change the feel of a room a lot.', body: (
+      <Chips opts={CEILINGS} value={[r.ceiling]} onPick={(id) => set({ ceiling: id })} tone="material" />
+    ) })
+    s.push(light)
+    if (inside(r)) s.push({ id: 'view', tone: 'view', title: 'Window, balcony & view', help: 'What opens to the outside, and what we see through it.', body: (
+      <>
+        <Chips opts={OPENINGS} value={[r.opening]} onPick={(id) => set({ opening: id })} tone="view" />
+        {r.opening !== 'none' && <>{label('The view outside')}<Chips opts={VIEWS} value={[r.view]} onPick={(id) => set({ view: id })} tone="view" /></>}
+      </>
+    ) })
+    s.push({ id: 'camera', tone: 'camera', essential: true, title: 'Camera angle & zoom', help: 'Where the camera stands, how close it is and what is in focus.', body: (
+      <>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          {ANGLES.map((o) => (
+            <Tile key={o.id} on={r.angle === o.id} tone="camera" onClick={() => set({ angle: o.id })}>
+              <span className="flex items-center gap-2"><AngleIcon id={o.id} on={r.angle === o.id} /><span className="text-sm font-semibold">{o.label}</span></span>
+              <span className={`mt-0.5 block text-[0.7rem] leading-tight ${r.angle === o.id ? 'text-white/85' : 'text-stone'}`}>{o.hint}</span>
+            </Tile>
+          ))}
+        </div>
+        {label('Zoom')}
+        <div className="flex items-center gap-3">
+          <span className="text-xs text-stone">Whole space</span>
+          <input type="range" min={0} max={2} step={1} value={ZOOMS.findIndex((z) => z.id === r.zoom)} aria-label="Zoom"
+            onChange={(e) => set({ zoom: ZOOMS[Number(e.target.value)].id })} className="h-2 min-w-0 flex-1 cursor-pointer accent-violet-600" />
+          <span className="text-xs text-stone">Close detail</span>
+        </div>
+        <div className="mt-1 grid grid-cols-3 text-center text-xs font-semibold">
+          {ZOOMS.map((z) => <span key={z.id} className={r.zoom === z.id ? 'text-violet-700' : 'text-stone/70'}>{z.label}</span>)}
+        </div>
+        {!isClip && <>{label('Focus')}<Segment opts={FOCUS} value={r.focus} onPick={(id) => set({ focus: id })} tone="camera" /></>}
+        {!isClip && <>{label('Leave room for words on the post')}<Chips opts={ROOM_FOR_WORDS} value={[r.words]} onPick={(id) => set({ words: id })} tone="camera" /></>}
+      </>
+    ) })
+    if (isClip) s.push(motion)
     s.push({ id: 'extra', tone: 'extra', title: 'Mood, people & occasion', help: 'The feeling of the picture.', body: (
       <>
         <Chips opts={MOODS} value={[r.mood]} onPick={(id) => set({ mood: id })} tone="extra" />
-        <p className="mb-2 mt-4 text-xs font-semibold uppercase tracking-wide text-slate-700">People in the picture</p>
+        {label('People in the picture')}
         <Chips opts={PEOPLE} value={[r.people]} onPick={(id) => set({ people: id })} tone="extra" />
-        <p className="mb-2 mt-4 text-xs font-semibold uppercase tracking-wide text-slate-700">Occasion</p>
+        {label('Occasion or festival')}
         <Chips opts={OCCASIONS} value={[r.occasion]} onPick={(id) => set({ occasion: id })} tone="extra" />
-        <label className="mb-1.5 mt-4 block text-xs font-semibold uppercase tracking-wide text-slate-700" htmlFor="pb-extra">Anything else? <span className="font-normal normal-case text-stone">(optional)</span></label>
-        <input id="pb-extra" className="a-input" maxLength={200} value={r.extra} onChange={(e) => set({ extra: e.target.value })} placeholder="e.g. a reading nook by the window with a cane armchair" />
       </>
     ) })
-    return s
-  }, [r]) // eslint-disable-line react-hooks/exhaustive-deps
+    s.push({ id: 'finish', tone: 'extra', title: isClip ? 'Anything else?' : 'Finishing touches', help: isClip ? 'Optional: one more detail for the shot.' : 'How the picture is drawn, what to keep out, and anything else.', body: (
+      <>
+        {!isClip && (
+          <>
+            <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-ink/70">Picture look</p>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              {LOOKS.map((o) => (
+                <Tile key={o.id} on={r.look === o.id} tone="extra" onClick={() => set({ look: o.id })}>
+                  <span className="block text-sm font-semibold">{o.label}</span>
+                  <span className={`block text-[0.7rem] leading-tight ${r.look === o.id ? 'text-white/85' : 'text-stone'}`}>{o.hint}</span>
+                </Tile>
+              ))}
+            </div>
+          </>
+        )}
+        {!isClip && <>{label('Keep out of the picture')}<Chips opts={AVOIDS} value={r.avoid} onPick={(id) => toggle('avoid', id)} tone="extra" multi /></>}
+        {extraInput}
+      </>
+    ) })
+    return quick ? s.filter((x) => x.essential) : s
+  }, [r, quick, animate]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const [override, setOverride] = useState<string | null>(null)
-  useEffect(() => { setOverride(null); try { localStorage.setItem(LAST + r.target, JSON.stringify(r)) } catch { /* private mode */ } }, [r])
-  const text = override ?? promptText(r)
+  useEffect(() => { setOverride(null); try { localStorage.setItem(LAST + r.target, JSON.stringify(r)) } catch { /* private mode */ } }, [r, animate])
+  const text = override ?? promptText(r, animate)
   const panel = (
-    <PromptPanel r={r} text={text} edited={override !== null} onEdit={setOverride} onSurprise={() => setR(surprise(r.target))}
+    <PromptPanel r={r} photo={animate} text={text} edited={override !== null} onEdit={setOverride} onSurprise={() => setR(surprise(r.target))}
       onUse={() => onUse(text.trim(), r)} favourites={favs} />
   )
 
@@ -170,7 +248,7 @@ export default function PromptBuilder({ target, onUse, onClose }: { target: Targ
         <div className="mx-auto flex max-w-[90rem] items-center gap-3 px-4 py-3 sm:px-8">
           <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-gradient-to-br text-white ${isClip ? 'from-amber-400 to-orange-600' : 'from-violet-500 to-fuchsia-500'}`}><Glyph d={isClip ? FILM : PHOTO} className="h-5 w-5" /></span>
           <div className="min-w-0 flex-1">
-            <h1 id="pb-title" className="truncate font-semibold text-ink">{isClip ? 'Build the shot for this clip' : 'Build the image step by step'}</h1>
+            <h1 id="pb-title" className="truncate font-semibold text-ink">{animate ? 'Bring your photo to life' : isClip ? 'Build the shot for this clip' : 'Build the image step by step'}</h1>
             <p className="truncate text-xs text-stone">Tap your choices and the prompt writes itself. Free: you only pay when you press Make.</p>
           </div>
           <button type="button" onClick={onClose} className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-white text-ink ring-1 ring-black/10 hover:ring-black/25" aria-label="Close without using">
@@ -202,8 +280,8 @@ export default function PromptBuilder({ target, onUse, onClose }: { target: Targ
               </div>
             </>
           )}
-          <h2 className="mb-2 text-sm font-semibold text-ink">Start from an idea <span className="font-normal text-stone">· then change anything</span></h2>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+          {!animate && <h2 className="mb-2 text-sm font-semibold text-ink">Start from an idea <span className="font-normal text-stone">· then change anything</span></h2>}
+          <div className={`grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6 ${animate ? 'hidden' : ''}`}>
             {PRESETS.map((p) => (
               <button key={p.id} type="button" onClick={() => setR((x) => ({ ...START, target: x.target, ...p.r }))}
                 className={`min-w-0 rounded-2xl bg-gradient-to-br ${p.grad} p-3 text-left text-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-md`}>
@@ -214,10 +292,38 @@ export default function PromptBuilder({ target, onUse, onClose }: { target: Targ
           </div>
         </section>
 
+        {photo && (
+          <section className="mb-5 rounded-3xl bg-gradient-to-br from-amber-50 to-orange-50 p-4 ring-1 ring-amber-200">
+            <h2 className="text-sm font-semibold text-amber-950">This clip starts from your photo</h2>
+            <p className="mb-3 text-xs text-amber-900">Kling keeps what is in the photo, so it works best when you only describe the movement.</p>
+            <div className="grid grid-cols-2 gap-1 rounded-2xl bg-white/70 p-1">
+              {([[true, 'Only the movement (best)'], [false, 'Describe the whole scene']] as const).map(([v, t]) => (
+                <button key={t} type="button" aria-pressed={moveOnly === v} onClick={() => setMoveOnly(v)}
+                  className={`min-w-0 rounded-xl px-2 py-2 text-sm font-medium transition ${moveOnly === v ? 'bg-orange-600 text-white shadow' : 'text-ink/80 hover:bg-white'}`}>{t}</button>
+              ))}
+            </div>
+          </section>
+        )}
+
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,25rem)]">
           <div className="min-w-0 space-y-4">
+            {!animate && (
+              <nav className="flex flex-wrap items-center gap-1.5 rounded-3xl bg-white p-3 shadow-sm ring-1 ring-black/5" aria-label="Questions">
+                <span className="mr-1 hidden text-xs font-semibold text-ink/70 sm:inline">Jump to</span>
+                <span className="text-xs text-stone sm:hidden">{steps.length} questions</span>
+                {steps.map((x, i) => (
+                  <a key={x.id} href={`#pb-${x.id}`} className="hidden sm:inline-flex items-center gap-1 rounded-full bg-neutral-50 px-2 py-1 text-xs text-ink ring-1 ring-black/5 hover:ring-black/20">
+                    <span className={`grid h-4 w-4 place-items-center rounded-full bg-gradient-to-br ${TONE[x.tone].grad} text-[0.6rem] font-bold text-white`}>{i + 1}</span>{x.title.replace(/\?$/, '')}
+                  </a>
+                ))}
+                <button type="button" onClick={() => setQuick((v) => !v)} aria-pressed={quick}
+                  className={`ml-auto rounded-full px-3 py-1 text-xs font-semibold transition ${quick ? 'bg-ink text-white' : 'bg-violet-50 text-violet-800 ring-1 ring-violet-200 hover:ring-violet-400'}`}>
+                  {quick ? 'Show all questions' : 'Quick: essentials only'}
+                </button>
+              </nav>
+            )}
             {steps.map((s, i) => (
-              <section key={s.id} className="rounded-3xl bg-white p-4 shadow-sm ring-1 ring-black/5 sm:p-5">
+              <section key={s.id} id={`pb-${s.id}`} className="scroll-mt-20 rounded-3xl bg-white p-4 shadow-sm ring-1 ring-black/5 sm:p-5">
                 <div className="mb-3 flex items-start gap-3">
                   <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-gradient-to-br ${TONE[s.tone].grad} text-sm font-bold text-white shadow`}>{i + 1}</span>
                   <div className="min-w-0">
@@ -239,8 +345,8 @@ export default function PromptBuilder({ target, onUse, onClose }: { target: Targ
       <div className="fixed inset-x-0 bottom-0 z-30 border-t border-black/10 bg-white/95 p-3 shadow-[0_-6px_20px_rgba(0,0,0,0.08)] backdrop-blur lg:hidden">
         <div className="flex items-center gap-3">
           <button type="button" onClick={() => setSheet(true)} className="min-w-0 flex-1 text-left">
-            <span className="block text-xs font-semibold text-ink">Your prompt · {strength(r)}/10</span>
-            <Strength n={strength(r)} />
+            <span className="block text-xs font-semibold text-ink">Your prompt · {strength(r, animate)}/10</span>
+            <Strength n={strength(r, animate)} />
             <span className="mt-0.5 block text-[0.7rem] text-violet-700">Tap to read or edit</span>
           </button>
           <UseButton target={r.target} compact disabled={tooLong(text, r.target)} onClick={() => onUse(text.trim(), r)} />
@@ -291,13 +397,13 @@ function useFavourites(): Favs {
   }
 }
 
-function PromptPanel({ r, text, edited, onEdit, onSurprise, onUse, favourites }: {
-  r: Recipe; text: string; edited: boolean; onEdit: (t: string | null) => void; onSurprise: () => void; onUse: () => void; favourites: Favs
+function PromptPanel({ r, photo, text, edited, onEdit, onSurprise, onUse, favourites }: {
+  r: Recipe; photo: boolean; text: string; edited: boolean; onEdit: (t: string | null) => void; onSurprise: () => void; onUse: () => void; favourites: Favs
 }) {
-  const pieces = compose(r)
+  const pieces = compose(r, photo)
   const [editing, setEditing] = useState(false)
   const [naming, setNaming] = useState<string | null>(null)
-  const n = strength(r)
+  const n = strength(r, photo)
   const len = text.trim().length
   const over = len > LIMIT[r.target]
   return (
@@ -306,7 +412,7 @@ function PromptPanel({ r, text, edited, onEdit, onSurprise, onUse, favourites }:
         <div className={`bg-gradient-to-r ${r.target === 'clip' ? 'from-amber-400 to-orange-600' : 'from-violet-500 to-fuchsia-500'} px-5 py-3 text-white`}>
           <div className="flex items-center justify-between gap-2">
             <h2 className="font-semibold">Your prompt</h2>
-            <span className="rounded-full bg-white/25 px-2 py-0.5 text-xs font-semibold">{r.target === 'clip' ? 'Kling clip' : 'Nano Banana image'}</span>
+            <span className="rounded-full bg-white/25 px-2 py-0.5 text-xs font-semibold">{r.target === 'clip' ? (photo ? 'Kling · your photo' : 'Kling clip') : r.look !== 'photo' ? `Nano Banana · ${LOOKS.find((l) => l.id === r.look)?.label ?? ''}` : 'Nano Banana image'}</span>
           </div>
           <div className="mt-2 flex items-center gap-2 text-xs"><span className="shrink-0">Detail</span><Strength n={n} light /><span className="shrink-0 font-semibold">{n}/10</span></div>
         </div>
@@ -433,18 +539,24 @@ function AngleIcon({ id, on }: { id: string; on: boolean }) {
     top: 'M12 3v6m-4-2 4 4 4-4M5 14h14v6H5z',
     door: 'M6 21V4h8v17M14 12h.01M17 8l4 4-4 4',
     drone: 'M4 6h4m8 0h4M6 6v2m12-2v2M8 9h8v3H8zM12 15v5',
+    sym: 'M12 3v18M5 7l7 5 7-5M5 17l7-5 7 5',
+    street: 'M3 20h18M6 20V10l6-4 6 4v10M10 20v-5h4v5',
   }
   return <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-lg ${on ? 'bg-white/20' : 'bg-violet-100 text-violet-700'}`}><Glyph d={d[id]} className="h-4 w-4" /></span>
 }
 
 function surprise(target: Target): Recipe {
   const pick = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)]
-  const space = pick(['interior', 'interior', 'exterior', 'landscape'] as Space[])
+  const space = pick(['interior', 'interior', 'interior', 'exterior', 'landscape', 'commercial'] as Space[])
+  const room = pick(ROOMS[space]).id
   const some = (a: Opt[], k: number) => [...a].sort(() => Math.random() - 0.5).slice(0, k).map((o) => o.id)
+  const outside = space === 'exterior' || space === 'landscape'
   return {
-    ...START, target, space, room: pick(ROOMS[space]).id, style: pick(STYLES).id, palette: pick(PALETTES).id,
-    materials: some(MATERIALS, 3), decor: some(DECOR, 2), light: pick(LIGHTS).id, opening: pick(OPENINGS).id, view: pick(VIEWS).id,
-    angle: pick(ANGLES).id, zoom: pick(ZOOMS).id, mood: pick(MOODS).id, move: pick(MOVES).id, alive: some(ALIVE, 1),
+    ...START, target, space, room, style: pick(STYLES).id, finish: pick(FINISHES).id, palette: pick(PALETTES).id,
+    materials: some(fits(MATERIALS, space), 3), furniture: some(fits(FURNITURE, space, room), 2), decor: some(fits(DECOR, space), 2),
+    ceiling: pick(CEILINGS).id, light: pick(LIGHTS).id, opening: pick(OPENINGS).id, view: pick(VIEWS).id,
+    angle: outside ? pick(['street', 'low', 'drone', 'eye']) : pick(['eye', 'corner', 'sym', 'door']), zoom: pick(ZOOMS).id,
+    mood: pick(MOODS).id, move: pick(MOVES).id, alive: some(ALIVE, 1),
   }
 }
 

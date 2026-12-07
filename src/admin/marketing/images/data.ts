@@ -14,7 +14,13 @@ export interface StudioImage {
   id: string; source: Source; kind: Kind; idea: string; text: string; ratio: Ratio; size: Size; status: ImageStatus
   url: string | null; branded: boolean; costInr: number; createdAt: number
 }
+/** How the picture is drawn (set by the prompt builder); the server swaps "photorealistic" for it. */
+export const LOOK_IDS = ['photo', 'render', 'sketch', 'watercolour'] as const
+export type Look = (typeof LOOK_IDS)[number]
+export const LOOK_LABEL: Record<Look, string> = { photo: 'Real photo', render: '3D render', sketch: 'Pencil sketch', watercolour: 'Watercolour' }
+
 export interface GenerateRequest {
+  look?: Look
   kind: Kind; idea: string; ratio: Ratio; size: Size; text: string
   reference: { mimeType: string; data: string } | null
 }

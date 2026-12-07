@@ -461,7 +461,7 @@ function Editor({ id, onClose, onCreated }: { id: string | null; onClose: () => 
 
       {pickingClip !== null && <SavedClipPicker onClose={() => setPickingClip(null)} onPick={(c) => applySaved(pickingClip, c)} />}
       {building !== null && (
-        <PromptBuilder target="clip" onClose={() => setBuilding(null)} onUse={(t) => { editScene(building, { visual: t }); setBuilding(null); toast(`Scene ${building + 1} shot filled in.`) }} />
+        <PromptBuilder target="clip" photo={Boolean(s.scenes[building]?.imageUrl)} onClose={() => setBuilding(null)} onUse={(t) => { editScene(building, { visual: t }); setBuilding(null); toast(`Scene ${building + 1} shot filled in.`) }} />
       )}
       {picking !== null && <PhotoPicker library={library} onClose={() => setPicking(null)} onPick={(url) => { editScene(picking, { imageUrl: url }); setPicking(null) }} />}
     </div>

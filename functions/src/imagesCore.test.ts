@@ -28,6 +28,16 @@ test('the prompt forbids text and logos unless greeting words are given', () => 
   assert.match(g, /festive greeting/)
 })
 
+test('the picture look defaults to a photo; a sketch or render replaces the photorealistic line', () => {
+  assert.equal(ok().look, 'photo')
+  assert.equal(ok({ look: 'oil-painting' }).look, 'photo')
+  assert.match(buildPrompt(ok()), /^Photorealistic/m)
+  const s = buildPrompt(ok({ look: 'sketch' }))
+  assert.match(s, /pencil and ink sketch/)
+  assert.match(s, /not as a photograph/)
+  assert.doesNotMatch(s, /Photorealistic/)
+})
+
 test('the request body asks for one image in the chosen shape and size, with the starting photo first', () => {
   const b = requestBody(ok({ size: '2K', reference: { mimeType: 'image/jpeg', data: 'data:image/jpeg;base64,QUJD' } }))
   assert.deepEqual(b.generationConfig.responseModalities, ['IMAGE'])

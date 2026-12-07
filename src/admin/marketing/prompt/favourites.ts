@@ -19,11 +19,11 @@ export function toRecipe(x: unknown): Recipe {
   const out = { ...START } as Record<string, unknown>
   for (const [k, v] of Object.entries(START)) {
     const got = o[k]
-    if (Array.isArray(v)) out[k] = Array.isArray(got) ? got.filter((g) => typeof g === 'string').slice(0, 4) : v
-    else if (typeof got === 'string') out[k] = k === 'extra' ? got.slice(0, 200) : got.slice(0, 40)
+    if (Array.isArray(v)) out[k] = Array.isArray(got) ? got.filter((g) => typeof g === 'string').slice(0, 8) : v
+    else if (typeof got === 'string') out[k] = got.slice(0, k === 'extra' ? 200 : k === 'paletteText' ? 80 : 40)
   }
   if (!['image', 'clip'].includes(out.target as string)) out.target = 'image'
-  if (!['interior', 'exterior', 'landscape'].includes(out.space as string)) out.space = 'interior'
+  if (!['interior', 'exterior', 'landscape', 'commercial', 'furniture'].includes(out.space as string)) out.space = 'interior'
   return out as unknown as Recipe
 }
 

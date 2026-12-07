@@ -331,12 +331,16 @@ service cloud.firestore {
         && request.resource.data.name is string && request.resource.data.name.size() >= 1 && request.resource.data.name.size() <= 40
         && request.resource.data.target in ['image', 'clip']
         && request.resource.data.recipe is map
-        && request.resource.data.recipe.keys().hasOnly(['target', 'space', 'room', 'style', 'palette', 'materials', 'decor', 'light', 'opening',
-            'view', 'angle', 'zoom', 'mood', 'people', 'occasion', 'move', 'pace', 'alive', 'extra'])
-        && request.resource.data.recipe.extra is string && request.resource.data.recipe.extra.size() <= 200
-        && request.resource.data.recipe.materials is list && request.resource.data.recipe.materials.size() <= 4
-        && request.resource.data.recipe.decor is list && request.resource.data.recipe.decor.size() <= 4
-        && request.resource.data.recipe.alive is list && request.resource.data.recipe.alive.size() <= 4
+        && request.resource.data.recipe.keys().hasOnly(['target', 'space', 'room', 'home', 'storeys', 'style', 'finish', 'palette', 'paletteText',
+            'materials', 'furniture', 'decor', 'ceiling', 'light', 'opening', 'view', 'angle', 'zoom', 'focus', 'words', 'mood', 'people',
+            'occasion', 'look', 'avoid', 'move', 'pace', 'alive', 'extra'])
+        && request.resource.data.recipe.get('extra', '') is string && request.resource.data.recipe.get('extra', '').size() <= 200
+        && request.resource.data.recipe.get('paletteText', '') is string && request.resource.data.recipe.get('paletteText', '').size() <= 80
+        && request.resource.data.recipe.get('materials', []) is list && request.resource.data.recipe.get('materials', []).size() <= 4
+        && request.resource.data.recipe.get('furniture', []) is list && request.resource.data.recipe.get('furniture', []).size() <= 4
+        && request.resource.data.recipe.get('decor', []) is list && request.resource.data.recipe.get('decor', []).size() <= 4
+        && request.resource.data.recipe.get('alive', []) is list && request.resource.data.recipe.get('alive', []).size() <= 4
+        && request.resource.data.recipe.get('avoid', []) is list && request.resource.data.recipe.get('avoid', []).size() <= 8
         && request.resource.data.uid == request.auth.uid && request.resource.data.createdAt == request.time;
       allow update: if false;
       allow delete: if hasRole(['super_admin', 'admin', 'marketing']);

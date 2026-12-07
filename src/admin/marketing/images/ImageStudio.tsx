@@ -8,7 +8,7 @@ import { PageTitle, Spinner, errorText, useConfirm, useToast } from '../../compo
 import { uploadImage, uploadsConfigured } from '../../../lib/images'
 import { serverMissing } from '../server'
 import { Glyph, ICON } from '../leads/look'
-import { ESTIMATE_INR, KINDS, RATIOS, TAGLINE, addToLibrary, api, listImages, type Generated, type Kind, type Ratio, type Size, type StudioImage } from './data'
+import { ESTIMATE_INR, KINDS, LOOK_IDS, LOOK_LABEL, RATIOS, TAGLINE, addToLibrary, api, listImages, type Generated, type Kind, type Look, type Ratio, type Size, type StudioImage } from './data'
 import CostCheck from '../credits/CostCheck'
 import PromptBuilder from '../prompt/PromptBuilder'
 
@@ -126,6 +126,7 @@ function AiMaker({ onSaved }: { onSaved: () => void }) {
   const [offline, setOffline] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
   const [building, setBuilding] = useState(false)
+  const [look, setLook] = useState<Look>('photo')
   const k = KINDS.find((x) => x.id === kind)!
 
   const raw = made ? `data:${made.mimeType};base64,${made.data}` : null
@@ -146,7 +147,7 @@ function AiMaker({ onSaved }: { onSaved: () => void }) {
     }))) return
     setBusy('make')
     try {
-      const r = await api.generate({ kind, idea, ratio, size, text: kind === 'festival' ? text : '', reference: ref ? { mimeType: ref.mimeType, data: ref.data } : null })
+      const r = await api.generate({ kind, look, idea, ratio, size, text: kind === 'festival' ? text : '', reference: ref ? { mimeType: ref.mimeType, data: ref.data } : null })
       setMade({ ...r, ratio })
       setOffline(false)
       toast(`Image ready. It used ₹${r.costInr.toFixed(2)}.`)
@@ -187,7 +188,8 @@ function AiMaker({ onSaved }: { onSaved: () => void }) {
       {building && (
         <PromptBuilder target="image" onClose={() => setBuilding(false)} onUse={(t, r) => {
           setIdea(t)
-          if (kind === 'interior' || kind === 'exterior' || kind === 'landscape' || kind === 'other') setKind(r.space)
+          setKind(r.occasion !== 'none' ? 'festival' : r.space === 'commercial' ? 'other' : r.space)
+          setLook((LOOK_IDS as readonly string[]).includes(r.look) ? (r.look as Look) : 'photo')
           setBuilding(false)
           toast('Prompt filled in. Check the shape and quality, then press Make image.')
         }} />
@@ -228,6 +230,11 @@ function AiMaker({ onSaved }: { onSaved: () => void }) {
             )}
             <textarea id="img-idea" rows={idea.length > 200 ? 8 : 3} className="a-input w-full" maxLength={800} value={idea} onChange={(e) => setIdea(e.target.value)}
               placeholder="For example: a calm living room with a teak ceiling, beige sofa and a view of the city" />
+            {look !== 'photo' && (
+              <p className="mt-2 inline-flex items-center gap-2 rounded-full bg-fuchsia-50 px-3 py-1 text-xs text-fuchsia-900 ring-1 ring-fuchsia-200">
+                Look: {LOOK_LABEL[look]} <button type="button" className="underline" onClick={() => setLook('photo')}>Use a real photo look</button>
+              </p>
+            )}
             <div className="mt-2 flex flex-wrap gap-1.5">
               {k.ideas.map((s) => (
                 <button key={s} type="button" onClick={() => setIdea(s)}

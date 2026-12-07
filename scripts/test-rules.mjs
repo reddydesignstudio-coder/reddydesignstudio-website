@@ -394,7 +394,8 @@ test('prompt builder favourites: the team saves and removes them; viewers read; 
   const m = as('marketing-uid')
   const recipe = { target: 'image', space: 'interior', room: 'living', style: 'indo', palette: 'warm', materials: ['teak', 'kota'], decor: ['urli'],
     light: 'golden', opening: 'balcony', view: 'city', angle: 'corner', zoom: 'wide', mood: 'calm', people: 'none', occasion: 'none',
-    move: 'push', pace: 'slow', alive: [], extra: '' }
+    move: 'push', pace: 'slow', alive: [], extra: '', home: 'apartment', storeys: 'g1', finish: 'premium', paletteText: '', furniture: ['lsofa'],
+    ceiling: 'cove', focus: 'sharp', words: 'none', look: 'photo', avoid: ['clutter', 'tv', 'fans', 'ac', 'wires', 'cars', 'shadows', 'saturated'] }
   const fav = (o = {}) => ({ name: 'Kokapet living room', target: 'image', recipe, uid: 'marketing-uid', createdAt: serverTimestamp(), ...o })
   await assertSucceeds(setDoc(doc(m, 'marketingPromptFavourites', 'f1'), fav()))
   await assertSucceeds(getDoc(doc(as('viewer-uid'), 'marketingPromptFavourites', 'f1')))
@@ -405,6 +406,8 @@ test('prompt builder favourites: the team saves and removes them; viewers read; 
   await assertFails(setDoc(doc(m, 'marketingPromptFavourites', 'f5'), fav({ target: 'video' })))
   await assertFails(setDoc(doc(m, 'marketingPromptFavourites', 'f6'), fav({ recipe: { ...recipe, extra: 'x'.repeat(201) } })))
   await assertFails(setDoc(doc(m, 'marketingPromptFavourites', 'f7'), fav({ recipe: { ...recipe, sneaky: 'yes' } })))
+  await assertFails(setDoc(doc(m, 'marketingPromptFavourites', 'f9'), fav({ recipe: { ...recipe, paletteText: 'x'.repeat(81) } })))
+  await assertFails(setDoc(doc(m, 'marketingPromptFavourites', 'f10'), fav({ recipe: { ...recipe, furniture: ['a', 'b', 'c', 'd', 'e'] } })))
   await assertFails(setDoc(doc(m, 'marketingPromptFavourites', 'f8'), fav({ costInr: 0 })))
   await assertFails(updateDoc(doc(m, 'marketingPromptFavourites', 'f1'), { name: 'Renamed' }))
   await assertFails(deleteDoc(doc(as('viewer-uid'), 'marketingPromptFavourites', 'f1')))

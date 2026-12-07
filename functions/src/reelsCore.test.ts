@@ -113,3 +113,8 @@ test('ffmpeg works with no voice and no music (silent track)', () => {
   assert.ok(a.join(' ').includes('anullsrc'))
   assert.equal(a.filter((x) => x === '-i').length, 3)
 })
+
+test('shot descriptions from the prompt builder fit (up to 900 characters)', () => {
+  const long = 'A'.repeat(850)
+  assert.equal(cleanStoryboard({ title: 'T', scenes: [{ visual: long, onScreenText: '', voiceover: '' }], caption: '', hashtags: [] })!.scenes[0].visual.length, 850)
+})
