@@ -7,10 +7,8 @@ import { CATEGORY_LABEL, slugify } from '../../lib/format'
 import { imageUrl } from '../../lib/images'
 import { Badge, Card, Empty, PageTitle, Spinner, errorText, useConfirm, useToast } from '../components/ui'
 import { FieldControl, SchemaForm, type SectionDef } from '../components/Form'
-import { ImageField, ImageListField } from '../components/ImageField'
+import { PhotoGrid } from '../components/ImageField'
 import { SaveBar, useWarnUnsaved } from '../components/useDocEditor'
-import { describeProject } from '../describeProject'
-import { AdminIcon } from '../components/AdminIcon'
 
 const NEW_PROJECT: Omit<Project, 'id'> = {
   title: '',
@@ -36,10 +34,6 @@ const NEW_PROJECT: Omit<Project, 'id'> = {
   gallery: [],
   seoTitle: '',
   seoDescription: '',
-  rooms: '',
-  materials: '',
-  designStyle: '',
-  designNotes: '',
 }
 
 export function ProjectsList() {
@@ -181,8 +175,6 @@ const SECTIONS: SectionDef[] = [
     title: 'Project details',
     help: 'Leave any optional field empty and it will simply not appear on the website.',
     fields: [
-      { key: 'summary', label: 'Short description', type: 'textarea', rows: 2, maxLength: 300, help: 'One or two sentences, shown on project cards.' },
-      { key: 'story', label: 'Design story / overview', type: 'textarea', rows: 8, help: 'Separate paragraphs with an empty line.' },
       { key: 'services', label: 'Services provided', type: 'checklist', options: SERVICE_OPTIONS.filter((s) => s !== 'Other').map((s) => ({ value: s, label: s })) },
       { key: 'year', label: 'Year', type: 'text', placeholder: 'e.g. 2025', maxLength: 20 },
       { key: 'projectStatus', label: 'Project status', type: 'text', placeholder: 'e.g. Completed, Under construction', maxLength: 60 },
@@ -231,7 +223,6 @@ export function ProjectEditor() {
   const [slug, setSlug] = useState('')
   const [slugTouched, setSlugTouched] = useState(false)
   const [saving, setSaving] = useState(false)
-  const [variant, setVariant] = useState(0)
 
   useEffect(() => {
     if (isNew) {
@@ -249,6 +240,9 @@ export function ProjectEditor() {
           return
         }
         const merged = { ...NEW_PROJECT, ...p } as Project
+        // Older projects may have a cover that was uploaded on its own. Put it at the front of the photos,
+        // since the cover is now chosen from them.
+        if (merged.cover?.src && !merged.gallery.some((g) => g.src === merged.cover!.src)) merged.gallery = [{ ...merged.cover }, ...merged.gallery]
         setOriginal(merged)
         setV(merged)
         setSlug(p.id)
@@ -266,6 +260,18 @@ export function ProjectEditor() {
     setV({ ...v, ...patch })
     if (patch.title !== undefined && isNew && !slugTouched) setSlug(slugify(patch.title))
   }
+
+  // Photos: the cover is always one of them. The first photo becomes the cover when there isn't one,
+  // and if the cover photo is removed, the next first photo takes its place.
+  const setPhotos = (change: (cur: Project['gallery']) => Project['gallery']) =>
+    setV((prev) => {
+      if (!prev) return prev
+      const gallery = change(prev.gallery)
+      const match = prev.cover?.src ? gallery.find((g) => g.src === prev.cover!.src) : undefined
+      const first = gallery.find((g) => g.src)
+      const cover = match ? { ...match } : first ? { ...first } : null
+      return { ...prev, gallery, cover }
+    })
 
   const save = async (status?: Project['status']) => {
     const data: Project = { ...v, status: status ?? v.status }
@@ -334,6 +340,10 @@ export function ProjectEditor() {
         }
       />
 
+      <Card title="Photos" help="Choose all the project's photos at once. The first photo becomes the cover, and you can pick another with the star.">
+        <PhotoGrid id="gallery" value={v.gallery} onChange={setPhotos} coverSrc={v.cover?.src} onSetCover={(img) => update({ cover: { ...img } })} />
+      </Card>
+
       <Card title="Basics">
         <FieldControl field={{ key: 'title', label: 'Project name', type: 'text', required: true, maxLength: 120 }} value={v.title} onChange={(x) => update({ title: x as string })} />
         <div>
@@ -362,73 +372,18 @@ export function ProjectEditor() {
         <FieldControl field={{ key: 'featured', label: 'Feature in the homepage carousel', type: 'toggle', help: 'Order featured projects in “Homepage featured”. Only published projects appear.' }} value={v.featured} onChange={(x) => update({ featured: x as boolean })} />
       </Card>
 
-      <Card title="Photos" help="Upload the gallery, then choose one photo as the cover. Use the arrows to reorder. Add alt text so everyone, including Google, knows what each photo shows.">
-        <div>
-          <p className="mb-2 text-sm font-medium">Cover image</p>
-          <ImageField id="cover" value={v.cover} onChange={(c) => update({ cover: c })} />
-        </div>
-        <div>
-          <p className="mb-2 text-sm font-medium">Gallery</p>
-          <ImageListField id="gallery" value={v.gallery} onChange={(g) => update({ gallery: g })} coverId={v.cover?.src} onSetCover={(img) => update({ cover: { ...img } })} />
-        </div>
+      <Card title="Description" help="Write it the way you would describe the project to a client.">
+        <FieldControl
+          field={{ key: 'summary', label: 'Short description', type: 'textarea', rows: 2, maxLength: 300, help: 'One or two sentences, shown on the project cards.' }}
+          value={v.summary}
+          onChange={(x) => update({ summary: x as string })}
+        />
+        <FieldControl
+          field={{ key: 'story', label: 'Design story', type: 'textarea', rows: 9, help: 'Tell the story of the project. Leave an empty line between paragraphs.' }}
+          value={v.story}
+          onChange={(x) => update({ story: x as string })}
+        />
       </Card>
-
-      <section className="mb-6 overflow-hidden rounded-2xl border border-clay/30 bg-gradient-to-br from-white to-[#faf3ee] shadow-[0_1px_3px_rgba(0,0,0,0.04)]">
-        <div className="flex items-start gap-4 border-b border-clay/15 p-5 sm:p-7">
-          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-clay text-white">
-            <AdminIcon name="text" />
-          </span>
-          <div>
-            <h2 className="text-[1.05rem] font-semibold">Write the description for me</h2>
-            <p className="mt-1 text-sm text-stone">
-              List the rooms and a few details. The website writes the short description and the design story in architectural language, using only what you enter here and in the
-              fields below (location, areas, services, year). Read it through and change anything before saving.
-            </p>
-          </div>
-        </div>
-        <div className="grid gap-5 p-5 sm:grid-cols-2 sm:p-7">
-          <FieldControl
-            field={{ key: 'rooms', label: 'Rooms and spaces', type: 'textarea', rows: 3, placeholder: 'e.g. Living room, Kitchen, Master bedroom, Pooja room, Courtyard', help: 'Separate with commas. Left empty, the photo captions are used.' }}
-            value={v.rooms ?? ''}
-            onChange={(x) => update({ rooms: x as string })}
-          />
-          <FieldControl
-            field={{ key: 'materials', label: 'Main materials and finishes', type: 'textarea', rows: 3, placeholder: 'e.g. Italian marble, teak wood, exposed concrete, brass accents', help: 'Separate with commas.' }}
-            value={v.materials ?? ''}
-            onChange={(x) => update({ materials: x as string })}
-          />
-          <FieldControl
-            field={{ key: 'designStyle', label: 'Design style', type: 'text', placeholder: 'e.g. Contemporary, Minimal, Tropical modern' }}
-            value={v.designStyle ?? ''}
-            onChange={(x) => update({ designStyle: x as string })}
-          />
-          <FieldControl
-            field={{ key: 'designNotes', label: 'Anything else to mention (optional)', type: 'textarea', rows: 2, placeholder: 'A sentence in your own words, added as it is.' }}
-            value={v.designNotes ?? ''}
-            onChange={(x) => update({ designNotes: x as string })}
-          />
-          <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
-            <button
-              type="button"
-              className="a-btn-primary"
-              onClick={async () => {
-                if ((v.summary.trim() || v.story.trim()) && variant === 0) {
-                  const ok = await confirm({ title: 'Replace the current description?', body: 'The short description and design story below will be rewritten. You can still cancel before saving.', confirmLabel: 'Write it' })
-                  if (!ok) return
-                }
-                const captions = v.gallery.map((g) => g.caption || '').filter(Boolean).join(', ')
-                const out = describeProject({ project: v, rooms: v.rooms?.trim() || captions, materials: v.materials ?? '', style: v.designStyle ?? '', notes: v.designNotes ?? '' }, variant)
-                setV({ ...v, summary: out.summary.slice(0, 300), story: out.story })
-                setVariant((n) => n + 1)
-                toast('Description written below. Check it, then save.')
-              }}
-            >
-              {variant === 0 ? 'Write the description' : 'Try another wording'}
-            </button>
-            <span className="text-xs text-stone">Free and instant. Nothing is sent anywhere.</span>
-          </div>
-        </div>
-      </section>
 
       <SchemaForm sections={SECTIONS} values={v as unknown as Record<string, unknown>} onChange={(x) => setV(x as unknown as Project)} />
 
