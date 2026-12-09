@@ -10,17 +10,11 @@ import { PHONE_PATH, WHATSAPP_PATH } from '../components/ui/SocialIcons'
 import { handCircle } from '../lib/handDrawn'
 import { SocialIcons, activeSocial } from '../components/ui/SocialIcons'
 import { LocationCard, telHref, waHref } from '../components/contact/LocationCard'
-import { EnquiryForm } from '../components/contact/EnquiryForm'
+import { StartProjectForm } from '../components/contact/StartProjectForm'
 
 const RING = handCircle(50, 50, 49, 9, { overlap: 0.07, wobble: 0.012, drift: 0.03 })
 const MAIL_PATH = 'M3 5h18a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zm1 2.2V17h16V7.2l-8 5.6-8-5.6zM5.4 7l6.6 4.6L18.6 7H5.4z'
 
-/** What happens after someone gets in touch, taken from the studio's own process. */
-const NEXT_STEPS = [
-  ['You tell us about your project', 'A call, a message or the form below is all it takes.'],
-  ['We talk it through', 'We understand your needs, taste, budget and timeline, and visit the site.'],
-  ['You get a clear proposal', 'Scope, deliverables, fees and schedule, agreed before design begins.'],
-]
 
 function QuickAction({ href, label, detail, icon, external }: { href: string; label: string; detail: string; icon: string; external?: boolean }) {
   return (
@@ -107,36 +101,14 @@ export default function Contact() {
         )
       )}
 
-      <section id="enquiry" className="scroll-mt-28 border-t border-ink/10 bg-bone">
-        <div className="wrap grid gap-14 py-20 md:py-28 lg:grid-cols-12">
-          <div className="lg:col-span-4">
-            <p className="eyebrow mb-5">Project enquiry</p>
-            <h2 className="text-4xl leading-tight sm:text-5xl">Tell us about your project</h2>
-            <p className="mt-6 max-w-sm leading-relaxed text-stone">
-              The more you share, the better we can prepare for our first conversation. Your details are only used to respond to your enquiry.
-            </p>
-            <ol className="mt-10 space-y-6">
-              {NEXT_STEPS.map(([t, d], i) => (
-                <li key={t} className="flex gap-4">
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#C8705A] text-xs font-semibold text-[#C8705A]">{i + 1}</span>
-                  <span>
-                    <span className="block font-semibold">{t}</span>
-                    <span className="mt-1 block text-sm leading-relaxed text-stone">{d}</span>
-                  </span>
-                </li>
-              ))}
-            </ol>
-            {activeSocial(social).length > 0 && (
-              <div className="mt-10">
-                <p className="eyebrow mb-4">Follow the studio</p>
-                <SocialIcons links={social} className="text-ink" />
-              </div>
-            )}
+      <section id="enquiry" aria-label="Start a project" className="scroll-mt-20 border-t border-ink/10 bg-bone">
+        <StartProjectForm />
+        {activeSocial(social).length > 0 && (
+          <div className="wrap flex flex-wrap items-center gap-5 border-t border-ink/10 py-10">
+            <p className="eyebrow">Follow the studio</p>
+            <SocialIcons links={social} className="text-ink" />
           </div>
-          <div className="lg:col-span-7 lg:col-start-6">
-            <EnquiryForm />
-          </div>
-        </div>
+        )}
       </section>
     </>
   )
