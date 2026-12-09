@@ -21,10 +21,11 @@ const PAGES = {
   team: '/team',
   furniture: '/imported-furniture',
   testimonials: '/testimonials',
+  careers: '/careers',
   contact: '/contact',
   privacy: '/privacy',
 }
-const DEFAULT_VISIBLE = { projects: true, services: true, about: true, team: false, furniture: true, testimonials: false, contact: true, privacy: true }
+const DEFAULT_VISIBLE = { projects: true, services: true, about: true, team: false, furniture: true, testimonials: false, careers: true, contact: true, privacy: true }
 const DEFAULT_SERVICES = ['architectural-design', 'interior-design', 'turnkey-construction', 'landscaping']
 
 // FIRESTORE_EMULATOR_HOST is only used for local testing.

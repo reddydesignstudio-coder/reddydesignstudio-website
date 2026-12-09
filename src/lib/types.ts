@@ -133,6 +133,39 @@ export interface Enquiry {
   createdAt?: number
 }
 
+export type ApplicationStatus = 'new' | 'shortlisted' | 'closed'
+export type ApplicationKind = 'job' | 'internship'
+
+export interface Application {
+  id: string
+  kind: ApplicationKind
+  role: string
+  fullName: string
+  email: string
+  phone: string
+  city: string
+  areas: string[]
+  experience: string
+  available: string
+  cvLink: string
+  message: string
+  consent: boolean
+  status: ApplicationStatus
+  adminNotes?: string
+  createdAt?: number
+}
+
+export interface CareersPageContent {
+  heading: string
+  intro: string
+  image: ImageAsset | null
+  openingsHeading: string
+  openings: ProcessStage[]
+  noOpenings: string
+  formHeading: string
+  formIntro: string
+}
+
 export interface SocialLink {
   id: string
   label: string
@@ -147,6 +180,7 @@ export type PageKey =
   | 'team'
   | 'furniture'
   | 'testimonials'
+  | 'careers'
   | 'contact'
   | 'privacy'
 

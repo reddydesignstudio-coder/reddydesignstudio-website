@@ -19,6 +19,7 @@ const About = lazy(() => import('./pages/About'))
 const Team = lazy(() => import('./pages/Team'))
 const Furniture = lazy(() => import('./pages/Furniture'))
 const TestimonialsPage = lazy(() => import('./pages/TestimonialsPage'))
+const Careers = lazy(() => import('./pages/Careers'))
 const Contact = lazy(() => import('./pages/Contact'))
 const Privacy = lazy(() => import('./pages/Privacy'))
 const AdminApp = lazy(() => import('./admin/AdminApp'))
@@ -55,6 +56,7 @@ export default function App() {
                 <Route path="team" element={<PageGate page="team"><Team /></PageGate>} />
                 <Route path="imported-furniture" element={<PageGate page="furniture"><Furniture /></PageGate>} />
                 <Route path="testimonials" element={<PageGate page="testimonials"><TestimonialsPage /></PageGate>} />
+                <Route path="careers" element={<PageGate page="careers"><Careers /></PageGate>} />
                 <Route path="contact" element={<PageGate page="contact"><Contact /></PageGate>} />
                 <Route path="privacy" element={<PageGate page="privacy"><Privacy /></PageGate>} />
                 <Route path="*" element={<NotFound />} />

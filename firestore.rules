@@ -2,7 +2,7 @@ rules_version = '2';
 // Security rules for the Prashanth Reddy Design Studio website.
 // Summary:
 //  - Visitors can only read published, visible content of pages that are switched On.
-//  - Visitors can create an enquiry (checked field by field) but can never read one.
+//  - Visitors can create an enquiry or a job application (checked field by field) but can never read one.
 //  - Only accounts listed in the "admins" collection can read drafts or change anything.
 //  - Nobody can add an admin from the website; admins are added in the Firebase console.
 //  - Each admin has an optional "role". No role means "super_admin", so admins added before
@@ -80,6 +80,28 @@ service cloud.firestore {
         && str(d.get('areaUnit', ''), 0, 10)
         && str(d.get('budget', ''), 0, 120)
         && str(d.get('timeline', ''), 0, 60);
+    }
+    function validApplication(d) {
+      return d.keys().hasOnly(['kind', 'role', 'fullName', 'email', 'phone', 'city', 'areas', 'experience',
+                               'available', 'cvLink', 'message', 'consent', 'status', 'createdAt'])
+        && d.keys().hasAll(['kind', 'fullName', 'email', 'phone', 'cvLink', 'consent', 'status', 'createdAt'])
+        && d.kind in ['job', 'internship']
+        && str(d.fullName, 2, 120)
+        && str(d.email, 5, 200)
+        && d.email.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$')
+        && str(d.phone, 6, 30)
+        && str(d.cvLink, 10, 500)
+        && d.cvLink.matches('^https?://.+')
+        && d.consent == true
+        && d.status == 'new'
+        && d.createdAt == request.time
+        && str(d.get('role', ''), 0, 120)
+        && str(d.get('city', ''), 0, 120)
+        && d.get('areas', []) is list && d.get('areas', []).size() <= 5
+        && d.get('areas', []).hasOnly(['Architecture', 'Interior design', 'Site & construction', '3D visualisation', 'Other'])
+        && str(d.get('experience', ''), 0, 120)
+        && str(d.get('available', ''), 0, 120)
+        && str(d.get('message', ''), 0, 3000);
     }
     match /admins/{uid} {
       allow get: if signedIn() && request.auth.uid == uid;
@@ -490,6 +512,10 @@ service cloud.firestore {
       allow update: if waTeam() && resource.data.status in ['draft', 'review'] && validBroadcast(request.resource.data)
         && request.resource.data.createdBy == resource.data.createdBy && request.resource.data.createdAt == resource.data.createdAt;
       allow delete: if waTeam() && resource.data.status in ['draft', 'review'];
+    }
+    match /applications/{id} {
+      allow create: if validApplication(request.resource.data);
+      allow read, update, delete: if isSiteAdmin();
     }
     // Anything else is closed.
     match /{document=**} {

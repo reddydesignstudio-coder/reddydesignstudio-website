@@ -106,7 +106,7 @@ export function Header() {
           </Link>
 
           <nav aria-label="Main" className="hidden xl:block">
-            <ul className="flex items-center gap-7">
+            <ul className="flex items-center gap-5 whitespace-nowrap 2xl:gap-7">
               <li>
                 <NavLink to="/" end className={navClass}>
                   Home
@@ -126,7 +126,7 @@ export function Header() {
             {pages.contact && (
               <Link
                 to="/contact#enquiry"
-                className={`hidden sm:inline-flex ${overHero ? "btn-light" : "btn-dark"} !min-h-[44px] !px-5`}
+                className={`hidden whitespace-nowrap sm:inline-flex ${overHero ? "btn-light" : "btn-dark"} !min-h-[44px] !px-5`}
               >
                 Start a Project
               </Link>

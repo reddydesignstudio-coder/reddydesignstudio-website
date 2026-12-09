@@ -18,6 +18,7 @@ const CollectionAdmin = lazy(() => import('./modules/Collections').then((m) => (
 const CollectionEditor = lazy(() => import('./modules/Collections').then((m) => ({ default: m.CollectionEditor })))
 const Locations = lazy(() => import('./modules/Locations'))
 const Enquiries = lazy(() => import('./modules/Enquiries'))
+const Applications = lazy(() => import('./modules/Applications'))
 const Social = lazy(() => import('./modules/Social'))
 const PagesVisibility = lazy(() => import('./modules/PagesVisibility'))
 const SiteSeo = lazy(() => import('./modules/SiteSeo'))
@@ -160,6 +161,7 @@ export default function AdminApp() {
                     <Route path="testimonials/:id" element={site(<CollectionEditor kind="testimonials" />)} />
                     <Route path="locations" element={site(<Locations />)} />
                     <Route path="enquiries" element={<Enquiries />} />
+                    <Route path="applications" element={site(<Applications />)} />
                     <Route path="social" element={site(<Social />)} />
                     <Route path="pages" element={site(<PagesVisibility />)} />
                     <Route path="site" element={site(<SiteSeo />)} />

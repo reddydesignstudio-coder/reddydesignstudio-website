@@ -7,6 +7,7 @@ const NOTES: Partial<Record<PageKey, string>> = {
   team: 'Keep Off until real, approved team profiles are added.',
   testimonials: 'The full testimonials page. Featured testimonials on the homepage are controlled separately.',
   projects: 'Also hides project pages and the project sections on the homepage.',
+  careers: 'Switch Off when you are not taking applications.',
   contact: 'Also hides the enquiry buttons and the contact details in the footer.',
 }
 

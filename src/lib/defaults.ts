@@ -5,6 +5,7 @@
 import type {
   ImageAsset,
   AboutContent,
+  CareersPageContent,
   FurnitureContent,
   HomeContent,
   PageKey,
@@ -56,11 +57,12 @@ export const PAGE_LABELS: Record<PageKey, { label: string; path: string }> = {
   team: { label: 'Team', path: '/team' },
   furniture: { label: 'Imported Furniture', path: '/imported-furniture' },
   testimonials: { label: 'Testimonials', path: '/testimonials' },
+  careers: { label: 'Careers', path: '/careers' },
   contact: { label: 'Contact', path: '/contact' },
   privacy: { label: 'Privacy Policy', path: '/privacy' },
 }
 
-export const NAV_ORDER: PageKey[] = ['projects', 'services', 'about', 'team', 'furniture', 'contact']
+export const NAV_ORDER: PageKey[] = ['projects', 'services', 'about', 'team', 'furniture', 'careers', 'contact']
 
 export const DEFAULT_PAGES: PageVisibility = {
   projects: true,
@@ -70,6 +72,7 @@ export const DEFAULT_PAGES: PageVisibility = {
   team: false,
   furniture: true,
   testimonials: false,
+  careers: true,
   contact: true,
   privacy: true,
 }
@@ -271,6 +274,19 @@ export const DEFAULT_CONTACT_PAGE: SimplePageContent = {
   intro:
     'Tell us about your space and what you have in mind. A few details help us understand your project before we speak. Fields marked “Required” are needed so we can reply.',
   body: '',
+}
+
+export const DEFAULT_CAREERS_PAGE: CareersPageContent = {
+  heading: 'Grow with us',
+  intro:
+    'We are always glad to hear from architects, interior designers, site engineers and students who care about thoughtful, well-made spaces. Tell us about yourself and share your work.',
+  image: STARTER_IMAGES.about[0] ?? null,
+  openingsHeading: 'Current openings',
+  openings: [],
+  noOpenings:
+    "There are no specific openings listed right now, but we're always happy to hear from talented people. Apply below and we'll keep your details on file.",
+  formHeading: 'Tell us about yourself',
+  formIntro: 'Your details are only used to consider your application.',
 }
 
 export const DEFAULT_PRIVACY: SimplePageContent = {

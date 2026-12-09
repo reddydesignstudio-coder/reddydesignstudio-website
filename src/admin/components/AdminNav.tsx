@@ -31,6 +31,7 @@ const SECTIONS: Section[] = [
   { id: 'leads', label: 'Leads & enquiries', icon: 'users', tone: TONES.sky, items: [
     ...live(['dashboard', 'leads']),
     { to: '/admin/enquiries', label: 'Contact enquiries', icon: 'mail', roles: ['super_admin', 'admin', 'marketing', 'sales'] },
+    { to: '/admin/applications', label: 'Job applications', icon: 'users', roles: SITE },
     ...live(['whatsapp']),
   ] },
   { id: 'ads', label: 'Advertising', icon: 'megaphone', tone: TONES.pink, items: live(['facebook-ads', 'instagram-ads', 'analytics']) },
@@ -48,6 +49,7 @@ const SECTIONS: Section[] = [
     { to: '/admin/testimonials', label: 'Testimonials', icon: 'quote' },
     { to: '/admin/content/furniture', label: 'Imported Furniture', icon: 'sofa' },
     { to: '/admin/locations', label: 'Contact locations', icon: 'pin' },
+    { to: '/admin/content/careers', label: 'Careers page', icon: 'page' },
     { to: '/admin/content/more', label: 'Other page text', icon: 'text' },
   ] },
   { id: 'site', label: 'Website settings', icon: 'cog', tone: TONES.stone, roles: SITE, items: [

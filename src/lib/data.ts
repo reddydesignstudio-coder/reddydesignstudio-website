@@ -24,6 +24,7 @@ import {
 } from './defaults'
 import type {
   ContactLocation,
+  Application,
   Enquiry,
   PageVisibility,
   Project,
@@ -210,4 +211,16 @@ export async function submitEnquiry(input: EnquiryInput, attribution?: Attributi
       /* optional: the enquiry is already saved */
     }
   }
+}
+
+export type ApplicationInput = Omit<Application, 'id' | 'status' | 'createdAt' | 'adminNotes'>
+
+export async function submitApplication(input: ApplicationInput): Promise<void> {
+  const db = getDb()
+  if (!db) throw new Error('The application form is not connected yet. Please try again later.')
+  await addDoc(collection(db, 'applications'), {
+    ...input,
+    status: 'new',
+    createdAt: serverTimestamp(),
+  })
 }

@@ -1,6 +1,7 @@
 import { Link, NavLink, useParams } from 'react-router-dom'
 import {
   DEFAULT_ABOUT,
+  DEFAULT_CAREERS_PAGE,
   DEFAULT_CONTACT_PAGE,
   DEFAULT_FURNITURE,
   DEFAULT_HOME,
@@ -116,6 +117,21 @@ const PAGES: Record<string, PageDef> = {
       { title: 'Introduction', fields: [{ key: 'heading', label: 'Page heading', type: 'text' }, { key: 'intro', label: 'Introduction', type: 'textarea', rows: 3 }, { key: 'images', label: 'Photographs (first three are shown)', type: 'images' }, { key: 'body', label: 'Main text', type: 'textarea', rows: 6 }] },
       { title: 'Sourcing regions', fields: [{ key: 'originsHeading', label: 'Heading', type: 'text' }, { key: 'origins', label: 'Regions', type: 'stages' }] },
       { title: 'How it works', fields: [{ key: 'stepsHeading', label: 'Heading', type: 'text' }, { key: 'steps', label: 'Steps', type: 'stages' }, { key: 'note', label: 'Small print', type: 'textarea', rows: 2 }] },
+    ],
+  },
+  careers: {
+    title: 'Careers page',
+    intro: 'Applications arrive in Job applications. Switch the page off in Page visibility if you are not hiring.',
+    path: '/careers',
+    defaults: DEFAULT_CAREERS_PAGE,
+    sections: [
+      { title: 'Introduction', fields: [{ key: 'heading', label: 'Page heading', type: 'text' }, { key: 'intro', label: 'Introduction', type: 'textarea', rows: 3 }, { key: 'image', label: 'Round photograph', type: 'image', help: 'Leave empty to hide the photo.' }] },
+      {
+        title: 'Current openings',
+        help: 'Add one item per opening. Title: the role and type, e.g. “Junior Architect · Full time”. Description: a few lines about the role. Leave the list empty when there are no specific openings.',
+        fields: [{ key: 'openingsHeading', label: 'Heading', type: 'text' }, { key: 'openings', label: 'Openings', type: 'stages' }, { key: 'noOpenings', label: 'Text shown when there are no openings', type: 'textarea', rows: 3 }],
+      },
+      { title: 'Application form', fields: [{ key: 'formHeading', label: 'Heading', type: 'text' }, { key: 'formIntro', label: 'Text under the heading', type: 'textarea', rows: 2 }] },
     ],
   },
   team: { title: 'Team page text', intro: 'Team members are added under Team.', path: '/team', defaults: DEFAULT_TEAM_PAGE, sections: simple('team') },

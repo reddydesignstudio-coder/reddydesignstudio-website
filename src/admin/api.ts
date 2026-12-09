@@ -261,3 +261,8 @@ export async function exportBackup(): Promise<Blob> {
   for (const col of BACKUP_COLLECTIONS) out[col] = await listAll(col)
   return new Blob([JSON.stringify({ exportedAt: new Date().toISOString(), data: out }, null, 2)], { type: 'application/json' })
 }
+
+export async function listApplications<T>(): Promise<T[]> {
+  const snap = await getDocs(query(collection(db(), 'applications'), orderBy('createdAt', 'desc')))
+  return snap.docs.map((d) => normalise<T>(d.id, d.data()))
+}
