@@ -62,7 +62,7 @@ export const PAGE_LABELS: Record<PageKey, { label: string; path: string }> = {
   privacy: { label: 'Privacy Policy', path: '/privacy' },
 }
 
-export const NAV_ORDER: PageKey[] = ['projects', 'services', 'about', 'team', 'furniture', 'careers', 'contact']
+export const NAV_ORDER: PageKey[] = ['projects', 'services', 'about', 'team', 'furniture', 'contact']
 
 export const DEFAULT_PAGES: PageVisibility = {
   projects: true,
@@ -272,7 +272,7 @@ export const DEFAULT_TEAM_PAGE: SimplePageContent = {
 export const DEFAULT_CONTACT_PAGE: SimplePageContent = {
   heading: 'Start a project',
   intro:
-    'Tell us about your space and what you have in mind. A few details help us understand your project before we speak. Fields marked “Required” are needed so we can reply.',
+    'Tell us about your space and what you have in mind. A few details help us understand your project before we speak.',
   body: '',
 }
 

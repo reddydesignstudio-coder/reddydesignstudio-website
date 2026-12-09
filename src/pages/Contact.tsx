@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import { useSite } from '../context/SiteContext'
 import { useAuth } from '../context/AuthContext'
 import { useAsync } from '../hooks/useAsync'
@@ -16,13 +17,13 @@ const RING = handCircle(50, 50, 49, 9, { overlap: 0.07, wobble: 0.012, drift: 0.
 const MAIL_PATH = 'M3 5h18a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zm1 2.2V17h16V7.2l-8 5.6-8-5.6zM5.4 7l6.6 4.6L18.6 7H5.4z'
 
 
-function QuickAction({ href, label, detail, icon, external }: { href: string; label: string; detail: string; icon: string; external?: boolean }) {
-  return (
-    <a
-      href={href}
-      {...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
-      className="group flex items-center gap-4 border border-bone/15 p-4 transition hover:border-[#C8705A] hover:bg-bone/[0.04] sm:p-5"
-    >
+const BAG_PATH = 'M9 4h6a2 2 0 0 1 2 2v1h3a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h3V6a2 2 0 0 1 2-2zm0 3h6V6H9v1zM4 9v3h16V9H4zm0 5v4h16v-4H4z'
+
+const QA_CLASS = "group flex items-center gap-4 border border-bone/15 p-4 transition hover:border-[#C8705A] hover:bg-bone/[0.04] sm:p-5"
+
+function QuickAction({ href, to, label, detail, icon, external }: { href?: string; to?: string; label: string; detail: string; icon: string; external?: boolean }) {
+  const inner = (
+    <>
       <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-bone/25 transition group-hover:border-[#C8705A] group-hover:bg-[#C8705A]">
         <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="currentColor" aria-hidden="true"><path d={icon} /></svg>
       </span>
@@ -31,12 +32,18 @@ function QuickAction({ href, label, detail, icon, external }: { href: string; la
         <span className="block truncate text-[0.95rem]">{detail}</span>
       </span>
       {external && <span className="sr-only">(opens in a new tab)</span>}
+    </>
+  )
+  if (to) return <Link to={to} className={QA_CLASS}>{inner}</Link>
+  return (
+    <a href={href} {...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {})} className={QA_CLASS}>
+      {inner}
     </a>
   )
 }
 
 export default function Contact() {
-  const { site, social, isSetUp } = useSite()
+  const { site, social, isSetUp, pages } = useSite()
   const { isAdmin } = useAuth()
   const page = useAsync(() => fetchContent('contact', DEFAULT_CONTACT_PAGE, isSetUp), [isSetUp, isAdmin])
   const locations = useAsync(fetchLocations, [isAdmin])
@@ -59,6 +66,7 @@ export default function Contact() {
                 {site.whatsapp && <QuickAction href={waHref(site.whatsapp)} label="WhatsApp" detail="Chat with us" icon={WHATSAPP_PATH} external />}
                 {locs[0]?.email && <QuickAction href={`mailto:${locs[0].email}`} label="Email" detail={locs[0].email} icon={MAIL_PATH} />}
                 <QuickAction href="#enquiry" label="Project enquiry" detail="Tell us about your space" icon={MAIL_PATH} />
+                {pages.careers && <QuickAction to="/careers" label="Careers" detail="Jobs and internships" icon={BAG_PATH} />}
               </div>
             </Reveal>
           </div>
