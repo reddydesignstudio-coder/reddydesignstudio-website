@@ -62,8 +62,11 @@ export function SmartImage({
     if (!needsFrame || !el) return;
     const measure = () => {
       const { width, height } = el.getBoundingClientRect();
-      if (!width || !height) return;
-      const next = Math.round((width / height) * 100) / 100;
+      if (!width) return;
+      // A box with no height of its own (a gallery photo at its natural size) takes the photo's own shape,
+      // so the photo is never cut and always appears.
+      const own = (image?.width ?? 1) / (image?.height ?? 1);
+      const next = Math.round((height ? width / height : own) * 100) / 100;
       // Only change on a real change of shape, so resizing the window doesn't reload photos constantly.
       setAspect((cur) => (cur && Math.abs(cur / next - 1) < 0.04 ? cur : next));
     };
@@ -71,7 +74,7 @@ export function SmartImage({
     const ro = new ResizeObserver(measure);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [needsFrame]);
+  }, [needsFrame, image?.width, image?.height]);
 
   if (!image?.src || failed) {
     return (
