@@ -158,14 +158,33 @@ export async function drawPost(photoUrl: string, d: Design): Promise<HTMLCanvasE
   const textTop = footY - 34 - textH
   const photoBottom = (textH ? textTop - 34 : footY - 34)
 
-  // Photo, cropped to fill its frame.
-  const fw = W - 2 * P, fh = Math.max(200, photoBottom - top)
-  const s = Math.max(fw / photo.naturalWidth, fh / photo.naturalHeight)
-  const sw = fw / s, sh = fh / s
-  g.save()
-  g.beginPath(); g.roundRect(P, top, fw, fh, 22); g.clip()
-  g.drawImage(photo, (photo.naturalWidth - sw) / 2, (photo.naturalHeight - sh) / 2, sw, sh, P, top, fw, fh)
-  g.restore()
+  // Photo, cropped to fill its frame. Festival posters ("blend") run the photo edge to edge and fade its
+  // edges into the poster background, so the whole poster reads as one image.
+  if (d.script) {
+    const fw = W, fh = Math.max(200, photoBottom - top + 20)
+    const s = Math.max(fw / photo.naturalWidth, fh / photo.naturalHeight)
+    const sw = fw / s, sh = fh / s
+    const m = document.createElement('canvas'); m.width = fw; m.height = fh
+    const mg = m.getContext('2d')!
+    mg.drawImage(photo, (photo.naturalWidth - sw) / 2, (photo.naturalHeight - sh) / 2, sw, sh, 0, 0, fw, fh)
+    mg.globalCompositeOperation = 'destination-in'
+    const v = mg.createLinearGradient(0, 0, 0, fh)
+    v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(Math.min(0.4, 110 / fh), 'rgba(0,0,0,1)')
+    v.addColorStop(Math.max(0.6, 1 - 140 / fh), 'rgba(0,0,0,1)'); v.addColorStop(1, 'rgba(0,0,0,0)')
+    mg.fillStyle = v; mg.fillRect(0, 0, fw, fh)
+    const h = mg.createLinearGradient(0, 0, fw, 0)
+    h.addColorStop(0, 'rgba(0,0,0,0)'); h.addColorStop(0.1, 'rgba(0,0,0,1)'); h.addColorStop(0.9, 'rgba(0,0,0,1)'); h.addColorStop(1, 'rgba(0,0,0,0)')
+    mg.fillStyle = h; mg.fillRect(0, 0, fw, fh)
+    g.drawImage(m, 0, top - 10)
+  } else {
+    const fw = W - 2 * P, fh = Math.max(200, photoBottom - top)
+    const s = Math.max(fw / photo.naturalWidth, fh / photo.naturalHeight)
+    const sw = fw / s, sh = fh / s
+    g.save()
+    g.beginPath(); g.roundRect(P, top, fw, fh, 22); g.clip()
+    g.drawImage(photo, (photo.naturalWidth - sw) / 2, (photo.naturalHeight - sh) / 2, sw, sh, P, top, fw, fh)
+    g.restore()
+  }
 
   let ty = textTop
   g.fillStyle = d.script ? t.accent : t.text; g.font = headFont
