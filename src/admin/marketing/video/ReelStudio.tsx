@@ -8,10 +8,11 @@ import { serverMissing } from '../server'
 import { Glyph, ICON } from '../leads/look'
 import { listImages, type StudioImage } from '../images/data'
 import {
-  CLIP_ESTIMATE_INR, CLIP_SECONDS, INR_PER_CHAR, LANGUAGES, MAX_SCENES, SCENE_TONES, SPEAKERS, api, createReel, deleteReel, emptyScene,
-  getReel, listReels, saveReel, uploadMusic, voiceText, type Reel, type Scene, type Script,
+  CLIP_ESTIMATE_INR, CLIP_SECONDS, INR_PER_CHAR, LANGUAGES, MAX_SCENES, MOVES, SCENE_TONES, SPEAKERS, addTrack, api, createReel, deleteReel, emptyScene,
+  getReel, isStill, listReels, listTracks, saveReel, voiceText, type Reel, type Scene, type Script, type Track,
 } from './data'
-import { captionPng, drawCaption, drawEndCard, endCardPng } from './draw'
+import PhotoReel from './PhotoReel'
+import { captionPng, drawCaption, drawEndCard, endCardPng, type CaptionLook } from './draw'
 import ClipLibrary, { SavedClipPicker } from './ClipLibrary'
 import PresenterStudio from './Presenter'
 import type { SavedClip } from './data'
@@ -31,7 +32,7 @@ const rupees = (n: number) => `₹${n.toFixed(n < 10 ? 2 : 0)}`
 export default function ReelStudio() {
   const toast = useToast()
   const [reels, setReels] = useState<Reel[] | null>(null)
-  const [openId, setOpenId] = useState<string | 'new' | null>(null)
+  const [openId, setOpenId] = useState<string | 'new' | 'photo' | null>(null)
   const [tab, setTab] = useState<'reels' | 'clips' | 'presenter'>('reels')
   const load = useCallback(() => { listReels().then(setReels).catch((e) => { setReels([]); toast(errorText(e), 'error') }) }, [toast])
   useEffect(load, [load])
@@ -40,8 +41,11 @@ export default function ReelStudio() {
     <>
       <PageTitle
         title="AI reel studio"
-        intro={<>Plan a reel with Claude, animate your own site photos (or describe a shot) with Kling, add a voiceover in English, Telugu or Hindi, and put it together as a 1080 × 1920 reel with captions and your end card. Each clip costs about ₹{CLIP_ESTIMATE_INR} and is made only when you press its button. Nothing is posted from here.</>}
-        actions={<button type="button" className="a-btn-primary" onClick={() => setOpenId('new')}><span className="h-4 w-4"><Glyph d={ICON.plus} /></span>New reel</button>}
+        intro={<>Start with a <b>photo reel</b>: pick your library photos, give each a drone, push-in or pan move (free) and, if you like, birds, people or a breeze (an AI clip, about ₹{CLIP_ESTIMATE_INR}). Claude writes the voiceover, your music plays underneath, and your logo, services, phone and Instagram stay on screen the whole time. Nothing is posted from here.</>}
+        actions={<>
+          <button type="button" className="a-btn-primary" onClick={() => setOpenId('photo')}><span className="h-4 w-4"><Glyph d={ICON.plus} /></span>New photo reel</button>
+          <button type="button" className="a-btn" onClick={() => setOpenId('new')}>Custom reel</button>
+        </>}
       />
       {!openId && (
         <div className="mb-4 inline-flex rounded-xl bg-white p-1 ring-1 ring-black/5" role="tablist">
@@ -51,10 +55,12 @@ export default function ReelStudio() {
           ))}
         </div>
       )}
-      {!openId && tab === 'presenter' ? <PresenterStudio /> : !openId && tab === 'clips' ? <ClipLibrary /> : openId ? (
+      {!openId && tab === 'presenter' ? <PresenterStudio /> : !openId && tab === 'clips' ? <ClipLibrary /> : openId === 'photo' ? (
+        <PhotoReel onCancel={() => { setOpenId(null); load() }} onCreated={(id) => { setOpenId(id); load() }} />
+      ) : openId ? (
         <Editor key={openId} id={openId === 'new' ? null : openId} onClose={() => { setOpenId(null); load() }} onCreated={(id) => { setOpenId(id); load() }} />
       ) : reels === null ? <Spinner /> : reels.length === 0 ? (
-        <Welcome onStart={() => setOpenId('new')} />
+        <Welcome onStart={() => setOpenId('photo')} />
       ) : (
         <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {reels.map((r) => <ReelCard key={r.id} reel={r} onOpen={() => setOpenId(r.id)} />)}
@@ -83,7 +89,7 @@ function Welcome({ onStart }: { onStart: () => void }) {
           </li>
         ))}
       </ol>
-      <button type="button" className="a-btn-primary mt-6" onClick={onStart}>Start a reel</button>
+      <button type="button" className="a-btn-primary mt-6" onClick={onStart}>Start a photo reel</button>
     </div>
   )
 }
@@ -96,7 +102,7 @@ const STATUS: Record<Reel['status'], { label: string; cls: string }> = {
 }
 
 function ReelCard({ reel, onOpen }: { reel: Reel; onOpen: () => void }) {
-  const done = reel.scenes.filter((_, i) => reel.clips[i]?.status === 'done').length
+  const done = reel.scenes.filter((sc, i) => isStill(sc) || reel.clips[i]?.status === 'done').length
   const st = STATUS[reel.status]
   return (
     <li>
@@ -110,7 +116,7 @@ function ReelCard({ reel, onOpen }: { reel: Reel; onOpen: () => void }) {
         <div className="p-4">
           <p className="font-medium">{reel.title || 'Untitled reel'}</p>
           <div className="mt-2 flex items-center gap-1" aria-label={`${done} of ${reel.scenes.length} clips made`}>
-            {reel.scenes.map((_, i) => <span key={i} className={`h-1.5 flex-1 rounded-full ${reel.clips[i]?.status === 'done' ? `bg-gradient-to-r ${SCENE_TONES[i % SCENE_TONES.length]}` : 'bg-neutral-200'}`} />)}
+            {reel.scenes.map((sc, i) => <span key={i} className={`h-1.5 flex-1 rounded-full ${isStill(sc) || reel.clips[i]?.status === 'done' ? `bg-gradient-to-r ${SCENE_TONES[i % SCENE_TONES.length]}` : 'bg-neutral-200'}`} />)}
           </div>
           <p className="mt-2 text-xs text-stone">{done}/{reel.scenes.length} clips · used {rupees(reel.costInr)}</p>
         </div>
@@ -149,6 +155,9 @@ function Editor({ id, onClose, onCreated }: { id: string | null; onClose: () => 
   const [count, setCount] = useState(4)
   const [captions, setCaptions] = useState(true)
   const [logo, setLogo] = useState(true)
+  const [frame, setFrame] = useState(true)
+  const [aiNote, setAiNote] = useState(true)
+  const [tracks, setTracks] = useState<Track[]>([])
   const [useVoice, setUseVoice] = useState(true)
   const [offline, setOffline] = useState(false)
   const uid = user?.uid ?? ''
@@ -161,6 +170,7 @@ function Editor({ id, onClose, onCreated }: { id: string | null; onClose: () => 
   }, [])
   useEffect(() => {
     listImages().then((l) => setLibrary(l.filter((i) => i.status === 'saved' && i.url))).catch(() => setLibrary([]))
+    listTracks().then(setTracks).catch(() => setTracks([]))
     if (id) refresh(id).then((r) => { if (r) { setS({ title: r.title, brief: r.brief, language: r.language, speaker: r.speaker, scenes: r.scenes, caption: r.caption, hashtags: r.hashtags, musicUrl: r.musicUrl }); setCount(Math.max(2, r.scenes.length || 4)) } }).catch((e) => toast(errorText(e), 'error'))
   }, [id, refresh, toast])
 
@@ -283,7 +293,7 @@ function Editor({ id, onClose, onCreated }: { id: string | null; onClose: () => 
   const addMusic = async (f: File | undefined) => {
     if (!f) return
     setBusy('music')
-    try { edit({ musicUrl: await uploadMusic(f) }); toast('Music added. Save to keep it.') } catch (e) { toast(errorText(e), 'error') } finally { setBusy(null) }
+    try { const t = await addTrack(f, uid); setTracks((x) => [t, ...x]); edit({ musicUrl: t.url }); toast('Added to your music shelf. Save to keep it on this reel.') } catch (e) { toast(errorText(e), 'error') } finally { setBusy(null) }
   }
 
   const assemble = async () => {
@@ -291,7 +301,7 @@ function Editor({ id, onClose, onCreated }: { id: string | null; onClose: () => 
     try {
       const rid = await save(true)
       if (!rid) return
-      const overlays = await Promise.all(s.scenes.map((x) => captionPng(captions ? x.onScreenText : '', { logo })))
+      const overlays = await Promise.all(s.scenes.map((x) => captionPng(captions ? x.onScreenText : '', { logo, frame, ai: aiNote })))
       const r = await api.assemble(rid, overlays, await endCardPng(), useVoice && voiceFresh)
       await refresh(rid)
       toast('Your reel is ready.')
@@ -305,7 +315,7 @@ function Editor({ id, onClose, onCreated }: { id: string | null; onClose: () => 
     try { await deleteReel(reel.id); onClose() } catch (e) { toast(errorText(e), 'error') }
   }
 
-  const clipsDone = s.scenes.filter((x, i) => { const c = reel?.clips[i]; return c?.status === 'done' && (c.visual === undefined || (c.visual.trim() === x.visual.trim() && (c.imageUrl ?? '') === x.imageUrl)) }).length
+  const clipsDone = s.scenes.filter((x, i) => { if (isStill(x)) return true; const c = reel?.clips[i]; return c?.status === 'done' && (c.visual === undefined || (c.visual.trim() === x.visual.trim() && (c.imageUrl ?? '') === x.imageUrl)) }).length
   const voiceFresh = Boolean(reel?.voice?.url) && reel?.voice?.text === text && reel?.voice?.language === s.language && reel?.voice?.speaker === s.speaker
   const ready = s.scenes.length >= 2 && clipsDone === s.scenes.length
 
@@ -350,7 +360,8 @@ function Editor({ id, onClose, onCreated }: { id: string | null; onClose: () => 
         <ol className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
           {s.scenes.map((sc, i) => {
             const c = reel?.clips[i]
-            const stale = c?.status === 'done' && (c.visual !== undefined && (c.visual.trim() !== sc.visual.trim() || (c.imageUrl ?? '') !== sc.imageUrl))
+            const still = isStill(sc)
+            const stale = !still && c?.status === 'done' && (c.visual !== undefined && (c.visual.trim() !== sc.visual.trim() || (c.imageUrl ?? '') !== sc.imageUrl))
             return (
               <li key={i} className="overflow-hidden rounded-xl ring-1 ring-black/10">
                 <div className={`flex items-center justify-between bg-gradient-to-r ${SCENE_TONES[i % SCENE_TONES.length]} px-3 py-2 text-white`}>
@@ -372,21 +383,39 @@ function Editor({ id, onClose, onCreated }: { id: string | null; onClose: () => 
                     {sc.imageUrl && <button type="button" className="w-full text-xs text-stone underline" onClick={() => editScene(i, { imageUrl: '' })}>No photo</button>}
                   </div>
                   <div className="min-w-0 flex-1 space-y-2">
-                    <textarea className="a-input min-h-20 text-sm" value={sc.visual} placeholder="The shot: subject, materials, light and one slow camera move" aria-label={`Scene ${i + 1} shot`} onChange={(e) => editScene(i, { visual: e.target.value })} />
-                    <BuildShotButton onClick={() => setBuilding(i)} />
+                    {sc.imageUrl && (
+                      <div className="flex flex-wrap gap-1.5" role="group" aria-label={`Scene ${i + 1}: free move or AI clip`}>
+                        <button type="button" aria-pressed={still} onClick={() => editScene(i, { motion: 'still', move: sc.move ?? 'push' })}
+                          className={`rounded-full px-2.5 py-1 text-xs font-medium ${still ? 'bg-emerald-600 text-white shadow' : 'bg-emerald-50 text-emerald-900 ring-1 ring-emerald-200'}`}>Free move · ₹0</button>
+                        <button type="button" aria-pressed={!still} onClick={() => editScene(i, { motion: 'ai' })}
+                          className={`rounded-full px-2.5 py-1 text-xs font-medium ${!still ? 'bg-amber-500 text-white shadow' : 'bg-amber-50 text-amber-900 ring-1 ring-amber-200'}`}>AI clip · ≈ ₹{CLIP_ESTIMATE_INR}</button>
+                      </div>
+                    )}
+                    {still ? (
+                      <div className="flex flex-wrap gap-1.5" role="group" aria-label={`Scene ${i + 1} camera move`}>
+                        {MOVES.map((m) => (
+                          <button key={m.id} type="button" aria-pressed={(sc.move ?? 'push') === m.id} onClick={() => editScene(i, { move: m.id })}
+                            className={`rounded-full px-2.5 py-1 text-xs font-medium ${(sc.move ?? 'push') === m.id ? 'bg-sky-600 text-white shadow' : 'bg-sky-50 text-sky-900 ring-1 ring-sky-200'}`}>{m.icon} {m.label}</button>
+                        ))}
+                      </div>
+                    ) : (<>
+                      <textarea className="a-input min-h-20 text-sm" value={sc.visual} placeholder="The shot: subject, materials, light and one slow camera move" aria-label={`Scene ${i + 1} shot`} onChange={(e) => editScene(i, { visual: e.target.value })} />
+                      <BuildShotButton onClick={() => setBuilding(i)} />
+                    </>)}
                     <input className="a-input text-sm" value={sc.onScreenText} placeholder="Words on screen (2–6)" aria-label={`Scene ${i + 1} words on screen`} onChange={(e) => editScene(i, { onScreenText: e.target.value })} />
                     <textarea className="a-input min-h-14 text-sm" value={sc.voiceover} placeholder="Voiceover line (about 12 words)" aria-label={`Scene ${i + 1} voiceover`} onChange={(e) => editScene(i, { voiceover: e.target.value })} />
                   </div>
                 </div>
                 <div className="flex flex-wrap items-center gap-2 border-t border-black/5 bg-neutral-50 px-3 py-2 text-sm">
-                  {stale ? <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-amber-800">Shot changed: make a new clip</span>
+                  {still ? <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-emerald-800">✓ Free move · made when you put the reel together</span>
+                    : stale ? <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-amber-800">Shot changed: make a new clip</span>
                     : c?.status === 'done' ? <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-emerald-800">{c.libraryClipId ? '✓ Saved clip · free' : `✓ Clip ready · ₹${c.costInr ?? CLIP_ESTIMATE_INR}`}</span>
                     : c?.status === 'running' || c?.status === 'saving' ? <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-amber-800">Kling is making it…</span>
                     : c?.status === 'failed' ? <span className="rounded-full bg-rose-100 px-2.5 py-0.5 text-rose-800" title={c.error}>Not made, not charged</span>
                     : <span className="text-stone">No clip yet</span>}
                   <span className="flex-1" />
-                  {c?.status !== 'running' && <button type="button" className="a-btn !py-1" disabled={busy !== null} onClick={() => setPickingClip(i)}>Use saved clip</button>}
-                  {c?.status === 'running' ? <button type="button" className="a-btn !py-1" onClick={check}>Check now</button>
+                  {!still && c?.status !== 'running' && <button type="button" className="a-btn !py-1" disabled={busy !== null} onClick={() => setPickingClip(i)}>Use saved clip</button>}
+                  {still ? null : c?.status === 'running' ? <button type="button" className="a-btn !py-1" onClick={check}>Check now</button>
                     : <button type="button" className="a-btn !py-1" disabled={busy !== null} onClick={() => makeClip(i)}>{busy === `clip${i}` ? 'Starting…' : c?.status === 'done' ? `New clip · ₹${CLIP_ESTIMATE_INR}` : `Make clip · ₹${CLIP_ESTIMATE_INR}`}</button>}
                 </div>
               </li>
@@ -414,11 +443,14 @@ function Editor({ id, onClose, onCreated }: { id: string | null; onClose: () => 
           <div className="rounded-xl bg-violet-50/60 p-4 ring-1 ring-violet-100">
             <p className="flex items-center gap-2 font-medium"><span className="h-5 w-5 text-violet-600"><Glyph d={MUSIC} /></span>Background music</p>
             <p className="mt-1 text-sm text-stone">Played softly under the voice. Use your own or royalty-free music only; Instagram mutes reels with music you have no rights to.</p>
-            {s.musicUrl && <audio src={s.musicUrl} controls className="mt-3 w-full" />}
-            <div className="mt-3 flex gap-2">
-              <button type="button" className="a-btn" disabled={!uploadsConfigured || busy !== null} onClick={() => musicRef.current?.click()}>{busy === 'music' ? 'Uploading…' : s.musicUrl ? 'Change track' : 'Upload a track'}</button>
-              {s.musicUrl && <button type="button" className="a-btn" onClick={() => edit({ musicUrl: '' })}>No music</button>}
+            <div className="mt-3 flex flex-wrap gap-2">
+              <button type="button" aria-pressed={!s.musicUrl} onClick={() => edit({ musicUrl: '' })} className={`rounded-full px-3 py-1 text-sm ${!s.musicUrl ? 'bg-violet-600 text-white shadow' : 'bg-white ring-1 ring-black/10'}`}>No music</button>
+              {tracks.map((t) => (
+                <button key={t.id} type="button" aria-pressed={s.musicUrl === t.url} onClick={() => edit({ musicUrl: t.url })} className={`rounded-full px-3 py-1 text-sm ${s.musicUrl === t.url ? 'bg-violet-600 text-white shadow' : 'bg-white text-violet-900 ring-1 ring-violet-200'}`}>♪ {t.title}</button>
+              ))}
+              <button type="button" disabled={!uploadsConfigured || busy !== null} onClick={() => musicRef.current?.click()} className="rounded-full border-2 border-dashed border-violet-300 px-3 py-1 text-sm text-violet-800">{busy === 'music' ? 'Uploading…' : '+ Add to shelf'}</button>
             </div>
+            {s.musicUrl && <audio src={s.musicUrl} controls className="mt-3 w-full" />}
             <input ref={musicRef} type="file" accept="audio/*" className="hidden" onChange={(e) => { addMusic(e.target.files?.[0]); e.target.value = '' }} />
           </div>
         </div>
@@ -429,17 +461,19 @@ function Editor({ id, onClose, onCreated }: { id: string | null; onClose: () => 
           <div className="space-y-3">
             <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm">
               <label className="flex items-center gap-2"><input type="checkbox" checked={captions} onChange={(e) => setCaptions(e.target.checked)} />Words on screen</label>
-              <label className="flex items-center gap-2"><input type="checkbox" checked={logo} onChange={(e) => setLogo(e.target.checked)} />PRDS logo on clips</label>
+              <label className="flex items-center gap-2"><input type="checkbox" checked={frame} onChange={(e) => setFrame(e.target.checked)} />Logo, services, phone and Instagram on the whole reel</label>
+              {frame ? <label className="flex items-center gap-2"><input type="checkbox" checked={aiNote} onChange={(e) => setAiNote(e.target.checked)} />“AI design concept” note</label>
+                : <label className="flex items-center gap-2"><input type="checkbox" checked={logo} onChange={(e) => setLogo(e.target.checked)} />Small PRDS logo on clips</label>}
               <label className="flex items-center gap-2"><input type="checkbox" checked={useVoice && voiceFresh} disabled={!voiceFresh} onChange={(e) => setUseVoice(e.target.checked)} />Voiceover{!voiceFresh && ' (make it first)'}</label>
             </div>
-            <Previews scenes={s.scenes} captions={captions} logo={logo} />
+            <Previews scenes={s.scenes} captions={captions} look={{ logo, frame, ai: aiNote }} />
             <label className="block text-sm">Caption for the post
               <textarea className="a-input mt-1 min-h-20" value={s.caption} onChange={(e) => edit({ caption: e.target.value })} />
             </label>
             <label className="block text-sm">Hashtags
               <input className="a-input mt-1" value={s.hashtags.map((h) => `#${h}`).join(' ')} onChange={(e) => edit({ hashtags: e.target.value.split(/[\s,]+/).map((h) => h.replace(/^#+/, '')).filter(Boolean) })} />
             </label>
-            {!ready && <p className="text-sm text-stone">Needs a clip for every scene first ({clipsDone} of {s.scenes.length} made).</p>}
+            {!ready && <p className="text-sm text-stone">Needs a clip (or a free move) for every scene first ({clipsDone} of {s.scenes.length} ready).</p>}
             <button type="button" className="a-btn-primary" disabled={!ready || busy !== null || reel?.status === 'assembling'} onClick={assemble}>
               {busy === 'assemble' || reel?.status === 'assembling' ? 'Putting it together… (about a minute)' : reel?.videoUrl ? 'Put it together again (free)' : 'Put the reel together (free)'}
             </button>
@@ -489,19 +523,19 @@ function EndCardPreview() {
   )
 }
 
-function Previews({ scenes, captions, logo }: { scenes: Scene[]; captions: boolean; logo: boolean }) {
+function Previews({ scenes, captions, look }: { scenes: Scene[]; captions: boolean; look: CaptionLook }) {
   return (
     <ul className="grid grid-cols-3 gap-2 sm:grid-cols-6">
-      {scenes.map((sc, i) => <Preview key={i} scene={sc} i={i} captions={captions} logo={logo} />)}
+      {scenes.map((sc, i) => <Preview key={i} scene={sc} i={i} captions={captions} look={look} />)}
     </ul>
   )
 }
-function Preview({ scene, i, captions, logo }: { scene: Scene; i: number; captions: boolean; logo: boolean }) {
+function Preview({ scene, i, captions, look }: { scene: Scene; i: number; captions: boolean; look: CaptionLook }) {
   const text = captions ? scene.onScreenText : ''
-  const url = useCanvasUrl(() => drawCaption(text, { logo }), [text, logo])
+  const url = useCanvasUrl(() => drawCaption(text, look), [text, look.logo, look.frame, look.ai])
   return (
     <li className={`relative aspect-[9/16] overflow-hidden rounded-lg bg-gradient-to-br ${SCENE_TONES[i % SCENE_TONES.length]}`}>
-      {scene.imageUrl && <img src={scene.imageUrl} alt="" className="absolute inset-0 h-full w-full object-cover" />}
+      {scene.imageUrl && <img src={scene.imageUrl.replace('/image/upload/', '/image/upload/c_fill,ar_9:16,w_360,f_auto,q_auto/')} alt="" className="absolute inset-0 h-full w-full object-cover" />}
       {url && <img src={url} alt={`Scene ${i + 1} caption`} className="absolute inset-0 h-full w-full" />}
     </li>
   )

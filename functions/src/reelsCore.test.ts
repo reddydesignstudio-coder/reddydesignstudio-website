@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createRequire } from 'node:module'
 import {
-  CLIP_SECONDS, cleanCloudinary, cleanStoryboard, clipRequest, decodePng, ffmpegArgs, isCloudinaryAsset, missingForAssembly,
+  CLIP_SECONDS, MOVES, cleanCloudinary, isStill, stillMove, toScenes, cleanStoryboard, clipRequest, decodePng, ffmpegArgs, isCloudinaryAsset, missingForAssembly,
   parseTask, sceneKey, startFrameUrl, storyboardPrompt, totalSeconds, videoSettings, voiceCostInr, voiceKey, voiceRequest, voiceText, type Scene,
 } from './reelsCore.js'
 
@@ -130,4 +130,21 @@ test('automatic reels: captions as ASS subtitles, drawn by ffmpeg after the conc
 test('shot descriptions from the prompt builder fit (up to 900 characters)', () => {
   const long = 'A'.repeat(850)
   assert.equal(cleanStoryboard({ title: 'T', scenes: [{ visual: long, onScreenText: '', voiceover: '' }], caption: '', hashtags: [] })!.scenes[0].visual.length, 850)
+})
+
+test('free still scenes need only a photo, keep their move, and are animated by ffmpeg', () => {
+  const photo = 'https://res.cloudinary.com/demo/image/upload/v1/site/a.jpg'
+  const scenes = toScenes([{ ...scene({ imageUrl: photo }), motion: 'still', move: 'rise' }, { ...scene(), motion: 'still', move: 'bogus' }, scene()])
+  assert.equal(scenes[0].move, 'rise')
+  assert.equal(scenes[1].move, 'push')
+  assert.equal(scenes[2].motion, undefined)
+  assert.ok(isStill(scenes[0]))
+  assert.ok(!isStill(scenes[1]))
+  const missing = missingForAssembly({ scenes, clips: {} })
+  assert.deepEqual(missing, ['a photo for scene 2', 'the clip for scene 3'])
+  assert.equal(missingForAssembly({ scenes: [scenes[0], scenes[0]], clips: {} }).length, 0)
+  for (const m of MOVES) assert.match(stillMove(m), /zoompan=z='[^']+':x='[^']+':y='[^']+':d=1:s=1080x1920:fps=30/)
+  const args = ffmpegArgs({ clips: ['p.jpg', 'c.mp4'], stills: ['left', null], overlays: [null, null], endCard: 'e.png', voice: null, music: null, out: 'o.mp4' })
+  assert.deepEqual(args.slice(args.indexOf('p.jpg') - 7, args.indexOf('p.jpg') + 1), ['-loop', '1', '-framerate', '30', '-t', String(CLIP_SECONDS), '-i', 'p.jpg'])
+  assert.match(args[args.indexOf('-filter_complex') + 1], /\[0:v\]scale=2160:3840.*zoompan.*\[c0\]/)
 })

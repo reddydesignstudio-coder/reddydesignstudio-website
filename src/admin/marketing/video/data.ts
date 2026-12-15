@@ -7,7 +7,19 @@ import { callServer } from '../server'
 
 export type Language = 'en-IN' | 'te-IN' | 'hi-IN'
 export type Speaker = 'shubh' | 'aditya' | 'rahul' | 'priya' | 'ritu' | 'kavya'
-export interface Scene { visual: string; onScreenText: string; voiceover: string; imageUrl: string }
+export type Move = 'push' | 'pull' | 'left' | 'right' | 'rise' | 'drift'
+/** motion 'still' = a free camera move over the photo (made by the server with ffmpeg, no Kling clip). */
+export interface Scene { visual: string; onScreenText: string; voiceover: string; imageUrl: string; motion?: 'ai' | 'still'; move?: Move }
+/** Camera moves. `free` is how the move looks without AI; `ai` is how Kling is asked to film it. */
+export const MOVES: { id: Move; label: string; icon: string; ai: string }[] = [
+  { id: 'rise', label: 'Drone rise', icon: '⤒', ai: 'Smooth drone shot slowly rising and tilting down over the scene' },
+  { id: 'push', label: 'Slow push-in', icon: '⊕', ai: 'Slow cinematic dolly push-in towards the centre of the scene' },
+  { id: 'pull', label: 'Pull back', icon: '⊖', ai: 'Slow cinematic pull-back revealing the whole scene' },
+  { id: 'left', label: 'Pan left', icon: '←', ai: 'Slow smooth camera pan from right to left across the scene' },
+  { id: 'right', label: 'Pan right', icon: '→', ai: 'Slow smooth camera pan from left to right across the scene' },
+  { id: 'drift', label: 'Orbit', icon: '↻', ai: 'Slow smooth orbit around the scene, gentle parallax' },
+]
+export const isStill = (s: Scene) => s.motion === 'still' && Boolean(s.imageUrl)
 export interface Clip { status: 'running' | 'saving' | 'done' | 'failed'; url?: string; error?: string; key?: string; costInr?: number; startedAt?: number; visual?: string; imageUrl?: string; libraryClipId?: string }
 export interface Reel {
   id: string; title: string; brief: string; language: Language; speaker: Speaker; scenes: Scene[]; caption: string; hashtags: string[]; musicUrl: string
@@ -61,7 +73,10 @@ export async function getReel(id: string): Promise<Reel | null> {
 }
 const scriptFields = (s: Script, uid: string) => ({
   title: s.title.slice(0, 120), brief: s.brief.slice(0, 1200), language: s.language, speaker: s.speaker,
-  scenes: s.scenes.slice(0, MAX_SCENES).map((x) => ({ visual: x.visual.slice(0, 900), onScreenText: x.onScreenText.slice(0, 60), voiceover: x.voiceover.slice(0, 300), imageUrl: x.imageUrl })),
+  scenes: s.scenes.slice(0, MAX_SCENES).map((x) => ({
+    visual: x.visual.slice(0, 900), onScreenText: x.onScreenText.slice(0, 60), voiceover: x.voiceover.slice(0, 300), imageUrl: x.imageUrl,
+    ...(x.motion === 'still' ? { motion: 'still', move: x.move ?? 'push' } : {}),
+  })),
   caption: s.caption.slice(0, 2200), hashtags: s.hashtags.slice(0, 30), musicUrl: s.musicUrl, updatedBy: uid, updatedAt: serverTimestamp(),
 })
 export async function createReel(s: Script, uid: string): Promise<string> {
@@ -100,6 +115,21 @@ export async function uploadMusic(file: File): Promise<string> {
   if (!res.ok || !j.secure_url) throw new Error(j.error?.message || 'Upload failed. Please try again.')
   return j.secure_url
 }
+
+// ---------- Music shelf ----------
+// Royalty-free tracks you upload once (on Cloudinary) and pick for any reel.
+export interface Track { id: string; title: string; url: string }
+export async function listTracks(): Promise<Track[]> {
+  const snap = await getDocs(query(collection(db(), 'marketingMusic'), orderBy('createdAt', 'desc'), limit(100)))
+  return snap.docs.map((d) => ({ id: d.id, title: String(d.get('title') ?? 'Track'), url: String(d.get('url') ?? '') })).filter((t) => t.url)
+}
+export async function addTrack(file: File, uid: string): Promise<Track> {
+  const url = await uploadMusic(file)
+  const title = file.name.replace(/\.[a-z0-9]+$/i, '').replace(/[_-]+/g, ' ').trim().slice(0, 80) || 'Track'
+  const ref = await addDoc(collection(db(), 'marketingMusic'), { title, url, uid, createdAt: serverTimestamp() })
+  return { id: ref.id, title, url }
+}
+export const deleteTrack = (id: string) => deleteDoc(doc(db(), 'marketingMusic', id))
 
 // ---------- Clip library ----------
 // Every finished clip is kept here (on Cloudinary, so it never expires) and can be put into any reel for free.
