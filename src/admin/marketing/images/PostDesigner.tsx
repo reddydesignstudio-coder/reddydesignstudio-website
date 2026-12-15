@@ -12,14 +12,70 @@ import { BRAND, KINDS, TAGLINE, addToLibrary, type Kind, type StudioImage } from
 
 export interface DesignSource { url: string; kind: Kind; idea: string; fromId?: string }
 type Shape = '4:5' | '1:1' | '9:16'
-type Theme = 'dark' | 'light'
+type Theme = 'dark' | 'light' | 'marigold' | 'rangoli'
 type Layout = 'centred' | 'classic'
 interface Design { layout?: Layout; shape: Shape; theme: Theme; headline: string; body: string; services: boolean; tagline: boolean }
 
 const SIZE: Record<Shape, [number, number]> = { '4:5': [1080, 1350], '1:1': [1080, 1080], '9:16': [1080, 1920] }
-const THEME: Record<Theme, { bg: string; text: string; soft: string; accent: string; logo: string }> = {
-  dark: { bg: '#1C1B19', text: '#F6F3EE', soft: 'rgba(246,243,238,0.72)', accent: '#C99A78', logo: '/logo-light.png' },
-  light: { bg: '#F6F3EE', text: '#1C1B19', soft: 'rgba(28,27,25,0.7)', accent: '#8A5A3F', logo: '/logo-dark.png' },
+interface Look { name: string; bg: string; swatch: string; text: string; soft: string; accent: string; logo: string; paint?: (g: CanvasRenderingContext2D, W: number, H: number) => void }
+const THEME: Record<Theme, Look> = {
+  dark: { name: 'Charcoal', bg: '#1C1B19', swatch: '#1C1B19', text: '#F6F3EE', soft: 'rgba(246,243,238,0.72)', accent: '#C99A78', logo: '/logo-light.png' },
+  light: { name: 'Ivory', bg: '#F6F3EE', swatch: '#F6F3EE', text: '#1C1B19', soft: 'rgba(28,27,25,0.7)', accent: '#8A5A3F', logo: '/logo-dark.png' },
+  // Festive looks: same layout, a warm background with marigold garlands and rangoli/mandala corners.
+  marigold: { name: 'Marigold', bg: '#B4232F', swatch: 'linear-gradient(135deg,#9F1239,#EA580C,#F59E0B)', text: '#FFF8EC', soft: 'rgba(255,248,236,0.85)', accent: '#FDE68A', logo: '/logo-light.png', paint: paintMarigold },
+  rangoli: { name: 'Rangoli', bg: '#FFF6E5', swatch: 'linear-gradient(135deg,#FFF6E5,#FDE68A,#F9A8D4)', text: '#6B1D2E', soft: 'rgba(107,29,46,0.78)', accent: '#C2410C', logo: '/logo-dark.png', paint: paintRangoli },
+}
+/** Themes offered first for festival posts. */
+const FESTIVE: Theme[] = ['marigold', 'rangoli']
+
+/** A mandala: rings of petals around a centre, stroked or filled. */
+function mandala(g: CanvasRenderingContext2D, x: number, y: number, r: number, colours: string[], alpha: number) {
+  g.save(); g.translate(x, y); g.globalAlpha = alpha
+  const rings = [[r, 16, 0.32], [r * 0.72, 12, 0.36], [r * 0.46, 8, 0.4]] as const
+  rings.forEach(([rr, n, w], k) => {
+    g.fillStyle = colours[k % colours.length]
+    for (let i = 0; i < n; i++) {
+      g.save(); g.rotate((i / n) * Math.PI * 2 + k * 0.2)
+      g.beginPath(); g.ellipse(0, -rr * 0.62, rr * w * 0.5, rr * 0.38, 0, 0, Math.PI * 2); g.fill(); g.restore()
+    }
+  })
+  g.fillStyle = colours[colours.length - 1]; g.beginPath(); g.arc(0, 0, r * 0.16, 0, Math.PI * 2); g.fill()
+  g.restore()
+}
+
+/** A marigold garland (toran) hanging along the top edge. */
+function toran(g: CanvasRenderingContext2D, W: number, colours: string[], leaf: string) {
+  const step = 36
+  g.save()
+  for (let x = step / 2, i = 0; x < W; x += step, i++) {
+    const drop = 14 + 10 * Math.sin((x / W) * Math.PI * 6) ** 2
+    g.fillStyle = colours[i % colours.length]
+    g.beginPath(); g.arc(x, drop, 13, 0, Math.PI * 2); g.fill()
+    if (i % 3 === 1) { g.fillStyle = leaf; g.beginPath(); g.ellipse(x, drop + 26, 7, 14, 0, 0, Math.PI * 2); g.fill() }
+  }
+  g.restore()
+}
+
+function paintMarigold(g: CanvasRenderingContext2D, W: number, H: number) {
+  const lg = g.createLinearGradient(0, 0, W * 0.4, H)
+  lg.addColorStop(0, '#9F1239'); lg.addColorStop(0.55, '#C2410C'); lg.addColorStop(1, '#D97706')
+  g.fillStyle = lg; g.fillRect(0, 0, W, H)
+  const glow = g.createRadialGradient(W / 2, H * 0.12, 20, W / 2, H * 0.12, W * 0.6)
+  glow.addColorStop(0, 'rgba(253,230,138,0.35)'); glow.addColorStop(1, 'rgba(253,230,138,0)')
+  g.fillStyle = glow; g.fillRect(0, 0, W, H)
+  for (const [x, y] of [[0, 0], [W, 0], [0, H], [W, H]]) mandala(g, x, y, 190, ['#FDE68A', '#FDBA74', '#FFFFFF'], 0.16)
+  toran(g, W, ['#F59E0B', '#FBBF24', '#EA580C'], '#15803D')
+}
+
+function paintRangoli(g: CanvasRenderingContext2D, W: number, H: number) {
+  g.fillStyle = '#FFF6E5'; g.fillRect(0, 0, W, H)
+  const glow = g.createRadialGradient(W / 2, H * 0.1, 20, W / 2, H * 0.1, W * 0.7)
+  glow.addColorStop(0, 'rgba(253,230,138,0.55)'); glow.addColorStop(1, 'rgba(253,230,138,0)')
+  g.fillStyle = glow; g.fillRect(0, 0, W, H)
+  const sets = [['#DB2777', '#F59E0B', '#0D9488'], ['#7C3AED', '#EA580C', '#DB2777'], ['#0D9488', '#DB2777', '#F59E0B'], ['#EA580C', '#7C3AED', '#0D9488']]
+  // Top corners bolder; bottom ones smaller and lighter so the phone and Instagram stay easy to read.
+  ;[[0, 0, 200, 0.32], [W, 0, 200, 0.32], [0, H, 150, 0.2], [W, H, 150, 0.2]].forEach(([x, y, r, a], i) => mandala(g, x, y, r, sets[i], a))
+  toran(g, W, ['#F59E0B', '#EA580C', '#FBBF24'], '#15803D')
 }
 const IG = 'M7 3h10a4 4 0 0 1 4 4v10a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V7a4 4 0 0 1 4-4Zm5 5a4 4 0 1 0 0 8 4 4 0 0 0 0-8Zm5.5-1.5h.01'
 const EXAMPLES: Record<Kind, [string, string]> = {
@@ -68,6 +124,7 @@ export async function drawPost(photoUrl: string, d: Design): Promise<HTMLCanvasE
   const g = c.getContext('2d')!
   const P = 56
   g.fillStyle = t.bg; g.fillRect(0, 0, W, H)
+  t.paint?.(g, W, H)
   g.textBaseline = 'alphabetic'
 
   const centred = (d.layout ?? 'centred') === 'centred'
@@ -178,7 +235,12 @@ export default function PostDesigner({ source, library, onSaved }: { source: Des
   const [picking, setPicking] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
 
-  useEffect(() => { if (source) { setPhoto(source); setKind(source.kind) } }, [source])
+  // Festival posts start on a festive background; other kinds go back to Charcoal if a festive one was on.
+  const pickKind = (k: Kind) => {
+    setKind(k)
+    setD((v) => (k === 'festival' && !FESTIVE.includes(v.theme) ? { ...v, theme: 'marigold' } : k !== 'festival' && FESTIVE.includes(v.theme) ? { ...v, theme: 'dark' } : v))
+  }
+  useEffect(() => { if (source) { setPhoto(source); pickKind(source.kind) } }, [source])
   useEffect(() => {
     if (!photo) { setPreview(null); return }
     let live = true
@@ -220,7 +282,7 @@ export default function PostDesigner({ source, library, onSaved }: { source: Des
             <ul className="mt-3 grid max-h-64 grid-cols-4 gap-2 overflow-y-auto rounded-2xl bg-stone-50 p-2">
               {pickable.map((i) => (
                 <li key={i.id}>
-                  <button type="button" onClick={() => { setPhoto({ url: i.url!, kind: i.kind, idea: i.idea, fromId: i.id }); setKind(i.kind); setPicking(false) }}
+                  <button type="button" onClick={() => { setPhoto({ url: i.url!, kind: i.kind, idea: i.idea, fromId: i.id }); pickKind(i.kind); setPicking(false) }}
                     className={`block w-full overflow-hidden rounded-xl ring-2 ${photo?.fromId === i.id ? 'ring-violet-600' : 'ring-transparent hover:ring-black/20'}`}>
                     <img src={i.url!} alt={i.idea} className="aspect-square w-full object-cover" loading="lazy" />
                   </button>
@@ -235,7 +297,7 @@ export default function PostDesigner({ source, library, onSaved }: { source: Des
           <h2 className="mb-2 text-sm font-semibold text-ink">2. What is it?</h2>
           <div className="flex flex-wrap gap-1.5">
             {KINDS.map((k) => (
-              <button key={k.id} type="button" aria-pressed={kind === k.id} onClick={() => setKind(k.id)}
+              <button key={k.id} type="button" aria-pressed={kind === k.id} onClick={() => pickKind(k.id)}
                 className={`rounded-full px-3 py-1 text-xs font-medium transition ${kind === k.id ? `bg-gradient-to-r ${k.cls} text-white shadow` : 'bg-stone-50 ring-1 ring-black/10 hover:ring-black/25'}`}>{k.label}</button>
             ))}
           </div>
@@ -274,12 +336,12 @@ export default function PostDesigner({ source, library, onSaved }: { source: Des
           </div>
           <div>
             <h2 className="mb-2 text-sm font-semibold text-ink">Colours</h2>
-            <div className="flex gap-1.5">
-              {(['dark', 'light'] as Theme[]).map((th) => (
+            <div className="grid grid-cols-2 gap-1.5">
+              {((kind === 'festival' ? [...FESTIVE, 'dark', 'light'] : ['dark', 'light', ...FESTIVE]) as Theme[]).map((th) => (
                 <button key={th} type="button" aria-pressed={d.theme === th} onClick={() => setD({ ...d, theme: th })}
                   className={`flex flex-1 items-center justify-center gap-1.5 rounded-xl px-2 py-2 text-xs font-medium ring-2 transition ${d.theme === th ? 'ring-violet-600' : 'ring-black/5 hover:ring-black/20'}`}
-                  style={{ background: THEME[th].bg, color: THEME[th].text }}>
-                  <span className="h-2.5 w-2.5 rounded-full" style={{ background: THEME[th].accent }} />{th === 'dark' ? 'Charcoal' : 'Ivory'}
+                  style={{ background: THEME[th].swatch, color: THEME[th].text }}>
+                  <span className="h-2.5 w-2.5 rounded-full" style={{ background: THEME[th].accent }} />{THEME[th].name}
                 </button>
               ))}
             </div>

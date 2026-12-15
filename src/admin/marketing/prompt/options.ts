@@ -102,10 +102,13 @@ export const HOMES: Opt[] = [
 
 /** Height of a building for exteriors. */
 export const STOREYS: Opt[] = [
-  { id: 'g', label: 'Single storey', say: 'single-storey' },
-  { id: 'g1', label: 'G+1', say: 'two-storey (G+1)' },
-  { id: 'g2', label: 'G+2', say: 'three-storey (G+2)' },
-  { id: 'tall', label: 'G+3 or taller', say: 'four-storey or taller' },
+  // Hyderabad terms: G = ground floor, +N = floors above it.
+  { id: 'g', label: 'Ground only', say: 'ground-floor-only (G)' },
+  { id: 'g1', label: 'G+1', say: 'G+1 (ground plus one floor)' },
+  { id: 'g2', label: 'G+2', say: 'G+2 (ground plus two floors)' },
+  { id: 'g2p', label: 'G+2 + penthouse', say: 'G+2 (ground plus two floors) with a set-back penthouse on the terrace' },
+  { id: 'tall', label: 'G+3', say: 'G+3 (ground plus three floors)' },
+  { id: 'g4', label: 'G+4 or taller', say: 'G+4 or taller (ground plus four or more floors)' },
 ]
 
 export const STYLES: Opt[] = [
