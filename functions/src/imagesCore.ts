@@ -49,7 +49,21 @@ export const LOOKS = {
   render: 'a polished architectural 3D visualisation (high-end V-Ray / Corona style render), crisp and clean',
   sketch: 'a hand-drawn architectural pencil and ink sketch on white paper, confident linework, light shading',
   watercolour: 'an architectural watercolour illustration with soft washes over fine ink lines',
+  concept: 'architectural concept art',
 } as const
+
+/**
+ * The PRDS festival style ("concept" look): the festival's symbol built from architecture. It replaces the kind's
+ * photo guide, so every festival poster shares one recognisable studio style.
+ */
+export const CONCEPT_GUIDE = [
+  'An elegant, award-winning architectural concept-art poster illustration for an architecture and interior design studio in Hyderabad, India.',
+  'The subject is built from architecture: thin luminous blueprint construction lines, dashed compass arcs and circles, section cuts and elevations.',
+  'It mixes two treatments: some elements drawn only as fine architectural line art (plans, outlines), others shown as real, photo-like slices',
+  'with true material texture and light. Follow the subject for which element gets which treatment; where it does not say, use line art for',
+  'plan symbols and real texture for materials such as teak, stone, brass, jaali, water and foliage. A soft warm glow lights the real parts.',
+  'Refined, minimal, layered and balanced like a gallery print; one clear central composition; the background stays plain and even to every edge.',
+].join(' ')
 export type Look = keyof typeof LOOKS
 
 export interface ImageRequest {
@@ -93,6 +107,14 @@ export function cleanRequest(d: unknown): ImageRequest | string {
 
 /** The full instruction sent to the model. Our own logo is added later in the browser, never by the model. */
 export function buildPrompt(r: ImageRequest): string {
+  if (r.look === 'concept') {
+    return [
+      CONCEPT_GUIDE,
+      `Subject: ${r.idea}`,
+      'Do not include any text, letters, numbers as words, logos, signatures or watermarks.',
+      'Avoid: clutter, cartoon style, plastic CGI look, people, faces, religious figures, busy or patterned backgrounds.',
+    ].join('\n')
+  }
   const drawn = r.look && r.look !== 'photo' ? LOOKS[r.look] : ''
   const lines = [
     KIND_GUIDE[r.kind],

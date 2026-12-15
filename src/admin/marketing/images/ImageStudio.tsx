@@ -11,6 +11,7 @@ import { Glyph, ICON } from '../leads/look'
 import { ESTIMATE_INR, KINDS, LOOK_IDS, LOOK_LABEL, RATIOS, TAGLINE, addToLibrary, api, listImages, type Generated, type Kind, type Look, type Ratio, type Size, type StudioImage } from './data'
 import CostCheck from '../credits/CostCheck'
 import PromptBuilder from '../prompt/PromptBuilder'
+import FestivalStudio from './FestivalStudio'
 
 type LogoStyle = 'full' | 'white' | 'dark' | 'none'
 type Corner = 'left' | 'right'
@@ -79,17 +80,19 @@ async function shrink(file: File): Promise<{ mimeType: string; data: string; pre
   } finally { URL.revokeObjectURL(url) }
 }
 
-type Tab = 'ai' | 'design'
+type Tab = 'ai' | 'festival' | 'design'
 
 export default function ImageStudio() {
   const toast = useToast()
-  const [tab, setTab] = useState<Tab>('ai')
+  // ?festival=Christmas (from the dashboard reminder) opens the Festival studio on that festival.
+  const [tab, setTab] = useState<Tab>(() => (typeof location !== 'undefined' && new URLSearchParams(location.search).get('festival') ? 'festival' : 'ai'))
   const [library, setLibrary] = useState<StudioImage[] | null>(null)
   const [source, setSource] = useState<DesignSource | null>(null)
   const loadLibrary = useCallback(() => {
     listImages().then(setLibrary).catch((e) => { setLibrary([]); toast(errorText(e), 'error') })
   }, [toast])
   useEffect(loadLibrary, [loadLibrary])
+  const design = (s: DesignSource) => { setSource(s); setTab('design'); window.scrollTo({ top: 0, behavior: 'smooth' }) }
 
   return (
     <>
@@ -98,13 +101,13 @@ export default function ImageStudio() {
         intro="Make images with AI, or bring your own site photos and images from other tools. Turn any of them into a branded post with your logo, services, a short description, Instagram and phone. Only AI images cost money, and only when you press Make image."
       />
       <div className="mb-5 flex flex-wrap gap-1.5" role="tablist" aria-label="Studio sections">
-        {([['ai', 'Make with AI'], ['design', 'Design a branded post']] as const).map(([id, label]) => (
+        {([['ai', 'Make with AI'], ['festival', 'Festival studio'], ['design', 'Design a branded post']] as const).map(([id, label]) => (
           <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}
             className={`rounded-full px-4 py-1.5 text-sm font-medium transition ${tab === id ? 'bg-ink text-white shadow' : 'bg-white text-ink ring-1 ring-black/10 hover:ring-black/25'}`}>{label}</button>
         ))}
       </div>
-      {tab === 'ai' ? <AiMaker onSaved={loadLibrary} /> : <PostDesigner source={source} library={library ?? []} onSaved={loadLibrary} />}
-      <Library items={library} onChange={loadLibrary} onDesign={(i) => { setSource({ url: i.url!, kind: i.kind, idea: i.idea, fromId: i.id }); setTab('design'); window.scrollTo({ top: 0, behavior: 'smooth' }) }} />
+      {tab === 'ai' ? <AiMaker onSaved={loadLibrary} /> : tab === 'festival' ? <FestivalStudio onSaved={loadLibrary} onDesign={design} /> : <PostDesigner source={source} library={library ?? []} onSaved={loadLibrary} />}
+      <Library items={library} onChange={loadLibrary} onDesign={(i) => design({ url: i.url!, kind: i.kind, idea: i.idea, fromId: i.id })} />
     </>
   )
 }

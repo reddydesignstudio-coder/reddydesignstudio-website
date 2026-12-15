@@ -68,3 +68,14 @@ test('only Cloudinary image addresses can be saved', () => {
   assert.equal(cleanSavedUrl('https://evil.example.com/x.jpg'), null)
   assert.equal(cleanSavedUrl('javascript:alert(1)'), null)
 })
+
+test('the festival concept look uses the studio style recipe instead of a photo guide', () => {
+  const r = ok({ kind: 'festival', look: 'concept', idea: 'a diya drawn as an architectural section', text: 'Happy Diwali' })
+  assert.equal(r.look, 'concept')
+  const p = buildPrompt(r)
+  assert.match(p, /architectural concept-art poster/)
+  assert.match(p, /Subject: a diya drawn as an architectural section/)
+  assert.match(p, /Do not include any text/)
+  assert.doesNotMatch(p, /Photorealistic/)
+  assert.doesNotMatch(p, /Happy Diwali/)
+})
