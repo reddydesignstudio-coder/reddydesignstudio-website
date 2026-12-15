@@ -1,6 +1,8 @@
 // Post designer: turns any photo (a site photo, an image from another AI tool, or one from the library) into a
-// branded post: logo, studio name, services and tagline on top, the photo, a short description in the middle,
-// and Instagram and phone at the bottom. Drawn in the browser, so it costs nothing.
+// branded post. Two layouts: "Centred" (logo top centre, studio name and services under it, the photo, tagline at
+// the bottom, phone bottom left and Instagram bottom right) and "Classic" (logo top left with name, services and
+// tagline, Instagram bottom left, phone bottom right). The logo is always the real logo file, never redrawn.
+// Drawn in the browser, so it costs nothing.
 import { useEffect, useRef, useState } from 'react'
 import { useAuth } from '../../../context/AuthContext'
 import { errorText, useToast } from '../../components/ui'
@@ -11,7 +13,8 @@ import { BRAND, KINDS, TAGLINE, addToLibrary, type Kind, type StudioImage } from
 export interface DesignSource { url: string; kind: Kind; idea: string; fromId?: string }
 type Shape = '4:5' | '1:1' | '9:16'
 type Theme = 'dark' | 'light'
-interface Design { shape: Shape; theme: Theme; headline: string; body: string; services: boolean; tagline: boolean }
+type Layout = 'centred' | 'classic'
+interface Design { layout?: Layout; shape: Shape; theme: Theme; headline: string; body: string; services: boolean; tagline: boolean }
 
 const SIZE: Record<Shape, [number, number]> = { '4:5': [1080, 1350], '1:1': [1080, 1080], '9:16': [1080, 1920] }
 const THEME: Record<Theme, { bg: string; text: string; soft: string; accent: string; logo: string }> = {
@@ -67,40 +70,77 @@ export async function drawPost(photoUrl: string, d: Design): Promise<HTMLCanvasE
   g.fillStyle = t.bg; g.fillRect(0, 0, W, H)
   g.textBaseline = 'alphabetic'
 
-  // Top: logo, name, services, tagline.
-  const L = 112
-  g.drawImage(logo, P, P - 6, L, L)
-  g.fillStyle = t.text; g.font = '400 40px "Tenor Sans", "Jost Variable", sans-serif'; g.textAlign = 'left'
-  g.fillText('PRASHANTH REDDY', P + L + 26, P + 44)
-  g.font = '400 30px "Jost Variable", sans-serif'; g.fillStyle = t.soft
-  g.fillText('DESIGN STUDIO', P + L + 28, P + 88)
-  let y = P + L + 26
-  if (d.services) {
-    g.font = '500 24px "Jost Variable", sans-serif'; g.fillStyle = t.accent
-    y += 30
-    g.fillText(BRAND.services.map((s) => s.toUpperCase()).join('  ·  '), P, y)
-  }
-  if (d.tagline) {
-    g.font = '400 22px "Jost Variable", sans-serif'; g.fillStyle = t.soft
-    y += 34
-    g.fillText(TAGLINE, P, y)
-  }
-  const top = y + 30
+  const centred = (d.layout ?? 'centred') === 'centred'
+  let top: number
+  let footY: number
+  if (centred) {
+    // Top centre: logo, then the studio name, then the services.
+    const L = 128
+    g.drawImage(logo, (W - L) / 2, P - 10, L, L)
+    g.textAlign = 'center'
+    let y = P - 10 + L + 50
+    g.fillStyle = t.text; g.font = '400 40px "Tenor Sans", "Jost Variable", sans-serif'
+    g.fillText('PRASHANTH REDDY DESIGN STUDIO', W / 2, y)
+    if (d.services) {
+      g.font = '500 24px "Jost Variable", sans-serif'; g.fillStyle = t.accent
+      y += 42
+      g.fillText(BRAND.services.map((s) => s.toUpperCase()).join('  ·  '), W / 2, y)
+    }
+    top = y + 30
 
-  // Bottom: Instagram and phone.
-  const footH = 96
-  const footY = H - footH
-  g.strokeStyle = t.accent; g.globalAlpha = 0.5; g.lineWidth = 2
-  g.beginPath(); g.moveTo(P, footY); g.lineTo(W - P, footY); g.stroke(); g.globalAlpha = 1
-  g.font = '500 30px "Jost Variable", sans-serif'; g.fillStyle = t.text
-  const fy = footY + 60
-  icon(g, IG, P, fy - 27, 34, t.accent)
-  g.textAlign = 'left'; g.fillText(BRAND.instagram, P + 48, fy)
-  g.textAlign = 'right'; g.fillText(BRAND.phone, W - P, fy)
-  icon(g, ICON.phone, W - P - g.measureText(BRAND.phone).width - 48, fy - 27, 34, t.accent)
+    // Bottom: tagline, then a line, then phone (left) and Instagram (right).
+    const footH = 92
+    footY = H - footH
+    g.strokeStyle = t.accent; g.globalAlpha = 0.5; g.lineWidth = 2
+    g.beginPath(); g.moveTo(P, footY); g.lineTo(W - P, footY); g.stroke(); g.globalAlpha = 1
+    g.font = '500 30px "Jost Variable", sans-serif'; g.fillStyle = t.text
+    const fy = footY + 58
+    icon(g, ICON.phone, P, fy - 27, 34, t.accent)
+    g.textAlign = 'left'; g.fillText(BRAND.phone, P + 48, fy)
+    g.textAlign = 'right'; g.fillText(BRAND.instagram, W - P, fy)
+    icon(g, IG, W - P - g.measureText(BRAND.instagram).width - 48, fy - 27, 34, t.accent)
+    if (d.tagline) {
+      g.textAlign = 'center'; g.font = '500 26px "Jost Variable", sans-serif'; g.fillStyle = t.accent
+      g.fillText(TAGLINE, W / 2, footY - 28)
+      footY -= 62
+    }
+  } else {
+    // Top: logo, name, services, tagline.
+    const L = 112
+    g.drawImage(logo, P, P - 6, L, L)
+    g.fillStyle = t.text; g.font = '400 40px "Tenor Sans", "Jost Variable", sans-serif'; g.textAlign = 'left'
+    g.fillText('PRASHANTH REDDY', P + L + 26, P + 44)
+    g.font = '400 30px "Jost Variable", sans-serif'; g.fillStyle = t.soft
+    g.fillText('DESIGN STUDIO', P + L + 28, P + 88)
+    let y = P + L + 26
+    if (d.services) {
+      g.font = '500 24px "Jost Variable", sans-serif'; g.fillStyle = t.accent
+      y += 30
+      g.fillText(BRAND.services.map((s) => s.toUpperCase()).join('  ·  '), P, y)
+    }
+    if (d.tagline) {
+      g.font = '400 22px "Jost Variable", sans-serif'; g.fillStyle = t.soft
+      y += 34
+      g.fillText(TAGLINE, P, y)
+    }
+    top = y + 30
+
+    // Bottom: Instagram and phone.
+    const footH = 96
+    footY = H - footH
+    g.strokeStyle = t.accent; g.globalAlpha = 0.5; g.lineWidth = 2
+    g.beginPath(); g.moveTo(P, footY); g.lineTo(W - P, footY); g.stroke(); g.globalAlpha = 1
+    g.font = '500 30px "Jost Variable", sans-serif'; g.fillStyle = t.text
+    const fy = footY + 60
+    icon(g, IG, P, fy - 27, 34, t.accent)
+    g.textAlign = 'left'; g.fillText(BRAND.instagram, P + 48, fy)
+    g.textAlign = 'right'; g.fillText(BRAND.phone, W - P, fy)
+    icon(g, ICON.phone, W - P - g.measureText(BRAND.phone).width - 48, fy - 27, 34, t.accent)
+  }
 
   // Middle: description under the photo.
-  g.textAlign = 'left'
+  const tx = centred ? W / 2 : P
+  g.textAlign = centred ? 'center' : 'left'
   g.font = '500 46px "Jost Variable", sans-serif'
   const head = d.headline.trim() ? wrap(g, d.headline.trim(), W - 2 * P, 2) : []
   g.font = '400 29px "Jost Variable", sans-serif'
@@ -120,10 +160,10 @@ export async function drawPost(photoUrl: string, d: Design): Promise<HTMLCanvasE
 
   let ty = textTop
   g.fillStyle = t.text; g.font = '500 46px "Jost Variable", sans-serif'
-  for (const l of head) { ty += 50; g.fillText(l, P, ty); ty += 6 }
+  for (const l of head) { ty += 50; g.fillText(l, tx, ty); ty += 6 }
   if (head.length) ty += 10
   g.fillStyle = t.soft; g.font = '400 29px "Jost Variable", sans-serif'
-  for (const l of bodyLines) { ty += 42; g.fillText(l, P, ty - 6) }
+  for (const l of bodyLines) { ty += 42; g.fillText(l, tx, ty - 6) }
   return c
 }
 
@@ -131,7 +171,7 @@ export default function PostDesigner({ source, library, onSaved }: { source: Des
   const toast = useToast()
   const { user } = useAuth()
   const [photo, setPhoto] = useState<DesignSource | null>(source)
-  const [d, setD] = useState<Design>({ shape: '4:5', theme: 'dark', headline: '', body: '', services: true, tagline: true })
+  const [d, setD] = useState<Design>({ layout: 'centred', shape: '4:5', theme: 'dark', headline: '', body: '', services: true, tagline: true })
   const [kind, setKind] = useState<Kind>(source?.kind ?? 'interior')
   const [preview, setPreview] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -212,6 +252,16 @@ export default function PostDesigner({ source, library, onSaved }: { source: Des
           <p className="text-right text-[0.7rem] text-stone">{d.body.length}/320</p>
         </div>
 
+        <div>
+          <h2 className="mb-2 text-sm font-semibold text-ink">Layout</h2>
+          <div className="flex gap-1.5">
+            {([['centred', 'Logo top centre'], ['classic', 'Logo top left']] as [Layout, string][]).map(([l, label]) => (
+              <button key={l} type="button" aria-pressed={(d.layout ?? 'centred') === l} onClick={() => setD({ ...d, layout: l })}
+                className={`flex-1 rounded-xl px-2 py-2 text-xs font-semibold transition ${(d.layout ?? 'centred') === l ? 'bg-ink text-white' : 'bg-stone-50 ring-1 ring-black/5 hover:ring-black/20'}`}>{label}</button>
+            ))}
+          </div>
+        </div>
+
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
             <h2 className="mb-2 text-sm font-semibold text-ink">4. Shape</h2>
@@ -240,7 +290,7 @@ export default function PostDesigner({ source, library, onSaved }: { source: Des
           <label className="flex items-center gap-2"><input type="checkbox" checked={d.services} onChange={(e) => setD({ ...d, services: e.target.checked })} /> Services</label>
           <label className="flex items-center gap-2"><input type="checkbox" checked={d.tagline} onChange={(e) => setD({ ...d, tagline: e.target.checked })} /> Tagline</label>
         </div>
-        <p className="rounded-xl bg-emerald-50 px-3 py-2 text-xs text-emerald-900">Free: designed in your browser. Instagram {BRAND.instagram} and {BRAND.phone} are added at the bottom.</p>
+        <p className="rounded-xl bg-emerald-50 px-3 py-2 text-xs text-emerald-900">Free: designed in your browser. Your logo file is placed as is. {BRAND.phone} and Instagram {BRAND.instagram} are added at the bottom.</p>
       </section>
 
       <section className="min-w-0 rounded-3xl bg-white p-5 shadow-sm ring-1 ring-black/5 sm:p-6" aria-label="Post preview">
