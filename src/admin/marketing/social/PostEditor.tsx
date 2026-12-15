@@ -164,6 +164,10 @@ export default function PostEditor({ post, initial, images, onClose, onSaved }: 
                     <input type="file" accept="video/mp4,video/quicktime" className="sr-only" disabled={busy !== null}
                       onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void run('video', async () => { setVideo(await uploadReelVideo(f)); setD((x) => ({ ...x, ratio: '9:16' })); toast('Video uploaded. Check it in the preview.') }) }} />
                   </label>
+                  {!video && (
+                    <input type="url" className="a-input min-w-0 flex-1 !py-1.5 text-sm" aria-label="Or paste a reel video link" placeholder="or paste a reel link (Reel studio → Copy link)"
+                      onChange={(e) => { const v = e.target.value.trim(); if (/^https:\/\/res\.cloudinary\.com\/[A-Za-z0-9_-]+\/video\/upload\/.+/.test(v) && v.length < 500) { setVideo(v); setD((x) => ({ ...x, ratio: '9:16' })) } }} />
+                  )}
                 </div>
               )}
               {reel ? (
