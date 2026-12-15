@@ -13,13 +13,17 @@ import { BRAND, KINDS, TAGLINE, addToLibrary, type Kind, type StudioImage } from
 
 export interface DesignSource { url: string; kind: Kind; idea: string; fromId?: string }
 type Shape = '4:5' | '1:1' | '9:16'
-type Theme = 'dark' | 'light' | 'white'
+type Theme = 'match' | 'dark' | 'light' | 'white'
+type Greet = 'script' | 'classic'
 type Layout = 'centred' | 'classic'
-interface Design { layout?: Layout; script?: boolean; shape: Shape; theme: Theme; headline: string; body: string; services: boolean; tagline: boolean }
+interface Design { layout?: Layout; script?: boolean; greet?: Greet; shape: Shape; theme: Theme; headline: string; body: string; services: boolean; tagline: boolean }
 
 const SIZE: Record<Shape, [number, number]> = { '4:5': [1080, 1350], '1:1': [1080, 1080], '9:16': [1080, 1920] }
 interface Look { name: string; bg: string; text: string; soft: string; accent: string; logo: string }
 const THEME: Record<Theme, Look> = {
+  // "Match image": the poster takes its colour from the photo's own edges (worked out when drawing), so the faded
+  // photo and the poster read as one picture. The values here are only the button swatch.
+  match: { name: 'Match image', bg: 'linear-gradient(135deg,#F6F3EE,#1C1B19)', text: '#1C1B19', soft: 'rgba(28,27,25,0.72)', accent: '#8A5A3F', logo: '/logo-dark.png' },
   dark: { name: 'Charcoal', bg: '#1C1B19', text: '#F6F3EE', soft: 'rgba(246,243,238,0.72)', accent: '#C99A78', logo: '/logo-light.png' },
   light: { name: 'Ivory', bg: '#F6F3EE', text: '#1C1B19', soft: 'rgba(28,27,25,0.7)', accent: '#8A5A3F', logo: '/logo-dark.png' },
   // Festival posts: plain white, no background colour or pattern.
@@ -65,12 +69,33 @@ function icon(g: CanvasRenderingContext2D, d: string, x: number, y: number, size
   g.strokeStyle = color; g.lineWidth = 1.9; g.lineCap = 'round'; g.lineJoin = 'round'; g.stroke(new Path2D(d)); g.restore()
 }
 
+/** The average colour around the photo's edges, and text colours that read on it. */
+function matchLook(photo: HTMLImageElement): Look {
+  const n = 48
+  const c = document.createElement('canvas'); c.width = n; c.height = n
+  const g = c.getContext('2d', { willReadFrequently: true })!
+  g.drawImage(photo, 0, 0, n, n)
+  const px = g.getImageData(0, 0, n, n).data
+  let r = 0, gr = 0, b = 0, k = 0
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    if (x > 2 && x < n - 3 && y > 2 && y < n - 3) continue
+    const i = (y * n + x) * 4; r += px[i]; gr += px[i + 1]; b += px[i + 2]; k++
+  }
+  r = Math.round(r / k); gr = Math.round(gr / k); b = Math.round(b / k)
+  const dark = 0.2126 * r + 0.7152 * gr + 0.0722 * b < 140
+  const bg = `rgb(${r},${gr},${b})`
+  return dark
+    ? { name: 'Match image', bg, text: '#F6F1E7', soft: 'rgba(246,241,231,0.8)', accent: '#D4B074', logo: '/logo-light.png' }
+    : { name: 'Match image', bg, text: '#1C1B19', soft: 'rgba(28,27,25,0.75)', accent: '#8A5A3F', logo: '/logo-dark.png' }
+}
+
 /** Draws the branded post. Exported for the preview harness and tests. */
 export async function drawPost(photoUrl: string, d: Design): Promise<HTMLCanvasElement> {
   const [W, H] = SIZE[d.shape]
-  const t = THEME[d.theme]
   await Promise.all(['500 40px "Jost Variable"', '400 40px "Jost Variable"', '400 40px "Tenor Sans"', '400 40px "Great Vibes"'].map((f) => document.fonts?.load(f).catch(() => null)))
-  const [photo, logo] = await Promise.all([loadImg(photoUrl), loadImg(t.logo)])
+  const photo = await loadImg(photoUrl)
+  const t = d.theme === 'match' ? matchLook(photo) : THEME[d.theme]
+  const logo = await loadImg(t.logo)
   const c = document.createElement('canvas'); c.width = W; c.height = H
   const g = c.getContext('2d')!
   const P = 56
@@ -148,10 +173,15 @@ export async function drawPost(photoUrl: string, d: Design): Promise<HTMLCanvasE
   // Middle: description under the photo. Festival greetings use the script font, larger, in the accent colour.
   const tx = centred ? W / 2 : P
   g.textAlign = centred ? 'center' : 'left'
-  const headFont = d.script ? `400 92px ${SCRIPT_FONT}` : '500 46px "Jost Variable", sans-serif'
-  const headLine = d.script ? 96 : 56
-  g.font = headFont
-  const head = d.headline.trim() ? wrap(g, d.headline.trim(), W - 2 * P, 2) : []
+  // Greeting: flowing script, or "classic" spaced capitals (Tenor Sans) for a quieter, architectural look.
+  const classic = !!d.script && d.greet === 'classic'
+  const headFont = classic ? '400 58px "Tenor Sans", serif' : d.script ? `400 92px ${SCRIPT_FONT}` : '500 46px "Jost Variable", sans-serif'
+  const headLine = classic ? 74 : d.script ? 96 : 56
+  const headText = classic ? d.headline.trim().toUpperCase() : d.headline.trim()
+  const spacing = (on: boolean) => { if ('letterSpacing' in g) (g as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = on ? '10px' : '0px' }
+  g.font = headFont; spacing(classic)
+  const head = headText ? wrap(g, headText, W - 2 * P, 2) : []
+  spacing(false)
   g.font = '400 29px "Jost Variable", sans-serif'
   const bodyLines = d.body.trim() ? wrap(g, d.body.trim(), W - 2 * P, d.shape === '1:1' ? 3 : 5) : []
   const textH = (head.length ? head.length * headLine + 10 : 0) + bodyLines.length * 42
@@ -187,8 +217,9 @@ export async function drawPost(photoUrl: string, d: Design): Promise<HTMLCanvasE
   }
 
   let ty = textTop
-  g.fillStyle = d.script ? t.accent : t.text; g.font = headFont
+  g.fillStyle = d.script ? t.accent : t.text; g.font = headFont; spacing(classic)
   for (const l of head) { ty += headLine - 6; g.fillText(l, tx, ty); ty += 6 }
+  spacing(false)
   if (head.length) ty += 10
   g.fillStyle = t.soft; g.font = '400 29px "Jost Variable", sans-serif'
   for (const l of bodyLines) { ty += 42; g.fillText(l, tx, ty - 6) }
@@ -206,10 +237,10 @@ export default function PostDesigner({ source, library, onSaved }: { source: Des
   const [picking, setPicking] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
 
-  // Festival posts start on plain white with a script greeting; other kinds go back to Charcoal.
+  // Festival posts start with the poster colour matched to the image and a script greeting; other kinds go back to Charcoal.
   const pickKind = (k: Kind) => {
     setKind(k)
-    setD((v) => (k === 'festival' && v.theme !== 'white' ? { ...v, theme: 'white' } : k !== 'festival' && v.theme === 'white' ? { ...v, theme: 'dark' } : v))
+    setD((v) => (k === 'festival' && !['white', 'match'].includes(v.theme) ? { ...v, theme: 'match' } : k !== 'festival' && ['white', 'match'].includes(v.theme) ? { ...v, theme: 'dark' } : v))
   }
   useEffect(() => { if (source) { setPhoto(source); pickKind(source.kind) } }, [source])
   useEffect(() => {
@@ -307,8 +338,8 @@ export default function PostDesigner({ source, library, onSaved }: { source: Des
           </div>
           <div>
             <h2 className="mb-2 text-sm font-semibold text-ink">Colours</h2>
-            <div className="grid grid-cols-3 gap-1.5">
-              {((kind === 'festival' ? ['white', 'light', 'dark'] : ['dark', 'light', 'white']) as Theme[]).map((th) => (
+            <div className="grid grid-cols-2 gap-1.5">
+              {((kind === 'festival' ? ['match', 'white', 'light', 'dark'] : ['dark', 'light', 'white', 'match']) as Theme[]).map((th) => (
                 <button key={th} type="button" aria-pressed={d.theme === th} onClick={() => setD({ ...d, theme: th })}
                   className={`flex flex-1 items-center justify-center gap-1.5 rounded-xl px-2 py-2 text-xs font-medium ring-2 transition ${d.theme === th ? 'ring-violet-600' : 'ring-black/5 hover:ring-black/20'}`}
                   style={{ background: THEME[th].bg, color: THEME[th].text }}>
@@ -323,6 +354,17 @@ export default function PostDesigner({ source, library, onSaved }: { source: Des
           <label className="flex items-center gap-2"><input type="checkbox" checked={d.services} onChange={(e) => setD({ ...d, services: e.target.checked })} /> Services</label>
           <label className="flex items-center gap-2"><input type="checkbox" checked={d.tagline} onChange={(e) => setD({ ...d, tagline: e.target.checked })} /> Tagline</label>
         </div>
+        {kind === 'festival' && (
+          <div>
+            <h2 className="mb-2 text-sm font-semibold text-ink">Greeting style</h2>
+            <div className="flex gap-1.5">
+              {([['script', 'Script', 'text-lg'], ['classic', 'CLASSIC', 'tracking-[0.25em]']] as [Greet, string, string][]).map(([v, label, cls]) => (
+                <button key={v} type="button" aria-pressed={(d.greet ?? 'script') === v} onClick={() => setD({ ...d, greet: v })} style={v === 'script' ? { fontFamily: SCRIPT_FONT } : undefined}
+                  className={`flex-1 rounded-xl px-2 py-2 text-xs font-semibold transition ${cls} ${(d.greet ?? 'script') === v ? 'bg-ink text-white' : 'bg-neutral-50 ring-1 ring-black/5 hover:ring-black/20'}`}>{label}</button>
+              ))}
+            </div>
+          </div>
+        )}
         <p className="rounded-xl bg-emerald-50 px-3 py-2 text-xs text-emerald-900">Free: designed in your browser. Your logo file is placed as is. {BRAND.phone} and Instagram {BRAND.instagram} are added at the bottom.</p>
       </section>
 
