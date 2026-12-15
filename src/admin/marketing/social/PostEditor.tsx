@@ -9,7 +9,8 @@ import { Glyph, ICON } from '../leads/look'
 import { KINDS, type StudioImage } from '../images/data'
 import { EDITABLE, STATUS, api, deletePost, savePost, type Platform, type PostDraft, type SocialPost } from './data'
 import CostCheck from '../credits/CostCheck'
-import { nextBestTimes, whenText } from './bestTimes'
+import { festivalTime, nextBestTimes, whenText } from './bestTimes'
+import { FESTIVALS } from './festivals'
 
 const IG = 'M7 3h10a4 4 0 0 1 4 4v10a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V7a4 4 0 0 1 4-4Zm5 5a4 4 0 1 0 0 8 4 4 0 0 0 0-8Zm5.5-1.5h.01'
 const FB = 'M14 8h3V4h-3a4 4 0 0 0-4 4v3H7v4h3v6h4v-6h3l1-4h-4V8Z'
@@ -71,7 +72,12 @@ export default function PostEditor({ post, initial, images, onClose, onSaved }: 
   // now, or another time. Then it asks once more before anything is approved.
   const planned = Boolean(post?.planItemId && post.scheduledFor && post.scheduledFor > Date.now() + 5 * 60_000)
   const best = useMemo(() => nextBestTimes(reel ? 'reel' : 'photo', Date.now()), [reel])
-  const recommended = planned ? { at: post!.scheduledFor!, label: 'From your content plan' } : best[0]
+  // A festival greeting goes out at 9 AM on the festival day (the Hyderabad study avoids festival evenings).
+  const festDay = useMemo(() => {
+    const f = d.festival ? FESTIVALS.find((x) => x.name === d.festival && festivalTime(x.date) > Date.now() + 30 * 60_000) : undefined
+    return f ? { at: festivalTime(f.date), label: `${f.name} morning (festival evenings are quiet online)` } : undefined
+  }, [d.festival])
+  const recommended = planned ? { at: post!.scheduledFor!, label: 'From your content plan' } : festDay ?? best[0]
   const [choosing, setChoosing] = useState(false)
   const [pick, setPick] = useState<'best' | 'now' | 'other'>('best')
   const [other, setOther] = useState<number | null>(null)
@@ -106,6 +112,17 @@ export default function PostEditor({ post, initial, images, onClose, onSaved }: 
     const r = await api.caption(about, KINDS.find((k) => k.id === d.kind)?.label ?? d.kind, d.platforms, d.festival || undefined)
     setD((x) => ({ ...x, caption: r.caption })); setTags(tagsText(r.hashtags))
     toast(`Caption written. It used ₹${r.costInr.toFixed(2)}.`)
+  })
+
+  // Keeps the person's own caption and only fills the hashtags.
+  const writeTags = () => run('tags', async () => {
+    const img = pickable.find((i) => i.id === d.imageId)
+    const about = [d.title, d.caption.trim() || img?.idea].filter(Boolean).join('. ')
+    if (about.trim().length < 5) { toast('Add a title or a caption first, so Claude knows what the post is about.', 'error'); return }
+    if (!(await confirm({ title: 'Suggest hashtags with Claude?', body: 'Claude picks 10 to 15 hashtags: Hyderabad area tags, design tags and your studio tag. Your caption stays as it is.', confirmLabel: 'Suggest hashtags · ≈ ₹0.10', extra: <CostCheck area="claude" costInr={0.1} what="hashtag suggestions" /> }))) return
+    const r = await api.caption(about, KINDS.find((k) => k.id === d.kind)?.label ?? d.kind, d.platforms, d.festival || undefined)
+    setTags(tagsText(r.hashtags))
+    toast(`${r.hashtags.length} hashtags added. It used ₹${r.costInr.toFixed(2)}.`)
   })
 
   const remove = () => run('delete', async () => {
@@ -174,7 +191,7 @@ export default function PostEditor({ post, initial, images, onClose, onSaved }: 
                 <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
                   <label htmlFor="post-caption" className="text-sm font-semibold text-ink">Caption</label>
                   <button type="button" className="inline-flex items-center gap-1 rounded-full bg-violet-600 px-3 py-1 text-xs font-medium text-white shadow-sm hover:bg-violet-700 disabled:opacity-50" disabled={busy !== null} onClick={writeCaption}>
-                    ✦ {busy === 'ai' ? 'Writing…' : 'Write with Claude (about ₹0.10)'}
+                    ✦ {busy === 'ai' ? 'Writing…' : 'Write caption + hashtags with Claude (about ₹0.10)'}
                   </button>
                 </div>
                 <textarea id="post-caption" rows={6} className="a-input" maxLength={2200} value={d.caption} onChange={(e) => setD({ ...d, caption: e.target.value })}
@@ -182,7 +199,13 @@ export default function PostEditor({ post, initial, images, onClose, onSaved }: 
                 {d.festival && <p className="mt-1 text-xs text-rose-700">Festival post: {d.festival}</p>}
               </div>
               <div>
-                <label htmlFor="post-tags" className="mb-1 block text-sm font-semibold text-ink">Hashtags</label>
+                <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
+                  <label htmlFor="post-tags" className="block text-sm font-semibold text-ink">Hashtags</label>
+                  <button type="button" disabled={!editable || busy !== null} onClick={writeTags}
+                    className="rounded-full bg-gradient-to-r from-sky-500 to-indigo-600 px-3 py-1 text-xs font-semibold text-white shadow-sm transition hover:brightness-110 disabled:opacity-50">
+                    # {busy === 'tags' ? 'Choosing…' : 'Hashtags with Claude (about ₹0.10)'}
+                  </button>
+                </div>
                 <input id="post-tags" className="a-input" value={tags} onChange={(e) => setTags(e.target.value)} placeholder="#hyderabadinteriors #villadesign" />
                 <p className="mt-1 text-xs text-stone">{parseTags(tags).length}/30 · {fullText.length}/2,200 characters with hashtags</p>
               </div>

@@ -36,7 +36,9 @@ export async function listFavourites(): Promise<Favourite[]> {
 }
 
 export async function saveFavourite(name: string, recipe: Recipe, uid: string): Promise<string> {
-  const clean = toRecipe(recipe)
+  // The shape is chosen per post, so it is not part of a saved favourite (the database rules list the saved keys).
+  const { format: _format, ...clean } = toRecipe(recipe)
+  void _format
   const ref = await addDoc(collection(db(), COL), { name: name.trim().slice(0, 40), target: clean.target, recipe: clean, uid, createdAt: serverTimestamp() })
   return ref.id
 }

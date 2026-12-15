@@ -408,8 +408,22 @@ export const ALIVE: Opt[] = [
   { id: 'steam', label: 'Steam from chai', say: 'steam rising from a cup of chai' },
 ]
 
+/** Where the picture will be used. `ratio` is the shape the image studio makes; `say` tells the model how to frame it. */
+export type FormatRatio = '1:1' | '4:5' | '9:16' | '16:9'
+export const FORMATS: (Opt & { ratio: FormatRatio })[] = [
+  { id: 'igfeed', label: 'Instagram feed', hint: 'Portrait 4:5', ratio: '4:5', say: 'framed as a 4:5 portrait Instagram post, subject filling the frame' },
+  { id: 'square', label: 'Square post', hint: 'Instagram or Facebook 1:1', ratio: '1:1', say: 'framed as a square 1:1 post, subject centred' },
+  { id: 'fbfeed', label: 'Facebook feed', hint: 'Portrait 4:5', ratio: '4:5', say: 'framed as a 4:5 portrait Facebook post, bold and clear' },
+  { id: 'story', label: 'Story / Reel cover', hint: 'Tall 9:16', ratio: '9:16', say: 'framed as a tall 9:16 story, subject in the middle, calm space top and bottom for text' },
+  { id: 'whatsapp', label: 'WhatsApp status', hint: 'Tall 9:16', ratio: '9:16', say: 'framed as a tall 9:16 WhatsApp status, subject large in the middle' },
+  { id: 'wide', label: 'Wide banner', hint: 'FB cover, website 16:9', ratio: '16:9', say: 'framed as a wide 16:9 banner, subject to one side, open space on the other' },
+  { id: 'print', label: 'Print / brochure', hint: 'Portrait 4:5', ratio: '4:5', say: 'framed as a 4:5 portrait for an A4 print, crisp and richly detailed' },
+]
+
 export interface Recipe {
   target: Target
+  /** Where the image will be used (sets the shape and how it is framed). Images only. */
+  format: string
   space: Space
   room: string
   home: string
@@ -441,7 +455,7 @@ export interface Recipe {
 }
 
 export const START: Recipe = {
-  target: 'image', space: 'interior', room: 'living', home: 'apartment', storeys: 'g1', style: 'indo', finish: 'premium',
+  target: 'image', format: 'igfeed', space: 'interior', room: 'living', home: 'apartment', storeys: 'g1', style: 'indo', finish: 'premium',
   palette: 'warm', paletteText: '', materials: ['teak', 'kota', 'brass'], furniture: ['lsofa'], decor: ['urli', 'plants'],
   ceiling: 'cove', light: 'golden', opening: 'balcony', view: 'city', angle: 'corner', zoom: 'wide', focus: 'sharp', words: 'none',
   mood: 'calm', people: 'none', occasion: 'none', look: 'photo', avoid: ['clutter'], move: 'push', pace: 'slow', alive: ['curtains'], extra: '',

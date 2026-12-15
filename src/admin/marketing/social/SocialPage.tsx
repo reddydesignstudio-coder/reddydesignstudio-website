@@ -7,12 +7,14 @@ import { listImages, type StudioImage } from '../images/data'
 import { listIdeas, type Idea } from '../assistant/data'
 import { FESTIVALS, type Festival } from './festivals'
 import PostEditor from './PostEditor'
+import { bestOn, festivalTime } from './bestTimes'
 import { EDITABLE, STATUS, dayKey, deleteEvent, listEvents, listPosts, movePost, saveEvent, videoPoster, type CalendarEvent, type PostDraft, type PostStatus, type SocialPost } from './data'
 
 const IG = 'M7 3h10a4 4 0 0 1 4 4v10a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V7a4 4 0 0 1 4-4Zm5 5a4 4 0 1 0 0 8 4 4 0 0 0 0-8Zm5.5-1.5h.01'
 const FB = 'M14 8h3V4h-3a4 4 0 0 0-4 4v3H7v4h3v6h4v-6h3l1-4h-4V8Z'
 const when = (ms: number | null) => (ms ? new Date(ms).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : 'No date yet')
-const at10 = (key: string) => { const [y, m, d] = key.split('-').map(Number); return new Date(y, m - 1, d, 10, 0).getTime() }
+// A picked day starts at that weekday's best time from the Hyderabad study, not a fixed hour.
+const atPeak = bestOn
 const fmtDay = (key: string) => { const [y, m, d] = key.split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' }) }
 
 function useSocial() {
@@ -32,7 +34,7 @@ function useSocial() {
 type Editing = { post: SocialPost | null; initial?: Partial<PostDraft> } | null
 
 function festivalDraft(f: Festival): Partial<PostDraft> {
-  return { title: f.name, festival: f.name, kind: 'festival', scheduledFor: at10(f.date) }
+  return { title: f.name, festival: f.name, kind: 'festival', scheduledFor: festivalTime(f.date) }
 }
 
 /* ---------------- Social posts ---------------- */
@@ -128,7 +130,7 @@ export function SocialPage() {
                 <p className="font-medium text-ink">{i.title}</p>
                 <p className="mt-1 line-clamp-3 flex-1 text-xs text-stone">{i.caption}</p>
                 <button type="button" disabled={usedIdeas.has(i.title)} className="mt-3 self-start rounded-full bg-violet-600 px-3 py-1 text-xs font-semibold text-white disabled:bg-stone-300"
-                  onClick={() => setEditing({ post: null, initial: { title: i.title, caption: i.caption, hashtags: i.hashtags.map((h) => h.replace(/^#/, '')), kind: i.kind === 'festival' ? 'festival' : 'interior', festival: i.kind === 'festival' ? i.title : '', scheduledFor: i.suggestedDate ? at10(i.suggestedDate) : null } })}>
+                  onClick={() => setEditing({ post: null, initial: { title: i.title, caption: i.caption, hashtags: i.hashtags.map((h) => h.replace(/^#/, '')), kind: i.kind === 'festival' ? 'festival' : 'interior', festival: i.kind === 'festival' ? i.title : '', scheduledFor: i.suggestedDate ? atPeak(i.suggestedDate) : null } })}>
                   {usedIdeas.has(i.title) ? 'Already a post' : 'Turn into a post'}
                 </button>
               </li>
@@ -200,7 +202,7 @@ export function CalendarPage() {
       <PageTitle title="Content calendar" intro="Festivals, studio events and every planned post in one view. Click a day to plan a post; drag a draft to another day to move it."
         actions={<>
           <button type="button" className="a-btn" onClick={() => setEventForm({ title: '', date: today, note: '' })}>Add studio event</button>
-          <button type="button" className="a-btn-primary" onClick={() => setEditing({ post: null, initial: { scheduledFor: at10(today) } })}><Glyph d={ICON.plus} className="h-4 w-4" /> New post</button>
+          <button type="button" className="a-btn-primary" onClick={() => setEditing({ post: null, initial: { scheduledFor: atPeak(today) } })}><Glyph d={ICON.plus} className="h-4 w-4" /> New post</button>
         </>} />
 
       <div className="mb-4 flex flex-wrap items-center gap-2">
@@ -244,7 +246,7 @@ export function CalendarPage() {
                     <div className="mb-1 flex items-center justify-between">
                       <span className={`flex h-6 w-6 items-center justify-center rounded-full text-xs font-semibold ${d.key === today ? 'bg-ink text-white' : ''}`}>{d.n}</span>
                       <button type="button" aria-label={`Plan a post on ${fmtDay(d.key)}`} className="rounded-full p-0.5 text-stone opacity-0 transition hover:bg-black/5 hover:text-ink focus:opacity-100 group-hover:opacity-100"
-                        onClick={() => setEditing({ post: null, initial: { scheduledFor: at10(d.key) } })}><Glyph d={ICON.plus} className="h-4 w-4" /></button>
+                        onClick={() => setEditing({ post: null, initial: { scheduledFor: atPeak(d.key) } })}><Glyph d={ICON.plus} className="h-4 w-4" /></button>
                     </div>
                     <div className="space-y-1">
                       {it?.fests.map((f) => (

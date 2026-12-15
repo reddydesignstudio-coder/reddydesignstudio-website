@@ -12,6 +12,7 @@ import { ESTIMATE_INR, KINDS, LOOK_IDS, LOOK_LABEL, RATIOS, TAGLINE, addToLibrar
 import CostCheck from '../credits/CostCheck'
 import PromptBuilder from '../prompt/PromptBuilder'
 import { outsidePrompt, type Shape } from '../prompt/compose'
+import { FORMATS } from '../prompt/options'
 import FestivalStudio from './FestivalStudio'
 
 type LogoStyle = 'full' | 'white' | 'dark' | 'none'
@@ -194,8 +195,10 @@ function AiMaker({ onSaved }: { onSaved: () => void }) {
           setIdea(t)
           setKind(r.occasion !== 'none' ? 'festival' : r.space === 'commercial' ? 'other' : r.space)
           setLook((LOOK_IDS as readonly string[]).includes(r.look) ? (r.look as Look) : 'photo')
+          const fmt = FORMATS.find((f) => f.id === r.format)
+          if (fmt) setRatio(fmt.ratio)
           setBuilding(false)
-          toast('Prompt filled in. Check the shape and quality, then press Make image.')
+          toast(fmt ? `Prompt filled in and shape set to ${fmt.ratio} for ${fmt.label}. Check the quality, then press Make image.` : 'Prompt filled in. Check the shape and quality, then press Make image.')
         }} />
       )}
       {offline && (
