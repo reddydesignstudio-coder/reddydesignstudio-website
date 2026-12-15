@@ -24,6 +24,7 @@ export const TONE = {
   view: { chip: 'bg-teal-600 text-white', soft: 'bg-teal-50 text-teal-900 ring-teal-200', mark: 'bg-teal-100 text-teal-900', dot: 'bg-teal-500', grad: 'from-teal-500 to-emerald-400' },
   camera: { chip: 'bg-violet-600 text-white', soft: 'bg-violet-50 text-violet-900 ring-violet-200', mark: 'bg-violet-100 text-violet-900', dot: 'bg-violet-500', grad: 'from-violet-500 to-purple-600' },
   motion: { chip: 'bg-rose-600 text-white', soft: 'bg-rose-50 text-rose-900 ring-rose-200', mark: 'bg-rose-100 text-rose-900', dot: 'bg-rose-500', grad: 'from-rose-500 to-red-500' },
+  dna: { chip: 'bg-cyan-600 text-white', soft: 'bg-cyan-50 text-cyan-900 ring-cyan-200', mark: 'bg-cyan-100 text-cyan-950', dot: 'bg-cyan-500', grad: 'from-cyan-500 to-sky-600' },
   extra: { chip: 'bg-slate-700 text-white', soft: 'bg-slate-50 text-slate-900 ring-slate-200', mark: 'bg-slate-100 text-slate-900', dot: 'bg-slate-500', grad: 'from-slate-500 to-slate-700' },
 } as const
 export type ToneId = keyof typeof TONE
@@ -438,7 +439,7 @@ export interface Recipe {
 
 export const START: Recipe = {
   target: 'image', space: 'interior', room: 'living', home: 'apartment', storeys: 'g1', style: 'indo', finish: 'premium',
-  palette: 'warm', paletteText: '', materials: ['teak', 'kota', 'brass'], furniture: ['lsofa'], decor: ['urli', 'jhoola', 'plants'],
+  palette: 'warm', paletteText: '', materials: ['teak', 'kota', 'brass'], furniture: ['lsofa'], decor: ['urli', 'plants'],
   ceiling: 'cove', light: 'golden', opening: 'balcony', view: 'city', angle: 'corner', zoom: 'wide', focus: 'sharp', words: 'none',
   mood: 'calm', people: 'none', occasion: 'none', look: 'photo', avoid: ['clutter'], move: 'push', pace: 'slow', alive: ['curtains'], extra: '',
 }

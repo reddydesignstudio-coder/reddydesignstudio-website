@@ -11,6 +11,7 @@ import { Glyph, ICON } from '../leads/look'
 import { ESTIMATE_INR, KINDS, LOOK_IDS, LOOK_LABEL, RATIOS, TAGLINE, addToLibrary, api, listImages, type Generated, type Kind, type Look, type Ratio, type Size, type StudioImage } from './data'
 import CostCheck from '../credits/CostCheck'
 import PromptBuilder from '../prompt/PromptBuilder'
+import { outsidePrompt, type Shape } from '../prompt/compose'
 
 type LogoStyle = 'full' | 'white' | 'dark' | 'none'
 type Corner = 'left' | 'right'
@@ -230,6 +231,13 @@ function AiMaker({ onSaved }: { onSaved: () => void }) {
             )}
             <textarea id="img-idea" rows={idea.length > 200 ? 8 : 3} className="a-input w-full" maxLength={800} value={idea} onChange={(e) => setIdea(e.target.value)}
               placeholder="For example: a calm living room with a teak ceiling, beige sofa and a view of the city" />
+            {idea.trim().length >= 5 && (
+              <button type="button" className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-900 ring-1 ring-emerald-200 hover:ring-emerald-400"
+                onClick={() => navigator.clipboard.writeText(outsidePrompt(idea, 'chat', ratio as Shape, look))
+                  .then(() => toast('Copied with the quality and shape words. Paste it into ChatGPT, Gemini or another AI app.'), () => toast('Copy did not work. Select the text and copy it by hand.', 'error'))}>
+                <Glyph d={ICON.copy} className="h-3.5 w-3.5" />Copy for another AI app · free
+              </button>
+            )}
             {look !== 'photo' && (
               <p className="mt-2 inline-flex items-center gap-2 rounded-full bg-fuchsia-50 px-3 py-1 text-xs text-fuchsia-900 ring-1 ring-fuchsia-200">
                 Look: {LOOK_LABEL[look]} <button type="button" className="underline" onClick={() => setLook('photo')}>Use a real photo look</button>

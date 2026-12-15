@@ -168,6 +168,11 @@ service cloud.firestore {
         || (docId == 'assistant' && hasRole(['super_admin', 'admin'])
             && request.resource.data.keys().hasOnly(['autoQualify', 'updatedAt', 'updatedBy'])
             && request.resource.data.autoQualify is bool
+            && request.resource.data.updatedAt == request.time && request.resource.data.updatedBy == request.auth.uid)
+        // PRDS DNA: the studio's signature design points, added to prompts in the browser. Free.
+        || (docId == 'dna' && hasRole(['super_admin', 'admin', 'marketing'])
+            && request.resource.data.keys().hasOnly(['points', 'updatedAt', 'updatedBy'])
+            && request.resource.data.points is list && request.resource.data.points.size() <= 30
             && request.resource.data.updatedAt == request.time && request.resource.data.updatedBy == request.auth.uid);
       allow delete: if false;
     }

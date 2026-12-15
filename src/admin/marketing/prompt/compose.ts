@@ -5,8 +5,9 @@
 import {
   ALIVE, ANGLES, AVOIDS, CEILINGS, DECOR, FINISHES, FOCUS, FURNITURE, HOMES, LIGHTS, MATERIALS, MOODS, MOVES, OCCASIONS, OPENINGS,
   PACES, PALETTES, PEOPLE, ROOMS, ROOM_FOR_WORDS, STOREYS, STYLES, VIEWS, ZOOMS, fits,
-  type Opt, type Recipe, type ToneId,
+  type Opt, type Recipe, type Target, type ToneId,
 } from './options'
+import { NO_DNA, type DnaUse } from './dna'
 
 export interface Piece { text: string; tone?: ToneId }
 
@@ -23,8 +24,9 @@ export const valid = (list: Opt[], ids: string[], r: Recipe) => {
 const cap = (s: string) => (s ? s[0].toUpperCase() + s.slice(1) : s)
 export const inside = (r: Pick<Recipe, 'space'>) => r.space === 'interior' || r.space === 'commercial'
 
-/** Builds the prompt. `photo` = animating the person's own start photo: describe only the movement. */
-export function compose(r: Recipe, photo = false): Piece[] {
+/** Builds the prompt. `photo` = animating the person's own start photo: describe only the movement.
+ *  `dna` = the PRDS DNA points chosen for this picture (studio signature look, and what never to show). */
+export function compose(r: Recipe, photo = false, dna: DnaUse = NO_DNA): Piece[] {
   const out: Piece[] = []
   const add = (text: string, tone?: ToneId) => { if (text) out.push({ text, tone }) }
   const clip = r.target === 'clip'
@@ -64,6 +66,8 @@ export function compose(r: Recipe, photo = false): Piece[] {
   add(', with ')
   add(say(FINISHES, r.finish), 'style')
   add('. ')
+  // PRDS DNA straight after the subject, so the model treats it as the overall design language.
+  if (dna.style.length) { add('PRDS signature style: '); add(dna.style.join('; '), 'dna'); add('. ') }
 
   // 2. Kling reads the movement best right after the subject.
   if (clip) camera()
@@ -108,7 +112,16 @@ export function compose(r: Recipe, photo = false): Piece[] {
   add(', ')
   add(say(PEOPLE, r.people), 'extra')
   add('. ')
-  if (r.avoid.length && !clip) { add('Keep out: '); add(many(AVOIDS, r.avoid), 'extra'); add('. ') }
+  // What to keep out: the person's picks, then the PRDS "never" list (images only; Kling has its own list on the server).
+  const own = clip ? [] : r.avoid
+  const never = clip ? [] : dna.avoid
+  if (own.length || never.length) {
+    add('Keep out: ')
+    if (own.length) add(many(AVOIDS, own), 'extra')
+    if (own.length && never.length) add(', ')
+    if (never.length) add(never.join(', '), 'dna')
+    add('. ')
+  }
   if (r.extra.trim()) add(r.extra.trim().replace(/([^.!?])$/, '$1.'), 'extra')
   return tidy(out)
 }
@@ -124,7 +137,7 @@ export const ADDED: Record<'image' | 'clip', string> = {
 /** Longest text each studio accepts (image idea 800, reel shot 900). */
 export const LIMIT: Record<'image' | 'clip', number> = { image: 800, clip: 900 }
 
-export const promptText = (r: Recipe, photo = false) => compose(r, photo).map((p) => p.text).join('')
+export const promptText = (r: Recipe, photo = false, dna: DnaUse = NO_DNA) => compose(r, photo, dna).map((p) => p.text).join('')
 
 /** How much detail the answers give, for the little strength bar (out of 10). */
 export function strength(r: Recipe, photo = false): number {
@@ -138,4 +151,43 @@ export function strength(r: Recipe, photo = false): number {
   if (r.angle && r.zoom) s += 1
   if (r.target === 'image' ? r.avoid.length > 0 || r.words !== 'none' : r.alive.length > 0) s += 1
   return Math.min(10, s)
+}
+
+// ---------- Copy for other AI apps ----------
+// Outside the app nobody adds the studio's quality lines, so the copy carries them, plus the shape in the form each
+// kind of app understands. Free: nothing is sent anywhere, the text only goes to the clipboard.
+
+export type Shape = '1:1' | '4:5' | '9:16' | '16:9'
+export type OutsideTool = 'chat' | 'midjourney' | 'video'
+export const SHAPES: { id: Shape; label: string }[] = [
+  { id: '4:5', label: 'Post 4:5' }, { id: '1:1', label: 'Square' }, { id: '9:16', label: 'Story / reel' }, { id: '16:9', label: 'Wide' },
+]
+const SHAPE_WORDS: Record<Shape, string> = { '1:1': 'square 1:1', '4:5': 'portrait 4:5', '9:16': 'tall vertical 9:16', '16:9': 'wide landscape 16:9' }
+const DRAWN: Record<string, string> = {
+  render: 'a polished architectural 3D visualisation (high-end V-Ray / Corona style render)',
+  sketch: 'a hand-drawn architectural pencil and ink sketch on white paper',
+  watercolour: 'an architectural watercolour illustration with soft washes over fine ink lines',
+}
+
+export const OUTSIDE_TOOLS: { id: OutsideTool; label: string; short: string; apps: string; for: Target; links: { label: string; href: string }[] }[] = [
+  { id: 'chat', label: 'ChatGPT & Gemini', short: 'ChatGPT & Gemini', apps: 'Plain sentences: also works in Copilot, Ideogram and most image apps', for: 'image',
+    links: [{ label: 'ChatGPT', href: 'https://chatgpt.com/' }, { label: 'Gemini', href: 'https://gemini.google.com/app' }] },
+  { id: 'midjourney', label: 'Midjourney', short: 'Midjourney', apps: 'Adds --ar, --style raw and --no', for: 'image', links: [{ label: 'Midjourney', href: 'https://www.midjourney.com/imagine' }] },
+  { id: 'video', label: 'Kling, Runway, Sora, Veo', short: 'video apps', apps: 'Video apps: 5 seconds, slow camera', for: 'clip',
+    links: [{ label: 'Kling', href: 'https://app.klingai.com/global/' }, { label: 'Runway', href: 'https://app.runwayml.com/' }] },
+]
+
+/** The prompt ready to paste into another AI app. `look` = how the picture is drawn (photo, render, sketch, watercolour). */
+export function outsidePrompt(text: string, tool: OutsideTool, shape: Shape, look = 'photo'): string {
+  const body = text.trim().replace(/([^.!?])$/, '$1.')
+  const drawn = DRAWN[look]
+  if (tool === 'video') {
+    return `${body}\n\nA 5-second photorealistic video, ${SHAPE_WORDS[shape]}. Slow, smooth cinematic camera; real-world physics and light. No text or logos on screen; no warped lines, flicker or distorted faces.`
+  }
+  if (tool === 'midjourney') {
+    const style = drawn ? `${drawn}, high detail` : 'architectural photography, magazine quality, true vertical lines, photorealistic, high detail'
+    return `${body.replace(/\s+/g, ' ')} ${style} --ar ${shape} ${drawn ? '' : '--style raw '}--no text, letters, logo, watermark, distorted lines, warped faces`
+  }
+  const how = drawn ? `Draw it as ${drawn}, not as a photograph.` : 'Make it a photorealistic, magazine-quality architectural photograph with true vertical lines.'
+  return `Create an image (${SHAPE_WORDS[shape]}). ${how}\n\n${body}\n\nHigh detail, balanced composition. No text, letters, logos, signatures or watermarks; no distorted lines, extra limbs or warped faces.`
 }

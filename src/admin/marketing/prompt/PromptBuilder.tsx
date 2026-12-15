@@ -11,7 +11,9 @@ import {
   PALETTES, PEOPLE, PRESETS, ROOMS, ROOM_FOR_WORDS, SPACES, START, STOREYS, STYLES, TONE, VIEWS, ZOOMS, decorTitle, fits,
   type Opt, type Recipe, type Space, type Target, type ToneId,
 } from './options'
-import { ADDED, LIMIT, compose, inside, promptText, strength, valid } from './compose'
+import { ADDED, LIMIT, OUTSIDE_TOOLS, SHAPES, compose, inside, outsidePrompt, promptText, strength, valid, type OutsideTool, type Shape } from './compose'
+import { DNA_GROUPS, NO_DNA, dnaUse, pointsFor, type Dna, type DnaUse } from './dna'
+import { DNA_ICON, DnaSheet, useDna } from './DnaEditor'
 import { deleteFavourite, listFavourites, saveFavourite, toRecipe, type Favourite } from './favourites'
 
 const MAX_PICKS = 4
@@ -43,6 +45,15 @@ export default function PromptBuilder({ target, photo = false, onUse, onClose }:
   const [quick, setQuick] = useState(false)
   const [moveOnly, setMoveOnly] = useState(photo)
   const animate = photo && moveOnly
+  // PRDS DNA: on for every prompt unless switched off; points added by default can be tapped off for this picture.
+  const dnaState = useDna()
+  const [dnaOn, setDnaOn] = useState(() => { try { return localStorage.getItem(DNA_KEY) !== 'off' } catch { return true } })
+  const [dnaPicked, setDnaPicked] = useState<Set<string> | null>(null)
+  const [dnaEdit, setDnaEdit] = useState(false)
+  const picked = useMemo(() => dnaPicked ?? new Set(dnaState.dna.points.filter((q) => q.on).map((q) => q.id)), [dnaPicked, dnaState.dna])
+  const use: DnaUse = dnaOn && !animate ? dnaUse(dnaState.dna, r.space, picked) : NO_DNA
+  const switchDna = (on: boolean) => { setDnaOn(on); try { localStorage.setItem(DNA_KEY, on ? 'on' : 'off') } catch { /* private mode */ } }
+  const tapDna = (id: string) => setDnaPicked(() => { const n = new Set(picked); if (n.has(id)) n.delete(id); else n.add(id); return n })
   const set = (p: Partial<Recipe>) => setR((x) => ({ ...x, ...p }))
   const toggle = (key: 'materials' | 'furniture' | 'decor' | 'alive' | 'avoid', id: string) =>
     setR((x) => {
@@ -235,10 +246,10 @@ export default function PromptBuilder({ target, photo = false, onUse, onClose }:
   }, [r, quick, animate]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const [override, setOverride] = useState<string | null>(null)
-  useEffect(() => { setOverride(null); try { localStorage.setItem(LAST + r.target, JSON.stringify(r)) } catch { /* private mode */ } }, [r, animate])
-  const text = override ?? promptText(r, animate)
+  useEffect(() => { setOverride(null); try { localStorage.setItem(LAST + r.target, JSON.stringify(r)) } catch { /* private mode */ } }, [r, animate, dnaOn, picked])
+  const text = override ?? promptText(r, animate, use)
   const panel = (
-    <PromptPanel r={r} photo={animate} text={text} edited={override !== null} onEdit={setOverride} onSurprise={() => setR(surprise(r.target))}
+    <PromptPanel r={r} photo={animate} dna={use} text={text} edited={override !== null} onEdit={setOverride} onSurprise={() => setR(surprise(r.target))}
       onUse={() => onUse(text.trim(), r)} favourites={favs} />
   )
 
@@ -307,6 +318,7 @@ export default function PromptBuilder({ target, photo = false, onUse, onClose }:
 
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,25rem)]">
           <div className="min-w-0 space-y-4">
+            {!animate && <DnaCard dna={dnaState.dna} saved={dnaState.saved} space={r.space} on={dnaOn} picked={picked} onSwitch={switchDna} onTap={tapDna} onEdit={() => setDnaEdit(true)} />}
             {!animate && (
               <nav className="flex flex-wrap items-center gap-1.5 rounded-3xl bg-white p-3 shadow-sm ring-1 ring-black/5" aria-label="Questions">
                 <span className="mr-1 hidden text-xs font-semibold text-ink/70 sm:inline">Jump to</span>
@@ -352,6 +364,7 @@ export default function PromptBuilder({ target, photo = false, onUse, onClose }:
           <UseButton target={r.target} compact disabled={tooLong(text, r.target)} onClick={() => onUse(text.trim(), r)} />
         </div>
       </div>
+      {dnaEdit && <DnaSheet dna={dnaState.dna} saved={dnaState.saved} onSaved={(d) => { dnaState.set(d); setDnaPicked(null) }} onClose={() => setDnaEdit(false)} />}
       {sheet && (
         <div className="fixed inset-0 z-40 flex items-end bg-black/40 lg:hidden" onClick={() => setSheet(false)}>
           <div className="max-h-[88vh] w-full overflow-y-auto rounded-t-3xl bg-neutral-50 p-3" onClick={(e) => e.stopPropagation()}>
@@ -365,6 +378,62 @@ export default function PromptBuilder({ target, photo = false, onUse, onClose }:
 }
 
 const LAST = 'prds-prompt-last-'
+const DNA_KEY = 'prds-prompt-dna'
+
+/** PRDS DNA card at the top of the questions: on/off, and the points for this kind of space as tappable chips. */
+function DnaCard({ dna, saved, space, on, picked, onSwitch, onTap, onEdit }: {
+  dna: Dna; saved: boolean; space: Space; on: boolean; picked: Set<string>; onSwitch: (v: boolean) => void; onTap: (id: string) => void; onEdit: () => void
+}) {
+  const list = pointsFor(dna, space)
+  const outside = space === 'exterior' || space === 'landscape'
+  const groups = DNA_GROUPS.filter((g) => g.id === 'look' || g.id === 'avoid' || g.id === (outside ? 'outside' : 'inside'))
+  const count = list.filter((q) => picked.has(q.id)).length
+  return (
+    <section id="pb-dna" className="scroll-mt-20 overflow-hidden rounded-3xl bg-white shadow-sm ring-2 ring-cyan-200">
+      <div className="flex flex-wrap items-center gap-3 bg-gradient-to-r from-cyan-500 via-sky-500 to-indigo-500 px-4 py-3 text-white sm:px-5">
+        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-white/20"><Glyph d={DNA_ICON} className="h-5 w-5" /></span>
+        <div className="min-w-0 flex-1">
+          <h2 className="font-semibold">PRDS DNA</h2>
+          <p className="text-xs text-white/90">{on ? `${count} signature point${count === 1 ? '' : 's'} added, so the picture looks like PRDS work.` : 'Off: the prompt uses only your choices below.'}</p>
+        </div>
+        <button type="button" role="switch" aria-checked={on} aria-label="Add PRDS DNA to the prompt" onClick={() => onSwitch(!on)}
+          className={`relative h-8 w-14 shrink-0 rounded-full transition ${on ? 'bg-white' : 'bg-white/30'}`}>
+          <span className={`absolute top-1 h-6 w-6 rounded-full shadow transition-all ${on ? 'left-7 bg-cyan-600' : 'left-1 bg-white'}`} />
+        </button>
+      </div>
+      {on && (
+        <div className="space-y-3 p-4 sm:p-5">
+          {groups.map((g) => {
+            const pts = list.filter((q) => q.group === g.id)
+            if (!pts.length) return null
+            return (
+              <div key={g.id}>
+                <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-ink/70">{g.label}</p>
+                <div className="flex flex-wrap gap-1.5">
+                  {pts.map((q) => {
+                    const sel = picked.has(q.id)
+                    return (
+                      <button key={q.id} type="button" aria-pressed={sel} onClick={() => onTap(q.id)}
+                        className={`inline-flex max-w-full items-center gap-1 rounded-full px-3 py-1.5 text-left text-sm transition ${sel ? `${g.chip} shadow` : 'bg-white text-ink/70 ring-1 ring-black/10 hover:ring-black/25'}`}>
+                        <Glyph d={sel ? ICON.check : ICON.plus} className="h-3.5 w-3.5 shrink-0" /><span className="min-w-0">{q.text}</span>
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+            )
+          })}
+          <div className="flex flex-wrap items-center gap-2 pt-1">
+            <button type="button" onClick={onEdit} className="inline-flex items-center gap-1.5 rounded-full bg-cyan-50 px-3 py-1.5 text-xs font-semibold text-cyan-900 ring-1 ring-cyan-200 hover:ring-cyan-400">
+              <Glyph d={ICON.edit} className="h-3.5 w-3.5" />Edit PRDS DNA
+            </button>
+            <span className="text-xs text-stone">{saved ? 'Tap a point to leave it out of this picture only.' : 'Draft from your website: press Edit to make it yours.'}</span>
+          </div>
+        </div>
+      )}
+    </section>
+  )
+}
 const tooLong = (text: string, t: Target) => text.trim().length > LIMIT[t] || text.trim().length < 10
 
 function summary(r: Recipe) {
@@ -397,10 +466,11 @@ function useFavourites(): Favs {
   }
 }
 
-function PromptPanel({ r, photo, text, edited, onEdit, onSurprise, onUse, favourites }: {
-  r: Recipe; photo: boolean; text: string; edited: boolean; onEdit: (t: string | null) => void; onSurprise: () => void; onUse: () => void; favourites: Favs
+function PromptPanel({ r, photo, dna, text, edited, onEdit, onSurprise, onUse, favourites }: {
+  r: Recipe; photo: boolean; dna: DnaUse; text: string; edited: boolean; onEdit: (t: string | null) => void; onSurprise: () => void; onUse: () => void; favourites: Favs
 }) {
-  const pieces = compose(r, photo)
+  const pieces = compose(r, photo, dna)
+  const toast = useToast()
   const [editing, setEditing] = useState(false)
   const [naming, setNaming] = useState<string | null>(null)
   const n = strength(r, photo)
@@ -426,16 +496,18 @@ function PromptPanel({ r, photo, text, edited, onEdit, onSurprise, onUse, favour
                 : <span key={i}>{p.text}</span>)}
             </p>
           )}
-          <p className={`mt-2 text-right text-xs ${over ? 'font-semibold text-red-700' : 'text-stone'}`}>{len} / {LIMIT[r.target]} letters{over ? ': remove a material or decor item' : ''}</p>
+          <p className={`mt-2 text-right text-xs ${over ? 'font-semibold text-red-700' : 'text-stone'}`}>{len} / {LIMIT[r.target]} letters{over ? ': remove a material, decor item or DNA point (Copy for another app still works)' : ''}</p>
           {edited && <p className="mt-1 text-xs text-amber-800">You changed the words. Tapping another choice starts again from your choices.</p>}
           <p className="mt-2 text-xs text-stone"><span className="font-semibold text-ink/70">The studio also adds:</span> {ADDED[r.target]}.</p>
           <div className="mt-4 grid grid-cols-3 gap-2">
             <SmallBtn d={DICE} label="Surprise" onClick={onSurprise} />
             <SmallBtn d={ICON.edit} label={editing ? 'Show colours' : 'Edit words'} onClick={() => setEditing((v) => !v)} />
-            <SmallBtn d={COPY} label="Copy" onClick={() => navigator.clipboard?.writeText(text)} />
+            <SmallBtn d={COPY} label="Copy" onClick={() => copyText(text).then((ok) => toast(ok ? 'Prompt copied.' : 'Copy did not work. Press Edit words and copy it by hand.', ok ? undefined : 'error'))} />
           </div>
         </div>
       </div>
+
+      <OutsideCopy r={r} text={text} />
 
       <div className="rounded-3xl bg-white p-4 shadow-sm ring-1 ring-black/5">
         <div className="flex flex-wrap gap-1.5">
@@ -463,7 +535,68 @@ function PromptPanel({ r, photo, text, edited, onEdit, onSurprise, onUse, favour
 }
 
 const LEGEND: Record<ToneId, string> = {
-  space: 'Space', style: 'Style', colour: 'Colours', material: 'Materials', decor: 'Decor', light: 'Light', view: 'View', camera: 'Camera', motion: 'Movement', extra: 'Mood & more',
+  dna: 'PRDS DNA', space: 'Space', style: 'Style', colour: 'Colours', material: 'Materials', decor: 'Decor', light: 'Light', view: 'View', camera: 'Camera', motion: 'Movement', extra: 'Mood & more',
+}
+
+async function copyText(t: string): Promise<boolean> {
+  try { await navigator.clipboard.writeText(t); return true } catch { return false }
+}
+
+/** Copy the prompt for another AI app (ChatGPT, Gemini, Midjourney, Kling…), with the quality lines the studio would add. */
+function OutsideCopy({ r, text }: { r: Recipe; text: string }) {
+  const toast = useToast()
+  const tools = OUTSIDE_TOOLS.filter((t) => t.for === r.target)
+  const [tool, setTool] = useState<OutsideTool>(tools[0].id)
+  const [shape, setShape] = useState<Shape>(r.target === 'clip' ? '9:16' : '4:5')
+  const [show, setShow] = useState(false)
+  const t = tools.find((x) => x.id === tool) ?? tools[0]
+  const out = outsidePrompt(text, t.id, shape, r.look)
+  const copy = async () => {
+    const ok = await copyText(out)
+    toast(ok ? `Copied for ${t.short}. Paste it into the app.` : 'Copy did not work. Press Show and copy it by hand.', ok ? undefined : 'error')
+    if (!ok) setShow(true)
+  }
+  return (
+    <div className="overflow-hidden rounded-3xl bg-white shadow-sm ring-1 ring-black/5">
+      <div className="bg-gradient-to-r from-emerald-500 to-teal-500 px-5 py-3 text-white">
+        <h2 className="font-semibold">Use it in another AI app</h2>
+        <p className="text-xs text-white/90">Free. Copies the prompt with the quality and shape words, ready to paste.</p>
+      </div>
+      <div className="space-y-3 p-4">
+        {tools.length > 1 && (
+          <div className="grid grid-cols-2 gap-1 rounded-2xl bg-neutral-100 p-1">
+            {tools.map((x) => (
+              <button key={x.id} type="button" aria-pressed={tool === x.id} onClick={() => setTool(x.id)}
+                className={`min-w-0 rounded-xl px-2 py-2 text-left text-xs font-semibold transition ${tool === x.id ? 'bg-emerald-600 text-white shadow' : 'text-ink/80 hover:bg-white'}`}>
+                <span className="block truncate">{x.label}</span>
+              </button>
+            ))}
+          </div>
+        )}
+        <p className="text-xs text-stone">{t.apps}</p>
+        <div className="grid grid-cols-4 gap-1">
+          {SHAPES.map((x) => (
+            <button key={x.id} type="button" aria-pressed={shape === x.id} onClick={() => setShape(x.id)}
+              className={`min-w-0 rounded-xl px-1 py-1.5 text-center text-[0.7rem] font-semibold transition ${shape === x.id ? 'bg-ink text-white' : 'bg-neutral-50 text-ink ring-1 ring-black/10 hover:ring-black/25'}`}>
+              <span className="block">{x.id}</span><span className="block truncate font-normal opacity-80">{x.label}</span>
+            </button>
+          ))}
+        </div>
+        <button type="button" onClick={copy} disabled={text.trim().length < 10}
+          className="inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 px-5 py-3 font-semibold text-white shadow-md transition hover:brightness-110 disabled:opacity-50">
+          <Glyph d={COPY} className="h-5 w-5" />Copy for {t.short}
+        </button>
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          <span className="text-stone">Then open</span>
+          {t.links.map((l) => (
+            <a key={l.href} href={l.href} target="_blank" rel="noopener noreferrer" className="rounded-full bg-emerald-50 px-2.5 py-1 font-semibold text-emerald-900 ring-1 ring-emerald-200 hover:ring-emerald-400">{l.label} ↗</a>
+          ))}
+          <button type="button" className="ml-auto text-stone underline" onClick={() => setShow((v) => !v)}>{show ? 'Hide' : 'Show'} the text</button>
+        </div>
+        {show && <textarea readOnly className="a-input min-h-40 w-full text-xs leading-relaxed" value={out} aria-label="Prompt for another app" onFocus={(e) => e.currentTarget.select()} />}
+      </div>
+    </div>
+  )
 }
 
 function UseButton({ target, compact, disabled, onClick }: { target: Target; compact?: boolean; disabled?: boolean; onClick: () => void }) {

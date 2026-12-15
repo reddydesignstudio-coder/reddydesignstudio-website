@@ -183,6 +183,17 @@ test('every admin role can read enquiries; only sales and website admins can cha
   await assertSucceeds(updateDoc(doc(as('sales-uid'), 'enquiries', 'e1'), { status: 'in-progress' }))
 })
 
+test('the marketing team can save PRDS DNA; viewers and sales can only read or nothing', async () => {
+  const dna = (uid, extra = {}) => ({ points: [{ id: 'look-1', group: 'look', text: 'warm Indian soul', on: true }], updatedAt: serverTimestamp(), updatedBy: uid, ...extra })
+  await assertSucceeds(setDoc(doc(as('marketing-uid'), 'marketingSettings', 'dna'), dna('marketing-uid')))
+  await assertSucceeds(getDoc(doc(as('viewer-uid'), 'marketingSettings', 'dna')))
+  await assertFails(setDoc(doc(as('viewer-uid'), 'marketingSettings', 'dna'), dna('viewer-uid')))
+  await assertFails(setDoc(doc(as('sales-uid'), 'marketingSettings', 'dna'), dna('sales-uid')))
+  await assertFails(setDoc(doc(as('marketing-uid'), 'marketingSettings', 'dna'), dna('someone-else')))
+  await assertFails(setDoc(doc(as('marketing-uid'), 'marketingSettings', 'dna'), dna('marketing-uid', { secret: 1 })))
+  await assertFails(setDoc(doc(as('marketing-uid'), 'marketingSettings', 'dna'), dna('marketing-uid', { points: Array.from({ length: 31 }, () => ({ text: 'x' })) })))
+})
+
 test('only a super admin can change spending limits, and only with valid values', async () => {
   await assertSucceeds(setDoc(doc(admin(), 'marketingSettings', 'budgets'), budgets('admin-uid')))
   await assertSucceeds(getDoc(doc(as('viewer-uid'), 'marketingSettings', 'budgets')))
