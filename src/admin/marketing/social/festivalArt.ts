@@ -53,7 +53,7 @@ const ART: Record<string, FestivalArt> = {
     motif: 'a Christmas tree whose outline is formed by sloping roof planes, section lines and compass arcs; inside it, small vignettes of a living room, a dining table in plan, a courtyard tree and a timber screen; a glowing eight-point star at the apex drawn with construction circles',
     colours: 'warm gold light, deep red and forest green accents',
     line: 'Some see a tree. We see a roof pitch, a few cantilevers and a very good lighting plan.',
-    wish: 'Wishing you a warm, light-filled Christmas from all of us at PRDS.',
+    wish: 'Wishing you a warm, light-filled Christmas from all of us.',
     backdrop: 'dark',
   },
   'New Year': {
@@ -165,7 +165,7 @@ const ART: Record<string, FestivalArt> = {
     motif: 'a contemporary facade in three bands of saffron stone, white plaster and green planting, with a 24-spoke chakra as a fine compass rosette and soaring structural lines like a rising flag pole',
     colours: 'saffron, white, India green and navy blue',
     line: 'Freedom to dream, and the skill to build it.',
-    wish: 'Happy Independence Day from all of us at PRDS.',
+    wish: 'Happy Independence Day from all of us.',
     backdrop: 'light',
   },
   'Raksha Bandhan': {
@@ -233,7 +233,7 @@ function fallback(f: Festival): FestivalArt {
     motif: `${f.idea}, reimagined as architecture: its symbol drawn with blueprint lines, plans and sections, with small vignettes of a beautiful Indian home`,
     colours: 'warm gold with festive accents',
     line: 'Great spaces are made for moments like this.',
-    wish: `Warm wishes on ${f.name} from all of us at PRDS.`,
+    wish: `Warm wishes on ${f.name} from all of us.`,
     backdrop: 'dark',
   }
 }
