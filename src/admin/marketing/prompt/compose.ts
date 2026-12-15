@@ -3,7 +3,7 @@
 // Order follows what the models respond to best: subject and setting first; for Kling the camera move comes
 // straight after the subject, then the look of the scene; light and lens; then mood and what to keep out.
 import {
-  ALIVE, ANGLES, AVOIDS, CEILINGS, DECOR, FINISHES, FOCUS, FURNITURE, HOMES, LIGHTS, MATERIALS, MOODS, MOVES, OCCASIONS, OPENINGS,
+  ALIVE, ANGLES, AVOIDS, CEILINGS, DECOR, FINISHES, FOCUS, FORMATS, FURNITURE, HOMES, LIGHTS, MATERIALS, MOODS, MOVES, OCCASIONS, OPENINGS,
   PACES, PALETTES, PEOPLE, ROOMS, ROOM_FOR_WORDS, STOREYS, STYLES, VIEWS, ZOOMS, fits,
   type Opt, type Recipe, type ToneId,
 } from './options'
@@ -99,6 +99,8 @@ export function compose(r: Recipe, photo = false): Piece[] {
   add(say(ZOOMS, r.zoom), 'camera')
   if (!clip) { add(', '); add(say(FOCUS, r.focus), 'camera') }
   add('. ')
+  const frame = clip ? '' : say(FORMATS, r.format)
+  if (frame) { add(cap(frame), 'camera'); add('. ') }
   const words = clip ? '' : say(ROOM_FOR_WORDS, r.words)
   if (words) { add(cap(words), 'camera'); add('. ') }
 

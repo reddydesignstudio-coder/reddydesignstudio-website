@@ -10,6 +10,7 @@ import {
   ALIVE, ANGLES, AVOIDS, CEILINGS, DECOR, FINISHES, FOCUS, FURNITURE, HOMES, LIGHTS, LOOKS, MATERIALS, MOODS, MOVES, OCCASIONS, OPENINGS, PACES,
   PALETTES, PEOPLE, PRESETS, ROOMS, ROOM_FOR_WORDS, SPACES, START, STOREYS, STYLES, TONE, VIEWS, ZOOMS, decorTitle, fits,
   type Opt, type Recipe, type Space, type Target, type ToneId,
+  FORMATS,
 } from './options'
 import { ADDED, LIMIT, compose, inside, promptText, strength, valid } from './compose'
 import { deleteFavourite, listFavourites, saveFavourite, toRecipe, type Favourite } from './favourites'
@@ -114,6 +115,23 @@ export default function PromptBuilder({ target, photo = false, onUse, onClose }:
       return s
     }
 
+    if (!isClip) s.push({ id: 'format', tone: 'camera', essential: true, title: 'Where will it be posted?', help: 'Sets the shape of the image and how the picture is framed.', body: (
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-7">
+        {FORMATS.map((o) => {
+          const [w, h] = o.ratio.split(':').map(Number)
+          const on = r.format === o.id
+          return (
+            <Tile key={o.id} on={on} tone="camera" onClick={() => set({ format: o.id })}>
+              <span className="mb-1.5 flex h-9 items-center">
+                <span className={`block rounded-[3px] border-2 ${on ? 'border-white' : 'border-violet-500/70'}`} style={{ width: w >= h ? 34 : (34 * w) / h, height: h >= w ? 34 : (34 * h) / w }} />
+              </span>
+              <span className="block text-sm font-semibold leading-tight">{o.label}</span>
+              <span className={`block text-[0.7rem] leading-tight ${on ? 'text-white/85' : 'text-stone'}`}>{o.hint}</span>
+            </Tile>
+          )
+        })}
+      </div>
+    ) })
     s.push({ id: 'space', tone: 'space', essential: true, title: 'What do you want to see?', help: 'The kind of space, then which room, building or piece.', body: (
       <>
         <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
