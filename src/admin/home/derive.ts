@@ -140,7 +140,8 @@ export function tasks(d: HomeData): Task[] {
   const reels = (d.reels ?? []).filter((r) => r.status === 'ready' && r.createdAt >= d.now - 14 * DAY)
   if (reels.length) out.push({ id: 'reels', kind: 'content', title: `${reels.length} reel${reels.length === 1 ? '' : 's'} ready to post`, detail: reels.slice(0, 2).map((r) => r.title || 'Untitled').join(', '), when: 'This week', to: '/admin/marketing/video' })
   const fest = nextFestival(d)
-  if (fest && !fest.hasPost && fest.days <= 14) out.push({ id: 'fest', kind: 'content', title: `Prepare a ${fest.name} post`, detail: `${fest.days === 0 ? 'Today' : `In ${fest.days} day${fest.days === 1 ? '' : 's'}`} · ${fest.idea}`, when: fest.dateLabel, to: '/admin/marketing/calendar' })
+  // From 14 days out; marked urgent from 5 days out. Opens the Festival studio on that festival.
+  if (fest && !fest.hasPost && fest.days <= 14) out.push({ id: 'fest', kind: 'content', title: `Make the ${fest.name} poster`, detail: `${fest.days === 0 ? 'Today' : `In ${fest.days} day${fest.days === 1 ? '' : 's'}`} · in the Festival studio`, when: fest.dateLabel, urgent: fest.days <= 5, to: `/admin/marketing/images?festival=${encodeURIComponent(fest.name)}` })
   for (const c of credits(d).filter((c) => c.level === 'low' || c.level === 'out')) out.push({ id: `c-${c.id}`, kind: 'money', title: `${c.name} credits ${c.level === 'out' ? 'have run out' : 'are low'}`, detail: c.text, when: 'Top up', urgent: c.level === 'out', to: '/admin/marketing/integrations' })
   const ad = adBudget(d)
   if (ad.spent !== null && ad.cap && ad.spent / ad.cap >= (d.spend?.alertAtPercent ?? 80) / 100) out.push({ id: 'ads', kind: 'money', title: `Ad budget ${Math.round((ad.spent / ad.cap) * 100)}% used`, detail: `${inr(ad.spent)} of ${inr(ad.cap)}`, when: 'This month', to: '/admin/marketing/facebook-ads' })
