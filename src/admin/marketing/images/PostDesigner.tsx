@@ -4,6 +4,7 @@
 // tagline, Instagram bottom left, phone bottom right). The logo is always the real logo file, never redrawn.
 // Drawn in the browser, so it costs nothing.
 import { useEffect, useRef, useState } from 'react'
+import '@fontsource/great-vibes/400.css'
 import { useAuth } from '../../../context/AuthContext'
 import { errorText, useToast } from '../../components/ui'
 import { uploadImage, uploadsConfigured } from '../../../lib/images'
@@ -12,71 +13,21 @@ import { BRAND, KINDS, TAGLINE, addToLibrary, type Kind, type StudioImage } from
 
 export interface DesignSource { url: string; kind: Kind; idea: string; fromId?: string }
 type Shape = '4:5' | '1:1' | '9:16'
-type Theme = 'dark' | 'light' | 'marigold' | 'rangoli'
+type Theme = 'dark' | 'light' | 'white'
 type Layout = 'centred' | 'classic'
-interface Design { layout?: Layout; shape: Shape; theme: Theme; headline: string; body: string; services: boolean; tagline: boolean }
+interface Design { layout?: Layout; script?: boolean; shape: Shape; theme: Theme; headline: string; body: string; services: boolean; tagline: boolean }
 
 const SIZE: Record<Shape, [number, number]> = { '4:5': [1080, 1350], '1:1': [1080, 1080], '9:16': [1080, 1920] }
-interface Look { name: string; bg: string; swatch: string; text: string; soft: string; accent: string; logo: string; paint?: (g: CanvasRenderingContext2D, W: number, H: number) => void }
+interface Look { name: string; bg: string; text: string; soft: string; accent: string; logo: string }
 const THEME: Record<Theme, Look> = {
-  dark: { name: 'Charcoal', bg: '#1C1B19', swatch: '#1C1B19', text: '#F6F3EE', soft: 'rgba(246,243,238,0.72)', accent: '#C99A78', logo: '/logo-light.png' },
-  light: { name: 'Ivory', bg: '#F6F3EE', swatch: '#F6F3EE', text: '#1C1B19', soft: 'rgba(28,27,25,0.7)', accent: '#8A5A3F', logo: '/logo-dark.png' },
-  // Festive looks: same layout, a warm background with marigold garlands and rangoli/mandala corners.
-  marigold: { name: 'Marigold', bg: '#B4232F', swatch: 'linear-gradient(135deg,#9F1239,#EA580C,#F59E0B)', text: '#FFF8EC', soft: 'rgba(255,248,236,0.85)', accent: '#FDE68A', logo: '/logo-light.png', paint: paintMarigold },
-  rangoli: { name: 'Rangoli', bg: '#FFF6E5', swatch: 'linear-gradient(135deg,#FFF6E5,#FDE68A,#F9A8D4)', text: '#6B1D2E', soft: 'rgba(107,29,46,0.78)', accent: '#C2410C', logo: '/logo-dark.png', paint: paintRangoli },
+  dark: { name: 'Charcoal', bg: '#1C1B19', text: '#F6F3EE', soft: 'rgba(246,243,238,0.72)', accent: '#C99A78', logo: '/logo-light.png' },
+  light: { name: 'Ivory', bg: '#F6F3EE', text: '#1C1B19', soft: 'rgba(28,27,25,0.7)', accent: '#8A5A3F', logo: '/logo-dark.png' },
+  // Festival posts: plain white, no background colour or pattern.
+  white: { name: 'White', bg: '#FFFFFF', text: '#1C1B19', soft: 'rgba(28,27,25,0.72)', accent: '#8A5A3F', logo: '/logo-dark.png' },
 }
-/** Themes offered first for festival posts. */
-const FESTIVE: Theme[] = ['marigold', 'rangoli']
+/** Festival greetings ("Happy Christmas") are written in this script font; the wishes under it stay in Jost. */
+const SCRIPT_FONT = '"Great Vibes", cursive'
 
-/** A mandala: rings of petals around a centre, stroked or filled. */
-function mandala(g: CanvasRenderingContext2D, x: number, y: number, r: number, colours: string[], alpha: number) {
-  g.save(); g.translate(x, y); g.globalAlpha = alpha
-  const rings = [[r, 16, 0.32], [r * 0.72, 12, 0.36], [r * 0.46, 8, 0.4]] as const
-  rings.forEach(([rr, n, w], k) => {
-    g.fillStyle = colours[k % colours.length]
-    for (let i = 0; i < n; i++) {
-      g.save(); g.rotate((i / n) * Math.PI * 2 + k * 0.2)
-      g.beginPath(); g.ellipse(0, -rr * 0.62, rr * w * 0.5, rr * 0.38, 0, 0, Math.PI * 2); g.fill(); g.restore()
-    }
-  })
-  g.fillStyle = colours[colours.length - 1]; g.beginPath(); g.arc(0, 0, r * 0.16, 0, Math.PI * 2); g.fill()
-  g.restore()
-}
-
-/** A marigold garland (toran) hanging along the top edge. */
-function toran(g: CanvasRenderingContext2D, W: number, colours: string[], leaf: string) {
-  const step = 36
-  g.save()
-  for (let x = step / 2, i = 0; x < W; x += step, i++) {
-    const drop = 14 + 10 * Math.sin((x / W) * Math.PI * 6) ** 2
-    g.fillStyle = colours[i % colours.length]
-    g.beginPath(); g.arc(x, drop, 13, 0, Math.PI * 2); g.fill()
-    if (i % 3 === 1) { g.fillStyle = leaf; g.beginPath(); g.ellipse(x, drop + 26, 7, 14, 0, 0, Math.PI * 2); g.fill() }
-  }
-  g.restore()
-}
-
-function paintMarigold(g: CanvasRenderingContext2D, W: number, H: number) {
-  const lg = g.createLinearGradient(0, 0, W * 0.4, H)
-  lg.addColorStop(0, '#9F1239'); lg.addColorStop(0.55, '#C2410C'); lg.addColorStop(1, '#D97706')
-  g.fillStyle = lg; g.fillRect(0, 0, W, H)
-  const glow = g.createRadialGradient(W / 2, H * 0.12, 20, W / 2, H * 0.12, W * 0.6)
-  glow.addColorStop(0, 'rgba(253,230,138,0.35)'); glow.addColorStop(1, 'rgba(253,230,138,0)')
-  g.fillStyle = glow; g.fillRect(0, 0, W, H)
-  for (const [x, y] of [[0, 0], [W, 0], [0, H], [W, H]]) mandala(g, x, y, 190, ['#FDE68A', '#FDBA74', '#FFFFFF'], 0.16)
-  toran(g, W, ['#F59E0B', '#FBBF24', '#EA580C'], '#15803D')
-}
-
-function paintRangoli(g: CanvasRenderingContext2D, W: number, H: number) {
-  g.fillStyle = '#FFF6E5'; g.fillRect(0, 0, W, H)
-  const glow = g.createRadialGradient(W / 2, H * 0.1, 20, W / 2, H * 0.1, W * 0.7)
-  glow.addColorStop(0, 'rgba(253,230,138,0.55)'); glow.addColorStop(1, 'rgba(253,230,138,0)')
-  g.fillStyle = glow; g.fillRect(0, 0, W, H)
-  const sets = [['#DB2777', '#F59E0B', '#0D9488'], ['#7C3AED', '#EA580C', '#DB2777'], ['#0D9488', '#DB2777', '#F59E0B'], ['#EA580C', '#7C3AED', '#0D9488']]
-  // Top corners bolder; bottom ones smaller and lighter so the phone and Instagram stay easy to read.
-  ;[[0, 0, 200, 0.32], [W, 0, 200, 0.32], [0, H, 150, 0.2], [W, H, 150, 0.2]].forEach(([x, y, r, a], i) => mandala(g, x, y, r, sets[i], a))
-  toran(g, W, ['#F59E0B', '#EA580C', '#FBBF24'], '#15803D')
-}
 const IG = 'M7 3h10a4 4 0 0 1 4 4v10a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V7a4 4 0 0 1 4-4Zm5 5a4 4 0 1 0 0 8 4 4 0 0 0 0-8Zm5.5-1.5h.01'
 const EXAMPLES: Record<Kind, [string, string]> = {
   interior: ['Warm, calm and made for family', 'A living room in Jubilee Hills with a teak ceiling, soft beige upholstery and layered lighting. Every detail was designed around how the family spends its evenings.'],
@@ -118,13 +69,12 @@ function icon(g: CanvasRenderingContext2D, d: string, x: number, y: number, size
 export async function drawPost(photoUrl: string, d: Design): Promise<HTMLCanvasElement> {
   const [W, H] = SIZE[d.shape]
   const t = THEME[d.theme]
-  await Promise.all(['500 40px "Jost Variable"', '400 40px "Jost Variable"', '400 40px "Tenor Sans"'].map((f) => document.fonts?.load(f).catch(() => null)))
+  await Promise.all(['500 40px "Jost Variable"', '400 40px "Jost Variable"', '400 40px "Tenor Sans"', '400 40px "Great Vibes"'].map((f) => document.fonts?.load(f).catch(() => null)))
   const [photo, logo] = await Promise.all([loadImg(photoUrl), loadImg(t.logo)])
   const c = document.createElement('canvas'); c.width = W; c.height = H
   const g = c.getContext('2d')!
   const P = 56
   g.fillStyle = t.bg; g.fillRect(0, 0, W, H)
-  t.paint?.(g, W, H)
   g.textBaseline = 'alphabetic'
 
   const centred = (d.layout ?? 'centred') === 'centred'
@@ -195,14 +145,16 @@ export async function drawPost(photoUrl: string, d: Design): Promise<HTMLCanvasE
     icon(g, ICON.phone, W - P - g.measureText(BRAND.phone).width - 48, fy - 27, 34, t.accent)
   }
 
-  // Middle: description under the photo.
+  // Middle: description under the photo. Festival greetings use the script font, larger, in the accent colour.
   const tx = centred ? W / 2 : P
   g.textAlign = centred ? 'center' : 'left'
-  g.font = '500 46px "Jost Variable", sans-serif'
+  const headFont = d.script ? `400 92px ${SCRIPT_FONT}` : '500 46px "Jost Variable", sans-serif'
+  const headLine = d.script ? 96 : 56
+  g.font = headFont
   const head = d.headline.trim() ? wrap(g, d.headline.trim(), W - 2 * P, 2) : []
   g.font = '400 29px "Jost Variable", sans-serif'
   const bodyLines = d.body.trim() ? wrap(g, d.body.trim(), W - 2 * P, d.shape === '1:1' ? 3 : 5) : []
-  const textH = (head.length ? head.length * 56 + 10 : 0) + bodyLines.length * 42
+  const textH = (head.length ? head.length * headLine + 10 : 0) + bodyLines.length * 42
   const textTop = footY - 34 - textH
   const photoBottom = (textH ? textTop - 34 : footY - 34)
 
@@ -216,8 +168,8 @@ export async function drawPost(photoUrl: string, d: Design): Promise<HTMLCanvasE
   g.restore()
 
   let ty = textTop
-  g.fillStyle = t.text; g.font = '500 46px "Jost Variable", sans-serif'
-  for (const l of head) { ty += 50; g.fillText(l, tx, ty); ty += 6 }
+  g.fillStyle = d.script ? t.accent : t.text; g.font = headFont
+  for (const l of head) { ty += headLine - 6; g.fillText(l, tx, ty); ty += 6 }
   if (head.length) ty += 10
   g.fillStyle = t.soft; g.font = '400 29px "Jost Variable", sans-serif'
   for (const l of bodyLines) { ty += 42; g.fillText(l, tx, ty - 6) }
@@ -235,18 +187,18 @@ export default function PostDesigner({ source, library, onSaved }: { source: Des
   const [picking, setPicking] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
 
-  // Festival posts start on a festive background; other kinds go back to Charcoal if a festive one was on.
+  // Festival posts start on plain white with a script greeting; other kinds go back to Charcoal.
   const pickKind = (k: Kind) => {
     setKind(k)
-    setD((v) => (k === 'festival' && !FESTIVE.includes(v.theme) ? { ...v, theme: 'marigold' } : k !== 'festival' && FESTIVE.includes(v.theme) ? { ...v, theme: 'dark' } : v))
+    setD((v) => (k === 'festival' && v.theme !== 'white' ? { ...v, theme: 'white' } : k !== 'festival' && v.theme === 'white' ? { ...v, theme: 'dark' } : v))
   }
   useEffect(() => { if (source) { setPhoto(source); pickKind(source.kind) } }, [source])
   useEffect(() => {
     if (!photo) { setPreview(null); return }
     let live = true
-    drawPost(photo.url, d).then((c) => live && setPreview(c.toDataURL('image/jpeg', 0.9))).catch((e) => live && toast(errorText(e), 'error'))
+    drawPost(photo.url, { ...d, script: kind === 'festival' }).then((c) => live && setPreview(c.toDataURL('image/jpeg', 0.9))).catch((e) => live && toast(errorText(e), 'error'))
     return () => { live = false }
-  }, [photo, d, toast])
+  }, [photo, d, kind, toast])
 
   const pickFile = (f?: File) => {
     if (!f) return
@@ -308,8 +260,8 @@ export default function PostDesigner({ source, library, onSaved }: { source: Des
             <label htmlFor="post-head" className="text-sm font-semibold text-ink">3. Description</label>
             <button type="button" className="text-xs font-medium text-violet-700 hover:underline" onClick={() => setD({ ...d, headline: EXAMPLES[kind][0], body: EXAMPLES[kind][1] })}>Fill an example</button>
           </div>
-          <input id="post-head" className="a-input w-full" maxLength={70} placeholder="Headline, e.g. Warm, calm and made for family" value={d.headline} onChange={(e) => setD({ ...d, headline: e.target.value })} />
-          <textarea aria-label="Description" rows={4} className="a-input w-full" maxLength={320} placeholder="A few lines about the space: where it is, materials, what makes it special."
+          <input id="post-head" className="a-input w-full" maxLength={70} placeholder={kind === 'festival' ? 'Greeting, e.g. Happy Christmas (written in script)' : 'Headline, e.g. Warm, calm and made for family'} value={d.headline} onChange={(e) => setD({ ...d, headline: e.target.value })} />
+          <textarea aria-label="Description" rows={4} className="a-input w-full" maxLength={320} placeholder={kind === 'festival' ? 'Your wishes, e.g. May this season fill your home with warmth, light and joy.' : 'A few lines about the space: where it is, materials, what makes it special.'}
             value={d.body} onChange={(e) => setD({ ...d, body: e.target.value })} />
           <p className="text-right text-[0.7rem] text-stone">{d.body.length}/320</p>
         </div>
@@ -336,11 +288,11 @@ export default function PostDesigner({ source, library, onSaved }: { source: Des
           </div>
           <div>
             <h2 className="mb-2 text-sm font-semibold text-ink">Colours</h2>
-            <div className="grid grid-cols-2 gap-1.5">
-              {((kind === 'festival' ? [...FESTIVE, 'dark', 'light'] : ['dark', 'light', ...FESTIVE]) as Theme[]).map((th) => (
+            <div className="grid grid-cols-3 gap-1.5">
+              {((kind === 'festival' ? ['white', 'light', 'dark'] : ['dark', 'light', 'white']) as Theme[]).map((th) => (
                 <button key={th} type="button" aria-pressed={d.theme === th} onClick={() => setD({ ...d, theme: th })}
                   className={`flex flex-1 items-center justify-center gap-1.5 rounded-xl px-2 py-2 text-xs font-medium ring-2 transition ${d.theme === th ? 'ring-violet-600' : 'ring-black/5 hover:ring-black/20'}`}
-                  style={{ background: THEME[th].swatch, color: THEME[th].text }}>
+                  style={{ background: THEME[th].bg, color: THEME[th].text }}>
                   <span className="h-2.5 w-2.5 rounded-full" style={{ background: THEME[th].accent }} />{THEME[th].name}
                 </button>
               ))}
