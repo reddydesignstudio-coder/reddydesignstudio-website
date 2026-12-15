@@ -7,7 +7,7 @@ import { errorText, useConfirm, useToast } from '../../components/ui'
 import { serverMissing } from '../server'
 import { Glyph, ICON } from '../leads/look'
 import { KINDS, type StudioImage } from '../images/data'
-import { EDITABLE, STATUS, api, deletePost, savePost, type Platform, type PostDraft, type SocialPost } from './data'
+import { EDITABLE, STATUS, api, deletePost, savePost, uploadReelVideo, type Platform, type PostDraft, type SocialPost } from './data'
 import CostCheck from '../credits/CostCheck'
 import { festivalTime, nextBestTimes, whenText } from './bestTimes'
 import { FESTIVALS } from './festivals'
@@ -38,16 +38,19 @@ export default function PostEditor({ post, initial, images, onClose, onSaved }: 
   const status = post?.status ?? 'draft'
   const editable = EDITABLE.includes(status)
   const pickable = useMemo(() => images.filter((i) => i.status === 'saved' && i.url), [images])
-  const reel = post?.mediaType === 'reel'
+  // Your own finished reel can be uploaded to a new post. Once saved, the video stays fixed.
+  const [video, setVideo] = useState(post?.videoUrl || initial?.videoUrl || '')
+  const reel = post?.mediaType === 'reel' || (!post && Boolean(video))
+  const canUploadVideo = !post?.id && !id
 
   useEffect(() => { const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose(); window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k) }, [onClose])
 
-  const draft = (): PostDraft => ({ ...d, hashtags: parseTags(tags) })
+  const draft = (): PostDraft => ({ ...d, hashtags: parseTags(tags), videoUrl: reel ? video : undefined })
   const problems = (now: boolean) => {
     const p: string[] = []
     if (!d.platforms.length) p.push('Choose Facebook, Instagram or both.')
     if (!reel && !d.imageUrl) p.push('Choose an image.')
-    if (reel && !post?.videoUrl) p.push('The reel video is not ready yet.')
+    if (reel && !video) p.push('The reel video is not ready yet.')
     if (!d.caption.trim()) p.push('Write a caption.')
     if (!reel && d.platforms.includes('instagram') && !igOk(d.ratio)) p.push('Instagram feed posts need a 4:5 or 1:1 image (9:16 is for stories).')
     if (!now && !d.scheduledFor) p.push('Choose a date and time.')
@@ -152,10 +155,25 @@ export default function PostEditor({ post, initial, images, onClose, onSaved }: 
                 <label htmlFor="post-title" className="mb-1 block text-sm font-semibold text-ink">Title <span className="font-normal text-stone">(for your team; not posted)</span></label>
                 <input id="post-title" className="a-input" maxLength={120} value={d.title} onChange={(e) => setD({ ...d, title: e.target.value })} placeholder="e.g. Kokapet villa at dusk" />
               </div>
+              {canUploadVideo && (
+                <div className="flex flex-wrap gap-2" role="group" aria-label="Post type">
+                  <button type="button" aria-pressed={!video} onClick={() => setVideo('')}
+                    className={`rounded-full px-3.5 py-1.5 text-sm font-medium transition ${!video ? 'bg-violet-600 text-white shadow' : 'bg-white ring-1 ring-black/10 hover:ring-black/25'}`}>Photo post</button>
+                  <label className={`cursor-pointer rounded-full px-3.5 py-1.5 text-sm font-medium transition ${video ? 'bg-gradient-to-r from-fuchsia-500 to-orange-400 text-white shadow' : 'bg-white ring-1 ring-black/10 hover:ring-black/25'}`}>
+                    {busy === 'video' ? 'Uploading video…' : video ? 'Reel video ✓ (choose another)' : 'Upload a reel video'}
+                    <input type="file" accept="video/mp4,video/quicktime" className="sr-only" disabled={busy !== null}
+                      onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void run('video', async () => { setVideo(await uploadReelVideo(f)); setD((x) => ({ ...x, ratio: '9:16' })); toast('Video uploaded. Check it in the preview.') }) }} />
+                  </label>
+                  {!video && (
+                    <input type="url" className="a-input min-w-0 flex-1 !py-1.5 text-sm" aria-label="Or paste a reel video link" placeholder="or paste a reel link (Reel studio → Copy link)"
+                      onChange={(e) => { const v = e.target.value.trim(); if (/^https:\/\/res\.cloudinary\.com\/[A-Za-z0-9_-]+\/video\/upload\/.+/.test(v) && v.length < 500) { setVideo(v); setD((x) => ({ ...x, ratio: '9:16' })) } }} />
+                  )}
+                </div>
+              )}
               {reel ? (
                 <div>
                   <p className="mb-1 text-sm font-semibold text-ink">Reel {post?.trial && <span className="ml-1 rounded-full bg-rose-900 px-2 py-0.5 text-xs font-medium text-white">Trial reel: shown to non-followers first</span>}</p>
-                  <p className="text-sm text-stone">Made by the content plan. Watch it in the preview; change the caption, hashtags or time here.{post?.aiMade ? ' It is labelled as made with AI.' : ''}</p>
+                  <p className="text-sm text-stone">{post?.planItemId ? 'Made by the content plan. ' : ''}Watch it in the preview; change the caption, hashtags or time here.{post?.aiMade ? ' It is labelled as made with AI.' : ''}{canUploadVideo ? ' Vertical 9:16, 3 to 90 seconds. The video cannot be swapped after the post is saved.' : ''}</p>
                 </div>
               ) : (
               <div>
@@ -230,7 +248,7 @@ export default function PostEditor({ post, initial, images, onClose, onSaved }: 
                 <img src="/logo-dark.png" alt="" className="h-7 w-7 rounded-full ring-1 ring-black/10" />
                 <span className="text-sm font-semibold">reddydesignstudio</span>
               </div>
-              {reel && post?.videoUrl ? <video src={post.videoUrl} controls playsInline preload="metadata" className="aspect-[9/16] w-full bg-black object-contain" />
+              {reel && video ? <video src={video} controls playsInline preload="metadata" className="aspect-[9/16] w-full bg-black object-contain" />
                 : d.imageUrl ? <img src={d.imageUrl} alt="" className="w-full object-cover" style={{ aspectRatio: igOk(d.ratio) && d.ratio ? d.ratio.replace(':', '/') : '4/5' }} />
                 : <div className="flex aspect-[4/5] items-center justify-center bg-stone-100 text-sm text-stone">Choose an image</div>}
               <p className="line-clamp-6 whitespace-pre-line px-3 py-2 text-xs text-ink"><b>reddydesignstudio</b> {fullText || <span className="text-stone">Your caption appears here.</span>}</p>

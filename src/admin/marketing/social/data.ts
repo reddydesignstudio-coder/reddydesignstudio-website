@@ -2,6 +2,7 @@
 // review); approving, scheduling and publishing go through Cloud Functions, which hold the Meta token.
 import { Timestamp, addDoc, collection, deleteDoc, doc, getDocs, limit, orderBy, query, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore/lite'
 import { getDb } from '../../../lib/firebase'
+import { cloudinarySettings, uploadsConfigured } from '../../../lib/images'
 import { callServer } from '../server'
 
 export type Platform = 'facebook' | 'instagram'
@@ -14,6 +15,8 @@ export interface SocialPost {
   mediaType: 'image' | 'reel'; videoUrl: string; trial: boolean; aiMade: boolean; planItemId: string
 }
 export type PostDraft = Pick<SocialPost, 'title' | 'caption' | 'hashtags' | 'platforms' | 'imageUrl' | 'imageId' | 'ratio' | 'kind' | 'festival' | 'scheduledFor' | 'status'>
+  /** A new post can carry your own finished reel video. It is set once, when the post is first saved (rules keep it fixed after that). */
+  & { videoUrl?: string }
 export interface CalendarEvent { id: string; title: string; date: string; note: string }
 
 export const STATUS: Record<PostStatus, { label: string; cls: string; dot: string }> = {
@@ -50,8 +53,24 @@ const body = (p: PostDraft, uid: string) => ({
 
 export async function savePost(id: string | null, p: PostDraft, uid: string): Promise<string> {
   if (id) { await updateDoc(doc(db(), 'marketingPosts', id), body(p, uid)); return id }
-  const ref = await addDoc(collection(db(), 'marketingPosts'), { ...body(p, uid), createdBy: uid, createdAt: serverTimestamp() })
+  const reel = p.videoUrl ? { mediaType: 'reel', videoUrl: p.videoUrl } : {}
+  const ref = await addDoc(collection(db(), 'marketingPosts'), { ...body(p, uid), ...reel, createdBy: uid, createdAt: serverTimestamp() })
   return ref.id
+}
+/** Uploads your own finished reel (a vertical MP4 or MOV, up to 90 seconds) to Cloudinary for a reel post. */
+export async function uploadReelVideo(file: File): Promise<string> {
+  if (!uploadsConfigured) throw new Error('Uploads (Cloudinary) are not set up yet.')
+  if (!/^video\/(mp4|quicktime)$/.test(file.type)) throw new Error('Choose an MP4 or MOV video.')
+  if (file.size > 95_000_000) throw new Error('This video is larger than 95 MB. Please export a smaller file.')
+  const { cloud, preset } = cloudinarySettings()
+  const form = new FormData()
+  form.append('file', file)
+  form.append('upload_preset', preset)
+  const res = await fetch(`https://api.cloudinary.com/v1_1/${cloud}/video/upload`, { method: 'POST', body: form })
+  const j = (await res.json().catch(() => ({}))) as { secure_url?: string; duration?: number; error?: { message?: string } }
+  if (!res.ok || !j.secure_url) throw new Error(j.error?.message || 'Upload failed. Please try again.')
+  if (j.duration && (j.duration < 3 || j.duration > 90)) throw new Error('Reels must be between 3 and 90 seconds long.')
+  return j.secure_url
 }
 export const deletePost = (id: string) => deleteDoc(doc(db(), 'marketingPosts', id))
 /** Moves a draft to another day, keeping its time of day (calendar drag and drop). */
