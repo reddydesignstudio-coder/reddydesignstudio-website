@@ -9,7 +9,7 @@ import { Glyph, ICON } from '../leads/look'
 import { KINDS, type StudioImage } from '../images/data'
 import { EDITABLE, STATUS, api, deletePost, savePost, type Platform, type PostDraft, type SocialPost } from './data'
 import CostCheck from '../credits/CostCheck'
-import { nextBestTimes, peakOn, whenText } from './bestTimes'
+import { festivalTime, nextBestTimes, whenText } from './bestTimes'
 import { FESTIVALS } from './festivals'
 
 const IG = 'M7 3h10a4 4 0 0 1 4 4v10a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V7a4 4 0 0 1 4-4Zm5 5a4 4 0 1 0 0 8 4 4 0 0 0 0-8Zm5.5-1.5h.01'
@@ -72,10 +72,10 @@ export default function PostEditor({ post, initial, images, onClose, onSaved }: 
   // now, or another time. Then it asks once more before anything is approved.
   const planned = Boolean(post?.planItemId && post.scheduledFor && post.scheduledFor > Date.now() + 5 * 60_000)
   const best = useMemo(() => nextBestTimes(reel ? 'reel' : 'photo', Date.now()), [reel])
-  // A festival greeting goes out at the evening peak on the festival day itself.
+  // A festival greeting goes out at 9 AM on the festival day (the Hyderabad study avoids festival evenings).
   const festDay = useMemo(() => {
-    const f = d.festival ? FESTIVALS.find((x) => x.name === d.festival && peakOn(x.date) > Date.now() + 30 * 60_000) : undefined
-    return f ? { at: peakOn(f.date), label: `${f.name}, Hyderabad evening peak` } : undefined
+    const f = d.festival ? FESTIVALS.find((x) => x.name === d.festival && festivalTime(x.date) > Date.now() + 30 * 60_000) : undefined
+    return f ? { at: festivalTime(f.date), label: `${f.name} morning (festival evenings are quiet online)` } : undefined
   }, [d.festival])
   const recommended = planned ? { at: post!.scheduledFor!, label: 'From your content plan' } : festDay ?? best[0]
   const [choosing, setChoosing] = useState(false)

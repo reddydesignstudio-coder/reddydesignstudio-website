@@ -7,14 +7,14 @@ import { listImages, type StudioImage } from '../images/data'
 import { listIdeas, type Idea } from '../assistant/data'
 import { FESTIVALS, type Festival } from './festivals'
 import PostEditor from './PostEditor'
-import { peakOn } from './bestTimes'
+import { bestOn, festivalTime } from './bestTimes'
 import { EDITABLE, STATUS, dayKey, deleteEvent, listEvents, listPosts, movePost, saveEvent, videoPoster, type CalendarEvent, type PostDraft, type PostStatus, type SocialPost } from './data'
 
 const IG = 'M7 3h10a4 4 0 0 1 4 4v10a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V7a4 4 0 0 1 4-4Zm5 5a4 4 0 1 0 0 8 4 4 0 0 0 0-8Zm5.5-1.5h.01'
 const FB = 'M14 8h3V4h-3a4 4 0 0 0-4 4v3H7v4h3v6h4v-6h3l1-4h-4V8Z'
 const when = (ms: number | null) => (ms ? new Date(ms).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : 'No date yet')
-// A picked day starts at the Hyderabad evening peak (6:30 PM IST), not a fixed morning hour.
-const atPeak = peakOn
+// A picked day starts at that weekday's best time from the Hyderabad study, not a fixed hour.
+const atPeak = bestOn
 const fmtDay = (key: string) => { const [y, m, d] = key.split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' }) }
 
 function useSocial() {
@@ -34,7 +34,7 @@ function useSocial() {
 type Editing = { post: SocialPost | null; initial?: Partial<PostDraft> } | null
 
 function festivalDraft(f: Festival): Partial<PostDraft> {
-  return { title: f.name, festival: f.name, kind: 'festival', scheduledFor: atPeak(f.date) }
+  return { title: f.name, festival: f.name, kind: 'festival', scheduledFor: festivalTime(f.date) }
 }
 
 /* ---------------- Social posts ---------------- */
