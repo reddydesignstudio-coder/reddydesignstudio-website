@@ -24,7 +24,7 @@ import { claudeKey, paidCall } from './assistant.js'
 import { QUALIFY_MODEL } from './assistantCore.js'
 import {
   LANGUAGES, MAX_SCENES, assFor, MAX_VOICE_CHARS, MIN_SCENES, SPEAKERS, STORYBOARD_SCHEMA, STORYBOARD_SYSTEM, VOICE_MODEL,
-  cleanCloudinary, cleanStoryboard, clipRequest, decodePng, ffmpegArgs, isCloudinaryAsset, missingForAssembly, parseTask,
+  cleanCloudinary, cleanStoryboard, clipRequest, isStill, startFrameUrl, decodePng, ffmpegArgs, isCloudinaryAsset, missingForAssembly, parseTask,
   sceneKey, storyboardPrompt, toScenes, videoSettings, voiceCostInr, voiceKey, voiceRequest, voiceText, type Language, type Scene, type Speaker, type VideoSettings,
 } from './reelsCore.js'
 
@@ -453,8 +453,12 @@ export async function assembleReel(uid: string, reelId: unknown, c: { cloud: str
   const overlays = o.overlays.slice(0, scenes.length)
   const useVoice = d.useVoice !== false && Boolean(data.voice?.url) && data.voice?.key === voiceKey(voiceText(scenes), data.language, data.speaker)
   if (d.useVoice === true && !useVoice) throw new HttpsError('failed-precondition', 'The voiceover is out of date. Make it again after changing the lines.')
-  const urls = scenes.map((_, i) => clips[i].url!)
-  if (!urls.every((u) => isCloudinaryAsset(u, c.cloud, 'video'))) throw new HttpsError('failed-precondition', 'A clip is not on this studio’s Cloudinary account.')
+  // A free 'still' scene uses its photo (cropped to 9:16 by Cloudinary) instead of a paid clip.
+  const stills = scenes.map((s) => (isStill(s) ? s.move ?? 'push' : null))
+  if (!scenes.every((s, i) => (stills[i] ? isCloudinaryAsset(s.imageUrl, c.cloud, 'image') : isCloudinaryAsset(clips[i]?.url, c.cloud, 'video')))) {
+    throw new HttpsError('failed-precondition', 'A clip or photo is not on this studio’s Cloudinary account.')
+  }
+  const urls = scenes.map((s, i) => (stills[i] ? startFrameUrl(s.imageUrl) : clips[i].url!))
   const music = data.musicUrl && isCloudinaryAsset(data.musicUrl, c.cloud, 'video') ? String(data.musicUrl) : null
 
   const started = await db().runTransaction(async (tx) => {
@@ -476,7 +480,7 @@ export async function assembleReel(uid: string, reelId: unknown, c: { cloud: str
       await writeFile(p, Buffer.from(await r.arrayBuffer()))
       return p
     }
-    const clipFiles = await Promise.all(urls.map((u, i) => fetchTo(u, `clip${i}.mp4`)))
+    const clipFiles = await Promise.all(urls.map((u, i) => fetchTo(u, stills[i] ? `photo${i}.jpg` : `clip${i}.mp4`)))
     const ovFiles = await Promise.all(scenes.map(async (_, i) => {
       const b = overlays[i]
       if (!b) return null
@@ -495,7 +499,7 @@ export async function assembleReel(uid: string, reelId: unknown, c: { cloud: str
       await writeFile(subs.file, assFor(scenes))
     }
     const ffmpeg = createRequire(import.meta.url)('ffmpeg-static') as string
-    await run(ffmpeg, ffmpegArgs({ clips: clipFiles, overlays: ovFiles, endCard: endFile, voice: voiceFile, music: musicFile, out, preset: process.env.FFMPEG_PRESET || 'medium', subs }),
+    await run(ffmpeg, ffmpegArgs({ clips: clipFiles, stills, overlays: ovFiles, endCard: endFile, voice: voiceFile, music: musicFile, out, preset: process.env.FFMPEG_PRESET || 'medium', subs }),
       { timeout: 420_000, maxBuffer: 10 * 1024 * 1024 })
     const file = new Blob([await readFile(out)], { type: 'video/mp4' })
     const url = await cloudinaryUpload(c, file, 'reel.mp4')

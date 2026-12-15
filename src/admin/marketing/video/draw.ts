@@ -30,13 +30,46 @@ function round(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: 
 }
 const png = (c: HTMLCanvasElement) => c.toDataURL('image/png').split(',')[1]
 
-export interface CaptionLook { logo: boolean }
+export interface CaptionLook {
+  logo: boolean
+  /** The brand frame on the whole reel: logo, name and services at the top; phone and Instagram at the bottom. */
+  frame?: boolean
+  /** Adds a small "AI design concept" note above the phone number. */
+  ai?: boolean
+}
 
-/** One clip's overlay: the small white PRDS mark at the top and the scene's words in a soft band near the bottom. */
+/** Instagram covers about the bottom fifth of a reel with its caption and buttons, so the footer sits above that. */
+const FOOT_Y = H - 360
+
+/** The brand frame: soft dark fades at the top and bottom so the words read over any photo. */
+async function drawFrame(g: CanvasRenderingContext2D, ai: boolean) {
+  const top = g.createLinearGradient(0, 0, 0, 440)
+  top.addColorStop(0, 'rgba(20,19,18,0.82)'); top.addColorStop(0.55, 'rgba(20,19,18,0.5)'); top.addColorStop(1, 'rgba(20,19,18,0)')
+  g.fillStyle = top; g.fillRect(0, 0, W, 440)
+  const bot = g.createLinearGradient(0, FOOT_Y - 200, 0, H)
+  bot.addColorStop(0, 'rgba(20,19,18,0)'); bot.addColorStop(0.35, 'rgba(20,19,18,0.6)'); bot.addColorStop(1, 'rgba(20,19,18,0.85)')
+  g.fillStyle = bot; g.fillRect(0, FOOT_Y - 200, W, H - FOOT_Y + 200)
+  const logo = await loadImg('/logo-light.png')
+  g.drawImage(logo, (W - 150) / 2, 56, 150, 150)
+  g.textAlign = 'center'; g.textBaseline = 'alphabetic'
+  g.shadowColor = 'rgba(0,0,0,0.55)'; g.shadowBlur = 10
+  g.fillStyle = '#F6F3EE'; g.font = '400 46px "Tenor Sans", "Jost Variable", sans-serif'
+  g.fillText('PRASHANTH REDDY DESIGN STUDIO', W / 2, 262)
+  g.fillStyle = '#F0D4B2'; g.font = '600 27px "Jost Variable", sans-serif'
+  g.fillText(BRAND.services.map((x) => x.toUpperCase()).join('  ·  '), W / 2, 314)
+  g.font = '500 36px "Jost Variable", sans-serif'; g.fillStyle = '#FFFFFF'
+  g.textAlign = 'left'; g.fillText(BRAND.phone, 60, FOOT_Y)
+  g.textAlign = 'right'; g.fillText(BRAND.instagram, W - 60, FOOT_Y)
+  if (ai) { g.textAlign = 'left'; g.font = '400 24px "Jost Variable", sans-serif'; g.fillStyle = 'rgba(246,243,238,0.75)'; g.fillText('AI design concept', 60, FOOT_Y - 52) }
+  g.shadowBlur = 0
+}
+
+/** One clip's overlay: the brand frame (or the small white PRDS mark) and the scene's words in a soft band near the bottom. */
 export async function drawCaption(text: string, look: CaptionLook): Promise<HTMLCanvasElement> {
   await fonts()
   const { c, g } = canvas()
-  if (look.logo) {
+  if (look.frame) await drawFrame(g, Boolean(look.ai))
+  else if (look.logo) {
     const logo = await loadImg('/logo-light.png')
     g.shadowColor = 'rgba(0,0,0,0.45)'; g.shadowBlur = 18
     g.drawImage(logo, 64, 96, 120, 120)
@@ -49,7 +82,7 @@ export async function drawCaption(text: string, look: CaptionLook): Promise<HTML
     const lh = 78
     const boxH = lines.length * lh + 56
     const boxW = Math.max(...lines.map((l) => g.measureText(l).width)) + 96
-    const y = H - 420 - boxH
+    const y = (look.frame ? FOOT_Y - 120 : H - 420) - boxH
     g.fillStyle = 'rgba(28,27,25,0.62)'
     round(g, (W - boxW) / 2, y, boxW, boxH, 28)
     g.fillStyle = '#FFFFFF'; g.textAlign = 'center'; g.textBaseline = 'middle'
@@ -91,7 +124,7 @@ export async function drawEndCard(): Promise<HTMLCanvasElement> {
 }
 
 export async function captionPng(text: string, look: CaptionLook): Promise<string | null> {
-  if (!text.trim() && !look.logo) return null
+  if (!text.trim() && !look.logo && !look.frame) return null
   return png(await drawCaption(text, look))
 }
 export const endCardPng = async () => png(await drawEndCard())

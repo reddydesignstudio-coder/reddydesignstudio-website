@@ -466,7 +466,23 @@ test('reels: the team writes the script; clips, voice, video, cost and status ar
   await assertFails(updateDoc(doc(m, 'marketingReels', 'r1'), edit({ title: 'x' })))
   await env.withSecurityRulesDisabled(async (ctx) => { await updateDoc(doc(ctx.firestore(), 'marketingReels', 'r1'), { busy: false, status: 'ready' }) })
   await assertSucceeds(updateDoc(doc(m, 'marketingReels', 'r1'), edit({ title: 'x' })))
+  // Photo reels: a free camera-move scene is just part of the script.
+  await assertSucceeds(updateDoc(doc(m, 'marketingReels', 'r1'), edit({ scenes: [{ visual: 'Drone rise', onScreenText: '', voiceover: '', imageUrl: 'https://res.cloudinary.com/prds/image/upload/v1/a.jpg', motion: 'still', move: 'rise' }] })))
   await assertSucceeds(deleteDoc(doc(m, 'marketingReels', 'r1')))
+})
+
+test('music shelf: the team adds Cloudinary tracks; viewers read; nobody edits', async () => {
+  const m = as('marketing-uid')
+  const track = (o = {}) => ({ title: 'Calm piano', url: 'https://res.cloudinary.com/prds/video/upload/v1/calm.mp3', uid: 'marketing-uid', createdAt: serverTimestamp(), ...o })
+  await assertSucceeds(setDoc(doc(m, 'marketingMusic', 't1'), track()))
+  await assertSucceeds(getDoc(doc(as('viewer-uid'), 'marketingMusic', 't1')))
+  await assertFails(getDoc(doc(as('sales-uid'), 'marketingMusic', 't1')))
+  await assertFails(setDoc(doc(m, 'marketingMusic', 't2'), track({ url: 'https://evil.example.com/a.mp3' })))
+  await assertFails(setDoc(doc(m, 'marketingMusic', 't3'), track({ uid: 'someone-else' })))
+  await assertFails(setDoc(doc(m, 'marketingMusic', 't4'), track({ extra: 1 })))
+  await assertFails(setDoc(doc(as('viewer-uid'), 'marketingMusic', 't5'), track({ uid: 'viewer-uid' })))
+  await assertFails(updateDoc(doc(m, 'marketingMusic', 't1'), { title: 'Renamed' }))
+  await assertSucceeds(deleteDoc(doc(m, 'marketingMusic', 't1')))
 })
 
 test('clip library: server-made only; the team can rename, admins can remove finished clips', async () => {

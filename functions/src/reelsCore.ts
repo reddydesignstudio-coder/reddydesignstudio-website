@@ -45,7 +45,16 @@ export interface Scene {
   voiceover: string
   /** Optional start frame: a saved library photo (Cloudinary). Kling then animates that real photo. */
   imageUrl: string
+  /** 'still' = a free camera move over the photo made by ffmpeg (no Kling clip). Default 'ai'. */
+  motion?: 'ai' | 'still'
+  /** The camera move for a free 'still' scene. */
+  move?: Move
 }
+
+/** Free camera moves over a still photo (ffmpeg zoompan, no AI). */
+export const MOVES = ['push', 'pull', 'left', 'right', 'rise', 'drift'] as const
+export type Move = typeof MOVES[number]
+export const isStill = (s: Pick<Scene, 'motion' | 'imageUrl'>) => s.motion === 'still' && Boolean(s.imageUrl)
 
 /** Longest shot description (Kling accepts up to 2,500 characters; the prompt builder stays well under). */
 export const VISUAL_MAX = 900
@@ -176,9 +185,11 @@ export function voiceKey(text: string, language: string, speaker: string): strin
 }
 
 export function toScenes(v: unknown): Scene[] {
-  return (Array.isArray(v) ? v : []).slice(0, MAX_SCENES).map((s: Partial<Scene>) => ({
-    visual: clip(s?.visual, VISUAL_MAX), onScreenText: clip(s?.onScreenText, 60), voiceover: clip(s?.voiceover, 300), imageUrl: clip(s?.imageUrl, 500),
-  }))
+  return (Array.isArray(v) ? v : []).slice(0, MAX_SCENES).map((s: Partial<Scene>) => {
+    const out: Scene = { visual: clip(s?.visual, VISUAL_MAX), onScreenText: clip(s?.onScreenText, 60), voiceover: clip(s?.voiceover, 300), imageUrl: clip(s?.imageUrl, 500) }
+    if (s?.motion === 'still') { out.motion = 'still'; out.move = MOVES.includes(s.move as Move) ? (s.move as Move) : 'push' }
+    return out
+  })
 }
 
 /** What is still missing before the reel can be put together. Empty list = ready. */
@@ -186,6 +197,7 @@ export function missingForAssembly(r: Pick<Reel, 'scenes' | 'clips'>): string[] 
   const out: string[] = []
   if (r.scenes.length < MIN_SCENES) out.push(`at least ${MIN_SCENES} scenes`)
   r.scenes.forEach((s, i) => {
+    if (s.motion === 'still') { if (!s.imageUrl) out.push(`a photo for scene ${i + 1}`); return }
     const c = r.clips?.[i]
     if (!c || c.status !== 'done' || !c.url) out.push(`the clip for scene ${i + 1}`)
     else if (c.key !== sceneKey(s)) out.push(`a new clip for scene ${i + 1} (its shot was changed)`)
@@ -220,7 +232,9 @@ export function decodePng(v: unknown, maxBytes = 3_000_000): Buffer | null {
 // ---------- ffmpeg ----------
 
 export interface AssemblyPlan {
+  /** Video clips, or (where `stills[i]` is set) a 9:16 photo that gets a free camera move. */
   clips: string[]
+  stills?: (Move | null)[]
   /** One per clip; null = no caption on that clip. */
   overlays: (string | null)[]
   endCard: string
@@ -238,7 +252,10 @@ export const totalSeconds = (clips: number) => clips * CLIP_SECONDS + END_CARD_S
 export function ffmpegArgs(p: AssemblyPlan): string[] {
   const args: string[] = ['-y', '-hide_banner', '-loglevel', 'error']
   const n = p.clips.length
-  for (const c of p.clips) args.push('-i', c)
+  p.clips.forEach((c, i) => {
+    if (p.stills?.[i]) args.push('-loop', '1', '-framerate', '30', '-t', String(CLIP_SECONDS), '-i', c)
+    else args.push('-i', c)
+  })
   const ovIndex: (number | null)[] = []
   let next = n
   for (const o of p.overlays) {
@@ -255,7 +272,9 @@ export function ffmpegArgs(p: AssemblyPlan): string[] {
   const f: string[] = []
   const fit = `scale=${W}:${H}:force_original_aspect_ratio=increase,crop=${W}:${H},fps=30,setsar=1,format=yuv420p`
   for (let i = 0; i < n; i++) {
-    f.push(`[${i}:v]${fit},trim=duration=${CLIP_SECONDS},setpts=PTS-STARTPTS,tpad=stop_mode=clone:stop_duration=${CLIP_SECONDS},trim=duration=${CLIP_SECONDS}[c${i}]`)
+    const mv = p.stills?.[i]
+    if (mv) f.push(`[${i}:v]${stillMove(mv)},trim=duration=${CLIP_SECONDS},setpts=PTS-STARTPTS[c${i}]`)
+    else f.push(`[${i}:v]${fit},trim=duration=${CLIP_SECONDS},setpts=PTS-STARTPTS,tpad=stop_mode=clone:stop_duration=${CLIP_SECONDS},trim=duration=${CLIP_SECONDS}[c${i}]`)
     const ov = ovIndex[i]
     if (ov !== null && ov !== undefined) f.push(`[${ov}:v]scale=${W}:${H}[o${i}];[c${i}][o${i}]overlay=0:0:format=auto,format=yuv420p[v${i}]`)
     else f.push(`[c${i}]null[v${i}]`)
@@ -284,6 +303,23 @@ export function ffmpegArgs(p: AssemblyPlan): string[] {
     '-c:v', 'libx264', '-preset', p.preset ?? 'medium', '-crf', '21', '-profile:v', 'high', '-pix_fmt', 'yuv420p', '-r', '30',
     '-c:a', 'aac', '-b:a', '160k', '-ar', '48000', '-t', String(total), '-movflags', '+faststart', p.out)
   return args
+}
+
+/** A slow camera move over a still photo: drawn at twice the size first so the motion is smooth, then 1080 × 1920. */
+export function stillMove(m: Move): string {
+  const F = CLIP_SECONDS * 30
+  const t = `on/${F}`
+  const cx = 'iw/2-(iw/zoom/2)', cy = 'ih/2-(ih/zoom/2)'
+  const pick: Record<Move, [string, string, string]> = {
+    push: [`1+0.16*${t}`, cx, cy],
+    pull: [`1.16-0.16*${t}`, cx, cy],
+    left: ['1.18', `(iw-iw/zoom)*(1-${t})`, cy],
+    right: ['1.18', `(iw-iw/zoom)*${t}`, cy],
+    rise: [`1.12+0.05*${t}`, cx, `(ih-ih/zoom)*(1-${t})`],
+    drift: [`1.05+0.12*${t}`, `(iw-iw/zoom)*(0.3+0.4*${t})`, `(ih-ih/zoom)*(0.6-0.25*${t})`],
+  }
+  const [z, x, y] = pick[m]
+  return `scale=${W * 2}:${H * 2}:force_original_aspect_ratio=increase,crop=${W * 2}:${H * 2},zoompan=z='${z}':x='${x}':y='${y}':d=1:s=${W}x${H}:fps=30,setsar=1,format=yuv420p`
 }
 
 // ---------- Captions drawn by ffmpeg (automatic reels) ----------

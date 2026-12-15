@@ -422,6 +422,18 @@ service cloud.firestore {
             'hashtags', 'musicUrl', 'updatedBy', 'updatedAt']);
       allow delete: if hasRole(['super_admin', 'admin', 'marketing']) && resource.data.get('busy', false) != true;
     }
+    // Music shelf: royalty-free tracks the team uploads once (Cloudinary) and picks for any reel.
+    match /marketingMusic/{id} {
+      allow read: if hasRole(['super_admin', 'admin', 'marketing', 'viewer']);
+      allow create: if hasRole(['super_admin', 'admin', 'marketing'])
+        && request.resource.data.keys().hasOnly(['title', 'url', 'uid', 'createdAt'])
+        && request.resource.data.title is string && request.resource.data.title.size() > 0 && request.resource.data.title.size() <= 80
+        && request.resource.data.url is string && request.resource.data.url.size() < 500
+        && request.resource.data.url.matches('^https://res[.]cloudinary[.]com/[A-Za-z0-9_-]+/video/upload/.+')
+        && request.resource.data.uid == request.auth.uid && request.resource.data.createdAt == request.time;
+      allow update: if false;
+      allow delete: if hasRole(['super_admin', 'admin', 'marketing']);
+    }
     // Credit alerts: balances and sent alerts are written only by Cloud Functions; admins see them.
     // Each admin may register their own browser for push notifications (the token is only readable by the server).
     match /marketingCredits/{id} {
