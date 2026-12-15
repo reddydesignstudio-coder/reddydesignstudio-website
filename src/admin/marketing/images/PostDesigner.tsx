@@ -11,7 +11,8 @@ import { uploadImage, uploadsConfigured } from '../../../lib/images'
 import { Glyph, ICON } from '../leads/look'
 import { BRAND, KINDS, TAGLINE, addToLibrary, type Kind, type StudioImage } from './data'
 
-export interface DesignSource { url: string; kind: Kind; idea: string; fromId?: string }
+/** headline/body pre-fill the words (the Festival studio passes the greeting and wishes). */
+export interface DesignSource { url: string; kind: Kind; idea: string; fromId?: string; headline?: string; body?: string }
 type Shape = '4:5' | '1:1' | '9:16'
 type Theme = 'match' | 'dark' | 'light' | 'white'
 type Greet = 'script' | 'classic'
@@ -191,12 +192,13 @@ export async function drawPost(photoUrl: string, d: Design): Promise<HTMLCanvasE
   // Photo, cropped to fill its frame. Festival posters ("blend") run the photo edge to edge and fade its
   // edges into the poster background, so the whole poster reads as one image.
   if (d.script) {
-    const fw = W, fh = Math.max(200, photoBottom - top + 20)
-    const s = Math.max(fw / photo.naturalWidth, fh / photo.naturalHeight)
-    const sw = fw / s, sh = fh / s
+    // The whole image is shown (nothing cropped), centred; the poster colour fills around it.
+    const boxH = Math.max(200, photoBottom - top + 20)
+    const s = Math.min(W / photo.naturalWidth, boxH / photo.naturalHeight)
+    const fw = Math.round(photo.naturalWidth * s), fh = Math.round(photo.naturalHeight * s)
     const m = document.createElement('canvas'); m.width = fw; m.height = fh
     const mg = m.getContext('2d')!
-    mg.drawImage(photo, (photo.naturalWidth - sw) / 2, (photo.naturalHeight - sh) / 2, sw, sh, 0, 0, fw, fh)
+    mg.drawImage(photo, 0, 0, fw, fh)
     mg.globalCompositeOperation = 'destination-in'
     const v = mg.createLinearGradient(0, 0, 0, fh)
     v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(Math.min(0.4, 110 / fh), 'rgba(0,0,0,1)')
@@ -205,7 +207,7 @@ export async function drawPost(photoUrl: string, d: Design): Promise<HTMLCanvasE
     const h = mg.createLinearGradient(0, 0, fw, 0)
     h.addColorStop(0, 'rgba(0,0,0,0)'); h.addColorStop(0.1, 'rgba(0,0,0,1)'); h.addColorStop(0.9, 'rgba(0,0,0,1)'); h.addColorStop(1, 'rgba(0,0,0,0)')
     mg.fillStyle = h; mg.fillRect(0, 0, fw, fh)
-    g.drawImage(m, 0, top - 10)
+    g.drawImage(m, Math.round((W - fw) / 2), top - 10 + Math.round((boxH - fh) / 2))
   } else {
     const fw = W - 2 * P, fh = Math.max(200, photoBottom - top)
     const s = Math.max(fw / photo.naturalWidth, fh / photo.naturalHeight)
@@ -242,7 +244,11 @@ export default function PostDesigner({ source, library, onSaved }: { source: Des
     setKind(k)
     setD((v) => (k === 'festival' && !['white', 'match'].includes(v.theme) ? { ...v, theme: 'match' } : k !== 'festival' && ['white', 'match'].includes(v.theme) ? { ...v, theme: 'dark' } : v))
   }
-  useEffect(() => { if (source) { setPhoto(source); pickKind(source.kind) } }, [source])
+  useEffect(() => {
+    if (!source) return
+    setPhoto(source); pickKind(source.kind)
+    if (source.headline || source.body) setD((v) => ({ ...v, headline: source.headline ?? v.headline, body: source.body ?? v.body }))
+  }, [source])
   useEffect(() => {
     if (!photo) { setPreview(null); return }
     let live = true
