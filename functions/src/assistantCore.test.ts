@@ -63,7 +63,7 @@ test('campaign drafts from the assistant are valid but cannot reach Meta without
   assert.equal(spec.areas.length, 1); assert.equal(spec.areas[0].name, 'Jubilee Hills · Banjara Hills')
   assert.equal(spec.endAt - spec.startAt, 30 * day); assert.equal(spec.creatives[0].cta, 'GET_QUOTE')
   const { problems } = validateSpec(spec, now)
-  assert.deepEqual(problems, ['Ad 1 needs an image uploaded to Meta.', 'Choose the lead form people fill in.'])
+  assert.deepEqual(problems, ['Ad 1 needs an image or video uploaded to Meta.', 'Choose the lead form people fill in.'])
   assert.equal(specFromAssistant({ name: 'x', budgetInr: 500, days: 7, ads: [] }, now).areas[0].name, AREAS[0].name)
 })
 

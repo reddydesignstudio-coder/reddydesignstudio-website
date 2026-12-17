@@ -20,7 +20,7 @@ import { leadCode } from './leadsCore.js'
 import { jobOn, recordRun } from './jobs.js'
 import {
   GRAPH_VERSION, LIVE_STATUSES, adPayload, adSetPayload, campaignPayload, canActivate, creativePayload, fromMinor, guardAction,
-  leadFormPayload, leadFromMeta, parseInsights, validateSpec, type CampaignSpec, type MetaIds, type MetaLead,
+  isCloudinaryVideo, leadFormPayload, leadFromMeta, parseInsights, validateSpec, type CampaignSpec, type MetaIds, type MetaLead,
 } from './metaCore.js'
 
 const TOKEN = defineSecret('META_SYSTEM_USER_TOKEN')
@@ -315,6 +315,7 @@ export const marketingMetaPush = onCall({ secrets, timeoutSeconds: 120 }, async 
     for (const old of meta.ads ?? []) await graph('POST', old.adId, { status: 'DELETED' }).catch(() => undefined)
     const ads: { adId: string; creativeId: string }[] = []
     for (const c of spec.creatives) {
+      if (c.videoId && !(await videoReady(c.videoId, 30_000)).ready) throw new MetaError(`Meta is still processing the video for "${c.name}". Try again in a few minutes.`)
       const creativeId = (await graph<{ id: string }>('POST', `${ids.adAccountId}/adcreatives`, creativePayload(c, spec, ids))).id
       const adId = (await graph<{ id: string }>('POST', `${ids.adAccountId}/ads`, adPayload(`${spec.name} · ${c.name}`, adSetId, creativeId))).id
       ads.push({ adId, creativeId })
@@ -407,6 +408,36 @@ export const marketingMetaUploadImage = onCall({ secrets }, async (request) => {
   } catch (e) { fail(e) }
 })
 
+/** Waits (up to about 90 seconds) until Meta has finished processing a video, then returns its best cover picture. */
+async function videoReady(videoId: string, waitMs = 90_000): Promise<{ ready: boolean; status: string; thumbnailUrl: string }> {
+  const until = Date.now() + waitMs
+  for (;;) {
+    const v = await graph<{ status?: { video_status?: string }; thumbnails?: { data?: { uri: string; is_preferred?: boolean }[] } }>(
+      'GET', videoId, { fields: 'status,thumbnails{uri,is_preferred}' })
+    const status = v.status?.video_status ?? 'unknown'
+    const thumbs = v.thumbnails?.data ?? []
+    const thumbnailUrl = (thumbs.find((t) => t.is_preferred) ?? thumbs[0])?.uri ?? ''
+    if (status === 'error') throw new MetaError('Meta could not process this video. Check it is an MP4 under 4 GB and try again.')
+    if (status === 'ready' || Date.now() > until) return { ready: status === 'ready', status, thumbnailUrl }
+    await new Promise((r) => setTimeout(r, 5000))
+  }
+}
+
+/** Sends a reel from the Cloudinary library to the Meta ad account (Meta downloads it itself). Free. */
+export const marketingMetaUploadVideo = onCall({ secrets, timeoutSeconds: 180 }, async (request) => {
+  const { uid } = await requireRole(request, TEAM)
+  const url = String((request.data as { url?: string })?.url ?? '').trim()
+  if (!isCloudinaryVideo(url)) throw new HttpsError('invalid-argument', 'Paste a Cloudinary video link ending in .mp4 (from the reel studio or the media library).')
+  try {
+    const ids = await loadIds()
+    const name = decodeURIComponent(url.split('/').pop() ?? 'reel.mp4').replace(/[^\w.-]/g, '_').slice(0, 80)
+    const { id } = await graph<{ id: string }>('POST', `${ids.adAccountId}/advideos`, { file_url: url, name })
+    const v = await videoReady(id)
+    await audit('meta.video.uploaded', { id, url, ready: v.ready }, uid)
+    return { videoId: id, ready: v.ready, thumbnailUrl: v.thumbnailUrl }
+  } catch (e) { fail(e) }
+})
+
 export const marketingMetaLeadForms = onCall({ secrets }, async (request) => {
   const { uid, role } = await requireRole(request, TEAM)
   const create = Boolean((request.data as { create?: boolean })?.create)
@@ -435,7 +466,7 @@ export const marketingMetaPreview = onCall({ secrets }, async (request) => {
     const ids = await loadIds()
     const spec = d.id ? (await campaignDoc(d.id)).data.spec : validateSpec(d.spec).spec
     const c = spec.creatives[Math.max(0, Math.min(spec.creatives.length - 1, Number(d.index) || 0))]
-    if (!c?.imageHash) throw new HttpsError('failed-precondition', 'Upload the image first.')
+    if (!c?.imageHash && !c?.videoId) throw new HttpsError('failed-precondition', 'Upload the image or video first.')
     const creative = creativePayload(c, { ...spec, leadFormId: spec.leadFormId || '0' }, ids)
     const r = await graph<{ data: { body: string }[] }>('GET', `${ids.adAccountId}/generatepreviews`, { creative: { object_story_spec: creative.object_story_spec }, ad_format: format })
     const src = /src="([^"]+)"/.exec(r.data[0]?.body ?? '')?.[1]?.replace(/&amp;/g, '&') ?? ''

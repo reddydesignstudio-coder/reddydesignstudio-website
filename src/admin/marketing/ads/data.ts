@@ -8,7 +8,10 @@ export type Cta = 'GET_QUOTE' | 'SIGN_UP' | 'LEARN_MORE' | 'CONTACT_US' | 'APPLY
 export const CTA_LABEL: Record<Cta, string> = { GET_QUOTE: 'Get quote', SIGN_UP: 'Sign up', LEARN_MORE: 'Learn more', CONTACT_US: 'Contact us', APPLY_NOW: 'Apply now' }
 
 export interface Area { name: string; latitude: number; longitude: number; radiusKm: number }
-export interface Creative { name: string; imageHash: string; imageUrl: string; primaryText: string; headline: string; description: string; cta: Cta }
+export interface Creative { name: string; imageHash: string; imageUrl: string; videoId?: string; videoUrl?: string; primaryText: string; headline: string; description: string; cta: Cta }
+export type Destination = 'form' | 'whatsapp'
+export const WA_DEFAULT_GREETING = 'Hi! Thanks for contacting Prashanth Reddy Design Studio. Tell us your plot size and area, and our architect will reply soon.'
+export const WA_DEFAULT_PREFILL = "Hi, I'd like to discuss my house plan"
 export interface Spec {
   name: string
   areas: Area[]
@@ -20,10 +23,14 @@ export interface Spec {
   startAt: number
   endAt: number
   creatives: Creative[]
+  /** Older drafts have no destination: they are form campaigns. */
+  destination?: Destination
   leadFormId: string
   leadFormName: string
+  waGreeting?: string
+  waPrefill?: string
 }
-export interface Stats { spendInr: number; impressions: number; reach: number; clicks: number; leads: number; costPerLeadInr: number | null }
+export interface Stats { spendInr: number; impressions: number; reach: number; clicks: number; leads: number; chats?: number; costPerLeadInr: number | null }
 export type State = 'DRAFT' | 'READY' | 'ACTIVE' | 'PAUSED' | 'ARCHIVED'
 
 export interface Campaign {
@@ -92,6 +99,7 @@ export const api = {
   archive: (id: string) => callServer('marketingMetaArchive', { id }),
   duplicate: (id: string) => callServer<{ id: string }, { id: string }>('marketingMetaDuplicate', { id }),
   upload: (fileName: string, base64: string) => callServer<{ fileName: string; base64: string }, { hash: string; url: string }>('marketingMetaUploadImage', { fileName, base64 }),
+  uploadVideo: (url: string) => callServer<{ url: string }, { videoId: string; ready: boolean; thumbnailUrl: string }>('marketingMetaUploadVideo', { url }),
   forms: (create = false) => callServer<{ create: boolean }, { forms: LeadForm[] }>('marketingMetaLeadForms', { create }),
   preview: (args: { id?: string; spec?: Spec; index: number; format: string }) => callServer<typeof args, { src: string }>('marketingMetaPreview', args),
   leadsNow: () => callServer<void, { added: number; forms: number }>('marketingMetaLeadsNow'),

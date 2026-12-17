@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { adSetPayload, campaignPayload, canActivate, committedInr, creativePayload, guardAction, leadFromMeta, parseInsights, toMinor, validateSpec } from './metaCore.js'
+import { adSetPayload, campaignPayload, canActivate, committedInr, creativePayload, guardAction, isCloudinaryVideo, leadFromMeta, parseInsights, toMinor, validateSpec } from './metaCore.js'
 
 const now = Date.UTC(2026, 11, 6, 6)
 const good = {
@@ -54,7 +54,7 @@ test('creative links the lead form and Instagram account', () => {
   const { spec } = validateSpec(good, now)
   const c = creativePayload(spec.creatives[0], spec, ids)
   assert.equal(c.object_story_spec.instagram_user_id, '333')
-  assert.equal(c.object_story_spec.link_data.call_to_action.value.lead_gen_form_id, '1234567890')
+  assert.equal(c.object_story_spec.link_data!.call_to_action.value.lead_gen_form_id, '1234567890')
   const fbOnly = creativePayload(spec.creatives[0], { ...spec, instagram: false }, ids)
   assert.equal('instagram_user_id' in fbOnly.object_story_spec, false)
 })
@@ -93,4 +93,48 @@ test('a Meta lead becomes a CRM lead with the right source', () => {
   assert.equal(l.budget, '₹1 – 2 crore')
   assert.match(l.message, /favourite style: Contemporary/)
   assert.equal(leadFromMeta({ id: 'L2', platform: 'fb' }).source, 'facebook')
+})
+
+test('a WhatsApp campaign needs no lead form and opens a chat with the pre-filled message', () => {
+  const { spec, problems } = validateSpec({ ...good, destination: 'whatsapp', leadFormId: '' }, now)
+  assert.deepEqual(problems, [])
+  assert.equal(campaignPayload(spec).objective, 'OUTCOME_ENGAGEMENT')
+  const a = adSetPayload(spec, 'c1', ids)
+  assert.equal(a.destination_type, 'WHATSAPP')
+  assert.equal(a.optimization_goal, 'CONVERSATIONS')
+  assert.equal(a.billing_event, 'IMPRESSIONS')
+  const c = creativePayload(spec.creatives[0], spec, ids).object_story_spec.link_data!
+  assert.deepEqual(c.call_to_action, { type: 'WHATSAPP_MESSAGE', value: { app_destination: 'WHATSAPP' } })
+  const w = JSON.parse(c.page_welcome_message!)
+  assert.equal(w.text_format.customer_action_type, 'autofill_message')
+  assert.equal(w.text_format.message.autofill_message.content, "Hi, I'd like to discuss my house plan")
+})
+
+test('a video ad uses video_data with a cover picture', () => {
+  const v = { ...good.creatives[0], imageHash: '', imageUrl: 'https://scontent.example/cover.jpg', videoId: '1234567890123', videoUrl: 'https://res.cloudinary.com/vsptbzu1/video/upload/v1/reel.mp4' }
+  const { spec, problems } = validateSpec({ ...good, destination: 'whatsapp', creatives: [v] }, now)
+  assert.deepEqual(problems, [])
+  const c = creativePayload(spec.creatives[0], spec, ids).object_story_spec
+  assert.equal(c.link_data, undefined)
+  assert.equal(c.video_data!.video_id, '1234567890123')
+  assert.equal(c.video_data!.image_url, 'https://scontent.example/cover.jpg')
+  assert.equal(c.video_data!.call_to_action.type, 'WHATSAPP_MESSAGE')
+  const noCover = validateSpec({ ...good, creatives: [{ ...v, imageUrl: '' }] }, now).problems
+  assert.ok(noCover.some((p) => /cover picture/.test(p)))
+})
+
+test('form campaigns keep the lead form and only Cloudinary videos are accepted', () => {
+  const { spec } = validateSpec(good, now)
+  assert.equal(spec.destination, 'form')
+  assert.equal(adSetPayload(spec, 'c1', ids).destination_type, 'ON_AD')
+  assert.ok(isCloudinaryVideo('https://res.cloudinary.com/vsptbzu1/video/upload/v17/abc.mp4'))
+  assert.ok(!isCloudinaryVideo('https://evil.example/video/upload/abc.mp4'))
+  assert.ok(!isCloudinaryVideo('https://res.cloudinary.com/vsptbzu1/image/upload/abc.jpg'))
+})
+
+test('WhatsApp chats started count as leads', () => {
+  const s = parseInsights({ spend: '300', actions: [{ action_type: 'onsite_conversion.messaging_conversation_started_7d', value: '6' }] })
+  assert.equal(s.chats, 6)
+  assert.equal(s.leads, 6)
+  assert.equal(s.costPerLeadInr, 50)
 })
