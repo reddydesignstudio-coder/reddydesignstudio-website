@@ -454,6 +454,13 @@ export const marketingMetaTargeting = onCall({ secrets }, async (request) => {
       const targeting = { age_min: spec.ageMin, age_max: spec.ageMax, ...targetingPart(spec), publisher_platforms: platforms }
       const r = await graph<{ data: { users_lower_bound?: number; users_upper_bound?: number } | { users_lower_bound?: number; users_upper_bound?: number }[] }>(
         'GET', `${ids.adAccountId}/reachestimate`, { targeting_spec: JSON.stringify(targeting) })
+        .catch((e: Error) => {
+          // Meta answers retired interests with a long list of ids; name them instead.
+          const gone = [...String(e.message).matchAll(/deprecated_interest_id"?:"?(\d+)/g)].map((m) => m[1])
+          const names = spec.targets.filter((t) => gone.includes(t.id)).map((t) => t.name)
+          if (names.length) throw new HttpsError('failed-precondition', `Meta no longer offers these interests: ${names.join(', ')}. Remove them and ask again.`)
+          throw e
+        })
       const e = Array.isArray(r.data) ? r.data[0] : r.data
       return { lower: e?.users_lower_bound ?? null, upper: e?.users_upper_bound ?? null }
     }
@@ -471,6 +478,12 @@ export const marketingMetaTargeting = onCall({ secrets }, async (request) => {
       if (q.length < 2) return { options: [] }
       const r = await graph<{ data: Hit[] }>('GET', 'search', { type: kind === 'locales' ? 'adlocale' : 'adinterest', q, limit: 25 })
       hits = r.data
+      if (kind === 'interests' && hits.length) {
+        // Meta still lists many interests it has retired; drop any it would refuse in an ad set.
+        const v = await graph<{ data: { id?: string | number; valid?: boolean }[] }>('GET', 'search', { type: 'adinterestvalid', interest_fbid_list: JSON.stringify(hits.map((h) => String(h.id))) })
+        const ok = new Set(v.data.filter((x) => x.valid !== false).map((x) => String(x.id)))
+        hits = hits.filter((h) => ok.has(String(h.id)))
+      }
     }
     return {
       options: hits.slice(0, 25).map((h) => ({
