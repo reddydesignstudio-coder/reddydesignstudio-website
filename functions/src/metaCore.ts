@@ -8,6 +8,13 @@ export const GRAPH_VERSION = 'v27.0'
 export const CTAS = ['GET_QUOTE', 'SIGN_UP', 'LEARN_MORE', 'CONTACT_US', 'APPLY_NOW'] as const
 export type Cta = (typeof CTAS)[number]
 
+/** Where a tap on the ad takes people: Meta's Instant Form, or a WhatsApp chat with the studio's number linked to the Page. */
+export const DESTINATIONS = ['form', 'whatsapp'] as const
+export type Destination = (typeof DESTINATIONS)[number]
+
+export const WA_DEFAULT_GREETING = 'Hi! Thanks for contacting Prashanth Reddy Design Studio. Tell us your plot size and area, and our architect will reply soon.'
+export const WA_DEFAULT_PREFILL = "Hi, I'd like to discuss my house plan"
+
 export interface AreaSpec {
   name: string
   latitude: number
@@ -19,6 +26,9 @@ export interface CreativeSpec {
   name: string
   imageHash: string
   imageUrl: string
+  /** A video already uploaded to the ad account (from a Cloudinary reel link). The image is then its cover. */
+  videoId: string
+  videoUrl: string
   primaryText: string
   headline: string
   description: string
@@ -37,8 +47,12 @@ export interface CampaignSpec {
   startAt: number
   endAt: number
   creatives: CreativeSpec[]
+  destination: Destination
   leadFormId: string
   leadFormName: string
+  /** WhatsApp only: the studio's greeting, and the message typed into the person's chat box for them. */
+  waGreeting: string
+  waPrefill: string
 }
 
 export interface MetaIds {
@@ -64,6 +78,8 @@ export function validateSpec(input: unknown, now = Date.now()): { spec: Campaign
       name: str(x.name, 80) || `Creative ${i + 1}`,
       imageHash: str(x.imageHash, 100),
       imageUrl: str(x.imageUrl, 1000),
+      videoId: /^\d{5,25}$/.test(str(x.videoId, 30)) ? str(x.videoId, 30) : '',
+      videoUrl: str(x.videoUrl, 1000),
       primaryText: str(x.primaryText, 2200),
       headline: str(x.headline, 255),
       description: str(x.description, 255),
@@ -81,8 +97,11 @@ export function validateSpec(input: unknown, now = Date.now()): { spec: Campaign
     startAt: Math.round(num(d.startAt)),
     endAt: Math.round(num(d.endAt)),
     creatives,
+    destination: d.destination === 'whatsapp' ? 'whatsapp' : 'form',
     leadFormId: str(d.leadFormId, 40),
     leadFormName: str(d.leadFormName, 200),
+    waGreeting: str(d.waGreeting, 300) || WA_DEFAULT_GREETING,
+    waPrefill: str(d.waPrefill, 200) || WA_DEFAULT_PREFILL,
   }
   if (!spec.name) problems.push('Give the campaign a name.')
   if (!areas.length) problems.push('Choose at least one area to show the ads in.')
@@ -103,11 +122,11 @@ export function validateSpec(input: unknown, now = Date.now()): { spec: Campaign
   if (!creatives.length) problems.push('Add at least one ad (image and text).')
   creatives.forEach((c, i) => {
     const n = `Ad ${i + 1}`
-    if (!c.imageHash) problems.push(`${n} needs an image uploaded to Meta.`)
+    if (c.videoId ? !c.imageHash && !/^https:\/\//.test(c.imageUrl) : !c.imageHash) problems.push(c.videoId ? `${n} needs a cover picture for its video.` : `${n} needs an image or video uploaded to Meta.`)
     if (!c.primaryText) problems.push(`${n} needs its main text.`)
     if (!c.headline) problems.push(`${n} needs a headline.`)
   })
-  if (!/^\d{5,25}$/.test(spec.leadFormId)) problems.push('Choose the lead form people fill in.')
+  if (spec.destination === 'form' && !/^\d{5,25}$/.test(spec.leadFormId)) problems.push('Choose the lead form people fill in.')
   return { spec, problems }
 }
 
@@ -115,11 +134,11 @@ export function validateSpec(input: unknown, now = Date.now()): { spec: Campaign
 export const toMinor = (inr: number) => String(Math.round(inr * 100))
 export const fromMinor = (v: unknown) => (Number(v) || 0) / 100
 
-/** Campaign: Leads objective, always created paused. */
+/** Campaign: Leads objective for forms, Engagement (conversations) for WhatsApp chats. Always created paused. */
 export function campaignPayload(spec: CampaignSpec) {
   return {
     name: spec.name,
-    objective: 'OUTCOME_LEADS',
+    objective: spec.destination === 'whatsapp' ? 'OUTCOME_ENGAGEMENT' : 'OUTCOME_LEADS',
     buying_type: 'AUCTION',
     special_ad_categories: [],
     is_adset_budget_sharing_enabled: false,
@@ -137,9 +156,10 @@ export function adSetPayload(spec: CampaignSpec, campaignId: string, ids: MetaId
     start_time: new Date(spec.startAt).toISOString(),
     end_time: new Date(spec.endAt).toISOString(),
     billing_event: 'IMPRESSIONS',
-    optimization_goal: 'LEAD_GENERATION',
+    optimization_goal: spec.destination === 'whatsapp' ? 'CONVERSATIONS' : 'LEAD_GENERATION',
     bid_strategy: 'LOWEST_COST_WITHOUT_CAP',
-    destination_type: 'ON_AD',
+    // WhatsApp ads open a chat with the number linked to the Facebook Page.
+    destination_type: spec.destination === 'whatsapp' ? 'WHATSAPP' : 'ON_AD',
     promoted_object: { page_id: ids.pageId },
     targeting: {
       age_min: spec.ageMin,
@@ -156,23 +176,76 @@ export function adSetPayload(spec: CampaignSpec, campaignId: string, ids: MetaId
   }
 }
 
-/** Ad creative: image, text and the lead form behind the button. */
-export function creativePayload(c: CreativeSpec, spec: CampaignSpec, ids: MetaIds) {
+/** The WhatsApp greeting and the pre-filled first message (Meta's "welcome message" format, sent as a JSON string). */
+export function welcomeMessage(spec: CampaignSpec): string {
+  return JSON.stringify({
+    type: 'VISUAL_EDITOR',
+    version: 2,
+    landing_screen_type: 'welcome_message',
+    media_type: 'text',
+    text_format: {
+      customer_action_type: 'autofill_message',
+      message: { text: spec.waGreeting, autofill_message: { content: spec.waPrefill } },
+    },
+  })
+}
+
+interface CallToAction { type: string; value: Record<string, string> }
+export type CreativePayload = {
+  name: string
+  object_story_spec: {
+    page_id: string
+    instagram_user_id?: string
+    link_data?: { message: string; name: string; description?: string; image_hash: string; link: string; call_to_action: CallToAction; page_welcome_message?: string }
+    video_data?: { video_id: string; message: string; title: string; link_description?: string; image_hash?: string; image_url?: string; call_to_action: CallToAction; page_welcome_message?: string }
+  }
+}
+
+/** Ad creative: image or video, text, and what the button opens (the lead form or a WhatsApp chat). */
+export function creativePayload(c: CreativeSpec, spec: CampaignSpec, ids: MetaIds): CreativePayload {
+  const wa = spec.destination === 'whatsapp'
+  const cta: CallToAction = wa
+    ? { type: 'WHATSAPP_MESSAGE', value: { app_destination: 'WHATSAPP' } }
+    : { type: c.cta, value: { lead_gen_form_id: spec.leadFormId } }
+  const welcome = wa ? welcomeMessage(spec) : undefined
+  const base = { page_id: ids.pageId, ...(spec.instagram && ids.instagramUserId ? { instagram_user_id: ids.instagramUserId } : {}) }
+  if (c.videoId) {
+    return {
+      name: `${spec.name} · ${c.name}`,
+      object_story_spec: {
+        ...base,
+        video_data: {
+          video_id: c.videoId,
+          message: c.primaryText,
+          title: c.headline,
+          link_description: c.description || undefined,
+          ...(c.imageHash ? { image_hash: c.imageHash } : { image_url: c.imageUrl }),
+          call_to_action: cta,
+          page_welcome_message: welcome,
+        },
+      },
+    }
+  }
   return {
     name: `${spec.name} · ${c.name}`,
     object_story_spec: {
-      page_id: ids.pageId,
-      ...(spec.instagram && ids.instagramUserId ? { instagram_user_id: ids.instagramUserId } : {}),
+      ...base,
       link_data: {
         message: c.primaryText,
         name: c.headline,
         description: c.description || undefined,
         image_hash: c.imageHash,
-        link: 'https://fb.me/',
-        call_to_action: { type: c.cta, value: { lead_gen_form_id: spec.leadFormId } },
+        link: wa ? 'https://api.whatsapp.com/send' : 'https://fb.me/',
+        call_to_action: cta,
+        page_welcome_message: welcome,
       },
     },
   }
+}
+
+/** Only Cloudinary video links are sent to Meta to fetch (the site's own media library). */
+export function isCloudinaryVideo(url: string): boolean {
+  return /^https:\/\/res\.cloudinary\.com\/[\w-]+\/video\/upload\/[^\s?#]+\.(mp4|mov)$/i.test(url)
 }
 
 export const adPayload = (name: string, adSetId: string, creativeId: string) => ({ name, adset_id: adSetId, creative: { creative_id: creativeId }, status: 'PAUSED' })
@@ -262,14 +335,18 @@ export function parseInsights(row: Record<string, unknown> | undefined) {
   const r = row ?? {}
   const actions = Array.isArray(r.actions) ? (r.actions as { action_type: string; value: string }[]) : []
   const leadAction = actions.find((a) => a.action_type === 'lead') ?? actions.find((a) => a.action_type === 'onsite_conversion.lead_grouped')
+  // WhatsApp ads: a started chat is the lead.
+  const chatAction = actions.find((a) => a.action_type === 'onsite_conversion.messaging_conversation_started_7d')
   const spendInr = Number(r.spend) || 0
-  const leads = Number(leadAction?.value) || 0
+  const chats = Number(chatAction?.value) || 0
+  const leads = (Number(leadAction?.value) || 0) + chats
   return {
     spendInr,
     impressions: Number(r.impressions) || 0,
     reach: Number(r.reach) || 0,
     clicks: Number(r.clicks) || 0,
     leads,
+    chats,
     costPerLeadInr: leads ? Math.round((spendInr / leads) * 100) / 100 : null,
   }
 }

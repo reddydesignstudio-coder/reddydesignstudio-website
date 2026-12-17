@@ -6,13 +6,13 @@ import { Spinner, errorText, useToast } from '../../components/ui'
 import { inr } from '../format'
 import { serverMissing } from '../server'
 import { Glyph, ICON } from '../leads/look'
-import { AREA_PRESETS, CTA_LABEL, api, fileToBase64, getCampaign, getSummary, starterSpec, type Cta, type LeadForm, type Spec } from './data'
+import { AREA_PRESETS, CTA_LABEL, WA_DEFAULT_GREETING, WA_DEFAULT_PREFILL, api, fileToBase64, getCampaign, getSummary, starterSpec, type Cta, type LeadForm, type Spec } from './data'
 
 const STEPS = [
   { id: 'audience', label: 'Audience', d: ICON.users, cls: 'from-sky-500 to-indigo-500' },
   { id: 'budget', label: 'Budget & dates', d: ICON.calendar, cls: 'from-amber-500 to-orange-500' },
   { id: 'ads', label: 'Ads', d: ICON.star, cls: 'from-fuchsia-600 to-pink-500' },
-  { id: 'form', label: 'Lead form', d: ICON.note, cls: 'from-violet-500 to-purple-600' },
+  { id: 'form', label: 'Replies', d: ICON.note, cls: 'from-violet-500 to-purple-600' },
   { id: 'review', label: 'Review', d: ICON.check, cls: 'from-emerald-500 to-green-600' },
 ] as const
 type Step = (typeof STEPS)[number]['id']
@@ -55,7 +55,8 @@ export default function CampaignEditor() {
     catch (e) { toast(serverMissing(e) ? 'The marketing server is not deployed yet, so forms cannot be loaded.' : errorText(e), 'error'); setForms((f) => f ?? []) }
     finally { setBusy(null) }
   }
-  useEffect(() => { if (step === 'form' && forms === null) loadForms() }, [step]) // eslint-disable-line react-hooks/exhaustive-deps
+  const wa = spec?.destination === 'whatsapp'
+  useEffect(() => { if (step === 'form' && !wa && forms === null) loadForms() }, [step, wa]) // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!spec) return <Spinner />
 
@@ -86,6 +87,18 @@ export default function CampaignEditor() {
     finally { setBusy(null) }
   }
 
+  const sendVideo = async (i: number) => {
+    const url = (spec.creatives[i].videoUrl ?? '').trim()
+    if (!/^https:\/\/res\.cloudinary\.com\/[\w-]+\/video\/upload\/\S+\.(mp4|mov)$/i.test(url)) return toast('Paste a Cloudinary video link ending in .mp4.', 'error')
+    setBusy(`vid-${i}`)
+    try {
+      const r = await api.uploadVideo(url)
+      set({ creatives: spec.creatives.map((c, j) => (j === i ? { ...c, videoId: r.videoId, videoUrl: url, imageUrl: c.imageHash ? c.imageUrl : (r.thumbnailUrl || c.imageUrl) } : c)) })
+      toast(r.ready ? 'Video sent to your Meta ad account.' : 'Video sent. Meta is still processing it; that is fine, carry on.')
+    } catch (e) { toast(serverMissing(e) ? 'The marketing server is not deployed yet.' : errorText(e), 'error') }
+    finally { setBusy(null) }
+  }
+
   const showPreview = async (index: number, format: string) => {
     setPreview({ index, format, src: null })
     try { setPreview({ index, format, src: (await api.preview({ spec, index, format })).src }) }
@@ -104,7 +117,7 @@ export default function CampaignEditor() {
           <label htmlFor="c-name" className="text-xs font-medium uppercase tracking-wider text-stone">Campaign name</label>
           <input id="c-name" className="mt-1 w-full border-0 border-b-2 border-transparent bg-transparent px-0 font-display text-2xl focus:border-clay focus:outline-none focus:ring-0 sm:text-3xl" maxLength={200}
             value={spec.name} disabled={locked} onChange={(e) => set({ name: e.target.value })} />
-          <p className="text-xs text-stone">Leads campaign · Instant form · {state === 'DRAFT' ? 'Draft' : state === 'READY' ? 'On Meta, paused, waiting for approval. Saving changes turns it back into a draft.' : state}</p>
+          <p className="text-xs text-stone">{wa ? 'WhatsApp chat campaign' : 'Leads campaign · Instant form'} · {state === 'DRAFT' ? 'Draft' : state === 'READY' ? 'On Meta, paused, waiting for approval. Saving changes turns it back into a draft.' : state}</p>
         </div>
         <div className="flex gap-2">
           <button type="button" className="a-btn" disabled={!!busy || locked} onClick={() => save(false)}>{busy === 'save' ? 'Saving…' : 'Save draft'}</button>
@@ -243,8 +256,9 @@ export default function CampaignEditor() {
                     </div>
                     <div className="grid gap-3 p-4 sm:grid-cols-[9rem_1fr]">
                       <label className={`group relative flex aspect-square cursor-pointer flex-col items-center justify-center overflow-hidden rounded-xl border-2 border-dashed text-center text-xs transition ${c.imageUrl ? 'border-transparent' : 'border-fuchsia-200 bg-fuchsia-50 text-fuchsia-800 hover:border-fuchsia-400'}`}>
-                        {c.imageUrl ? <img src={c.imageUrl} alt="" className="absolute inset-0 h-full w-full object-cover" /> : <><Glyph d={ICON.plus} className="mb-1 h-6 w-6" />Upload image<br /><span className="text-[0.65rem] opacity-70">JPG/PNG, 1080 px+</span></>}
+                        {c.imageUrl ? <img src={c.imageUrl} alt="" className="absolute inset-0 h-full w-full object-cover" /> : <><Glyph d={ICON.plus} className="mb-1 h-6 w-6" />Upload image<br /><span className="text-[0.65rem] opacity-70">JPG/PNG, 1080 px+ (or a video's cover)</span></>}
                         {busy === `img-${i}` && <span className="absolute inset-0 flex items-center justify-center bg-white/70">Uploading…</span>}
+                        {c.videoId && <span className="absolute left-1.5 top-1.5 rounded-full bg-black/60 px-2 py-0.5 text-[0.65rem] font-semibold text-white">▶ Video</span>}
                         {c.imageUrl && <span className="absolute inset-x-0 bottom-0 bg-black/50 py-1 text-[0.65rem] text-white opacity-0 transition group-hover:opacity-100">Change image</span>}
                         <input type="file" accept="image/jpeg,image/png" className="sr-only" onChange={(e) => upload(i, e.target.files?.[0])} />
                       </label>
@@ -252,11 +266,26 @@ export default function CampaignEditor() {
                         <Field label="Headline" count={`${c.headline.length}/40`} warn={c.headline.length > 40}>
                           <input className="a-input" maxLength={255} value={c.headline} onChange={(e) => upd({ headline: e.target.value })} />
                         </Field>
-                        <Field label="Button">
-                          <select className="a-input" value={c.cta} onChange={(e) => upd({ cta: e.target.value as Cta })}>
-                            {(Object.keys(CTA_LABEL) as Cta[]).map((k) => <option key={k} value={k}>{CTA_LABEL[k]}</option>)}
-                          </select>
+                        {wa ? (
+                          <p className="text-sm"><span className="font-medium">Button</span><span className="mt-1 flex items-center gap-2 rounded-xl bg-emerald-50 px-3 py-2 font-semibold text-emerald-800">WhatsApp: Send message</span></p>
+                        ) : (
+                          <Field label="Button">
+                            <select className="a-input" value={c.cta} onChange={(e) => upd({ cta: e.target.value as Cta })}>
+                              {(Object.keys(CTA_LABEL) as Cta[]).map((k) => <option key={k} value={k}>{CTA_LABEL[k]}</option>)}
+                            </select>
+                          </Field>
+                        )}
+                      </div>
+                      <div className="sm:col-span-2 rounded-xl bg-fuchsia-50/60 p-3">
+                        <Field label="Video or reel (optional)" count={c.videoId ? '✓ On Meta' : 'Cloudinary .mp4 link'}>
+                          <div className="flex flex-wrap gap-2">
+                            <input className="a-input min-w-0 flex-1 basis-60" placeholder="https://res.cloudinary.com/…/video/upload/….mp4" value={c.videoUrl ?? ''}
+                              onChange={(e) => upd({ videoUrl: e.target.value, videoId: e.target.value === c.videoUrl ? c.videoId : '' })} />
+                            <button type="button" className="a-btn" disabled={busy === `vid-${i}` || !(c.videoUrl ?? '').trim()} onClick={() => sendVideo(i)}>{busy === `vid-${i}` ? 'Sending…' : 'Send video to Meta'}</button>
+                            {c.videoId && <button type="button" className="text-xs text-stone hover:text-ink" onClick={() => upd({ videoId: '', videoUrl: '' })}>Use the image instead</button>}
+                          </div>
                         </Field>
+                        <p className="mt-1 text-[0.7rem] text-stone">With a video, the image above is its cover. Meta picks a cover from the video if you don't upload one.</p>
                       </div>
                       <div className="sm:col-span-2 space-y-2">
                         <Field label="Main text" count={`${c.primaryText.length} characters · first 125 show before "See more"`}>
@@ -272,7 +301,7 @@ export default function CampaignEditor() {
               })}
             </div>
             {spec.creatives.length < 5 && (
-              <button type="button" className="a-btn" onClick={() => set({ creatives: [...spec.creatives, { ...spec.creatives[0], name: `Ad ${spec.creatives.length + 1}`, imageHash: '', imageUrl: '' }] })}>
+              <button type="button" className="a-btn" onClick={() => set({ creatives: [...spec.creatives, { ...spec.creatives[0], name: `Ad ${spec.creatives.length + 1}`, imageHash: '', imageUrl: '', videoId: '', videoUrl: '' }] })}>
                 <Glyph d={ICON.plus} className="h-4 w-4" />Add another ad
               </button>
             )}
@@ -282,7 +311,30 @@ export default function CampaignEditor() {
         )}
 
         {step === 'form' && (
-          <Panel title="The form people fill in">
+          <Panel title="Where do people reply?">
+            <div className="grid gap-2 sm:grid-cols-2">
+              {([['whatsapp', 'WhatsApp chat', 'Opens a chat with +91 88860 23222, with your first message typed in for them. Best for quick, warm conversations.', 'bg-emerald-600 ring-emerald-600'], ['form', 'Instant form', 'Opens the Dream space quiz inside Facebook or Instagram. Answers come into the Lead CRM automatically.', 'bg-violet-600 ring-violet-600']] as const).map(([k, label, text, on]) => {
+                const chosen = (spec.destination ?? 'form') === k
+                return (
+                  <button key={k} type="button" aria-pressed={chosen} onClick={() => set(k === 'whatsapp' ? { destination: k, waGreeting: spec.waGreeting || WA_DEFAULT_GREETING, waPrefill: spec.waPrefill || WA_DEFAULT_PREFILL } : { destination: k })}
+                    className={`rounded-2xl p-4 text-left ring-1 ring-inset transition hover:-translate-y-px ${chosen ? `${on} text-white shadow-lg` : 'bg-white ring-black/[0.08]'}`}>
+                    <p className="font-semibold">{chosen ? '✓ ' : ''}{label}</p>
+                    <p className={`mt-1 text-xs ${chosen ? 'text-white/85' : 'text-stone'}`}>{text}</p>
+                  </button>
+                )
+              })}
+            </div>
+            {wa ? (
+              <div className="space-y-3 rounded-2xl bg-emerald-50 p-4">
+                <Field label="Message typed in for them" count={`${(spec.waPrefill ?? '').length}/200`}>
+                  <input className="a-input" maxLength={200} value={spec.waPrefill ?? ''} onChange={(e) => set({ waPrefill: e.target.value })} />
+                </Field>
+                <Field label="Your greeting, shown before they send it" count={`${(spec.waGreeting ?? '').length}/300`}>
+                  <textarea className="a-input min-h-[80px]" maxLength={300} value={spec.waGreeting ?? ''} onChange={(e) => set({ waGreeting: e.target.value })} />
+                </Field>
+                <p className="text-xs text-emerald-900/80">The chat goes to the WhatsApp number linked to your Facebook Page (Page settings → Linked accounts → WhatsApp). Chats arrive in the WhatsApp Business app on your phone; add them to the Lead CRM by hand for now.</p>
+              </div>
+            ) : (<>
             <p className="text-sm text-stone">When someone taps the button, Meta opens this form inside Facebook or Instagram. Their answers come into the Lead CRM automatically.</p>
             {forms === null || busy === 'forms' ? <Spinner /> : (
               <div className="grid gap-2 sm:grid-cols-2">
@@ -306,6 +358,7 @@ export default function CampaignEditor() {
                 ? <button type="button" className="a-btn mt-3" disabled={busy === 'form-create'} onClick={() => loadForms(true)}>{busy === 'form-create' ? 'Creating…' : 'Create this form on my Page'}</button>
                 : <p className="mt-2 text-xs text-stone">An admin can create it.</p>}
             </div>
+            </>)}
             <Next onClick={() => setStep('review')} />
           </Panel>
         )}
@@ -323,15 +376,15 @@ export default function CampaignEditor() {
                 ['People', `Ages ${spec.ageMin}–${spec.ageMax} · ${[spec.facebook && 'Facebook', spec.instagram && 'Instagram'].filter(Boolean).join(' + ')}`],
                 ['Budget', `${inr(spec.budgetInr)} total · about ${inr(Math.round(perDay))}/day`],
                 ['Dates', `${new Date(spec.startAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })} – ${new Date(spec.endAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}`],
-                ['Ads', `${spec.creatives.length} (${spec.creatives.filter((c) => c.imageHash).length} with images)`],
-                ['Lead form', spec.leadFormName || '—'],
+                ['Ads', `${spec.creatives.length} (${spec.creatives.filter((c) => c.videoId).length} video, ${spec.creatives.filter((c) => !c.videoId && c.imageHash).length} image)`],
+                wa ? ['Replies', `WhatsApp chat · "${spec.waPrefill ?? ''}"`] : ['Lead form', spec.leadFormName || '—'],
               ].map(([k, v]) => <div key={k} className="rounded-xl bg-neutral-50 px-3 py-2"><dt className="text-[0.7rem] uppercase tracking-wider text-stone">{k}</dt><dd>{v}</dd></div>)}
             </dl>
             <div>
               <p className="mb-2 text-sm font-medium">Meta's preview</p>
               <div className="flex flex-wrap gap-2">
                 {spec.creatives.map((c, i) => [['MOBILE_FEED_STANDARD', 'Facebook feed'], ['INSTAGRAM_STANDARD', 'Instagram feed'], ['INSTAGRAM_STORY', 'Instagram story']].map(([f, l]) => (
-                  <button key={`${i}-${f}`} type="button" disabled={!c.imageHash} onClick={() => showPreview(i, f)}
+                  <button key={`${i}-${f}`} type="button" disabled={!c.imageHash && !c.videoId} onClick={() => showPreview(i, f)}
                     className={`rounded-full px-3 py-1 text-xs font-medium ring-1 ring-inset disabled:opacity-40 ${preview?.index === i && preview.format === f ? 'bg-ink text-white ring-ink' : 'bg-white ring-black/[0.08]'}`}>{c.name}: {l}</button>
                 )))}
               </div>
@@ -379,8 +432,8 @@ const Next = ({ onClick }: { onClick: () => void }) => (
 function stepTodo(id: Step, s: Spec): boolean {
   if (id === 'audience') return !s.areas.length || (!s.facebook && !s.instagram)
   if (id === 'budget') return !(s.budgetInr >= 100) || !(s.endAt > s.startAt) || s.endAt - s.startAt > 92 * 86400000 || s.endAt < Date.now()
-  if (id === 'ads') return !s.creatives.length || s.creatives.some((c) => !c.imageHash || !c.primaryText.trim() || !c.headline.trim())
-  if (id === 'form') return !s.leadFormId
+  if (id === 'ads') return !s.creatives.length || s.creatives.some((c) => !hasPicture(c) || !c.primaryText.trim() || !c.headline.trim())
+  if (id === 'form') return s.destination === 'whatsapp' ? !(s.waPrefill ?? '').trim() : !s.leadFormId
   return false
 }
 
@@ -395,10 +448,14 @@ function check(s: Spec): string[] {
   if (s.endAt < Date.now()) p.push('The end date has already passed.')
   if (!s.creatives.length) p.push('Add at least one ad (image and text).')
   s.creatives.forEach((c, i) => {
-    if (!c.imageHash) p.push(`Ad ${i + 1} needs an image.`)
+    if (!hasPicture(c)) p.push(c.videoId ? `Ad ${i + 1} needs a cover picture for its video.` : `Ad ${i + 1} needs an image or video.`)
     if (!c.primaryText.trim()) p.push(`Ad ${i + 1} needs its main text.`)
     if (!c.headline.trim()) p.push(`Ad ${i + 1} needs a headline.`)
   })
-  if (!s.leadFormId) p.push('Choose the lead form.')
+  if (s.destination === 'whatsapp') { if (!(s.waPrefill ?? '').trim()) p.push('Write the WhatsApp message typed in for people.') }
+  else if (!s.leadFormId) p.push('Choose the lead form.')
   return p
 }
+
+/** An image ad needs its uploaded image; a video ad needs a cover (uploaded, or the one Meta picked). */
+const hasPicture = (c: Spec['creatives'][number]) => Boolean(c.videoId ? c.imageHash || /^https:\/\//.test(c.imageUrl) : c.imageHash)
