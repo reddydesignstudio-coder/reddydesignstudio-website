@@ -22,6 +22,19 @@ export interface AreaSpec {
   radiusKm: number
 }
 
+/** Countries the studio may target as a whole (for NRIs: Indians living abroad). ISO codes Meta uses. */
+export const COUNTRIES = ['US', 'CA', 'GB', 'AE', 'SA', 'QA', 'KW', 'OM', 'BH', 'AU', 'NZ', 'SG', 'MY', 'DE', 'IE', 'NL'] as const
+export type Country = (typeof COUNTRIES)[number]
+export const TARGET_KINDS = ['behaviors', 'interests', 'locales'] as const
+export type TargetKind = (typeof TARGET_KINDS)[number]
+
+/** A Meta targeting option picked from Meta's own search (a behaviour such as "Lived in India", an interest, or a language). */
+export interface TargetSpec {
+  kind: TargetKind
+  id: string
+  name: string
+}
+
 export interface CreativeSpec {
   name: string
   imageHash: string
@@ -37,7 +50,12 @@ export interface CreativeSpec {
 
 export interface CampaignSpec {
   name: string
+  /** 'areas' = circles around places in Hyderabad (default); 'countries' = whole countries (NRI campaigns). */
+  geo: 'areas' | 'countries'
   areas: AreaSpec[]
+  countries: Country[]
+  /** Extra filters. Within a kind any one matches; across behaviours and interests people must match both. */
+  targets: TargetSpec[]
   ageMin: number
   ageMax: number
   facebook: boolean
@@ -86,9 +104,23 @@ export function validateSpec(input: unknown, now = Date.now()): { spec: Campaign
       cta: (CTAS as readonly string[]).includes(String(x.cta)) ? (x.cta as Cta) : 'GET_QUOTE',
     }
   })
+  const geo = d.geo === 'countries' ? 'countries' : 'areas'
+  const countries = [...new Set((Array.isArray(d.countries) ? d.countries : []).map((c) => String(c).toUpperCase()))]
+    .filter((c): c is Country => (COUNTRIES as readonly string[]).includes(c))
+  const targets: TargetSpec[] = []
+  for (const t of (Array.isArray(d.targets) ? d.targets : []).slice(0, 30)) {
+    const x = (t ?? {}) as Record<string, unknown>
+    const kind = String(x.kind) as TargetKind
+    const id = str(x.id, 30)
+    if (!(TARGET_KINDS as readonly string[]).includes(kind) || !/^\d{1,25}$/.test(id) || targets.some((y) => y.kind === kind && y.id === id)) continue
+    targets.push({ kind, id, name: str(x.name, 120) || id })
+  }
   const spec: CampaignSpec = {
     name: str(d.name, 200),
-    areas,
+    geo,
+    areas: geo === 'areas' ? areas : [],
+    countries: geo === 'countries' ? countries : [],
+    targets,
     ageMin: Math.round(num(d.ageMin)),
     ageMax: Math.round(num(d.ageMax)),
     facebook: d.facebook !== false,
@@ -104,8 +136,9 @@ export function validateSpec(input: unknown, now = Date.now()): { spec: Campaign
     waPrefill: str(d.waPrefill, 200) || WA_DEFAULT_PREFILL,
   }
   if (!spec.name) problems.push('Give the campaign a name.')
-  if (!areas.length) problems.push('Choose at least one area to show the ads in.')
-  for (const a of areas) {
+  if (geo === 'countries') { if (!spec.countries.length) problems.push('Choose at least one country to show the ads in.') }
+  else if (!areas.length) problems.push('Choose at least one area to show the ads in.')
+  for (const a of spec.areas) {
     if (!(a.latitude >= -90 && a.latitude <= 90 && a.longitude >= -180 && a.longitude <= 180)) problems.push(`"${a.name || 'An area'}" has no valid map position.`)
     if (!(a.radiusKm >= 1 && a.radiusKm <= 80)) problems.push(`"${a.name || 'An area'}" needs a radius between 1 and 80 km.`)
   }
@@ -164,15 +197,34 @@ export function adSetPayload(spec: CampaignSpec, campaignId: string, ids: MetaId
     targeting: {
       age_min: spec.ageMin,
       age_max: spec.ageMax,
-      geo_locations: {
-        custom_locations: spec.areas.map((a) => ({ latitude: a.latitude, longitude: a.longitude, radius: a.radiusKm, distance_unit: 'kilometer' })),
-        location_types: ['home', 'recent'],
-      },
+      ...targetingPart(spec),
       publisher_platforms: platforms,
       // Keep the chosen ages and areas exactly as set (Advantage+ audience would widen them).
       targeting_automation: { advantage_audience: 0 },
     },
     status: 'PAUSED',
+  }
+}
+
+/** Where and whom: places, plus any behaviours, interests and languages picked from Meta's search. */
+export function targetingPart(spec: Pick<CampaignSpec, 'geo' | 'areas' | 'countries' | 'targets'>) {
+  const geo_locations = spec.geo === 'countries'
+    // People who live there (not travellers passing through).
+    ? { countries: spec.countries, location_types: ['home'] }
+    : {
+        custom_locations: spec.areas.map((a) => ({ latitude: a.latitude, longitude: a.longitude, radius: a.radiusKm, distance_unit: 'kilometer' })),
+        location_types: ['home', 'recent'],
+      }
+  const pick = (k: TargetKind) => spec.targets.filter((t) => t.kind === k)
+  const flexible_spec = (['behaviors', 'interests'] as const)
+    .map((k) => pick(k))
+    .filter((list) => list.length)
+    .map((list) => ({ [list[0].kind]: list.map((t) => ({ id: t.id, name: t.name })) }))
+  const locales = pick('locales').map((t) => Number(t.id))
+  return {
+    geo_locations,
+    ...(flexible_spec.length ? { flexible_spec } : {}),
+    ...(locales.length ? { locales } : {}),
   }
 }
 

@@ -6,7 +6,7 @@ import { Spinner, errorText, useToast } from '../../components/ui'
 import { inr } from '../format'
 import { serverMissing } from '../server'
 import { Glyph, ICON } from '../leads/look'
-import { AREA_PRESETS, CTA_LABEL, WA_DEFAULT_GREETING, WA_DEFAULT_PREFILL, api, fileToBase64, getCampaign, getSummary, starterSpec, type Cta, type LeadForm, type Spec } from './data'
+import { AREA_PRESETS, COUNTRIES, CTA_LABEL, NRI_SUGGESTIONS, TARGET_LABEL, whereText, type Target, type TargetKind, type TargetOption, WA_DEFAULT_GREETING, WA_DEFAULT_PREFILL, api, fileToBase64, getCampaign, getSummary, starterSpec, type Cta, type LeadForm, type Spec } from './data'
 
 const STEPS = [
   { id: 'audience', label: 'Audience', d: ICON.users, cls: 'from-sky-500 to-indigo-500' },
@@ -152,6 +152,35 @@ export default function CampaignEditor() {
       <fieldset disabled={locked} className="min-w-0">
         {step === 'audience' && (
           <Panel title="Who should see the ads?">
+            <div className="grid gap-2 sm:grid-cols-2" role="group" aria-label="Where">
+              {([['areas', '📍 Around Hyderabad', 'Circles around areas of the city'], ['countries', '✈️ NRIs abroad', 'Whole countries, e.g. Telugu people living in the US']] as const).map(([g, label, hint]) => {
+                const on = (spec.geo ?? 'areas') === g
+                return (
+                  <button key={g} type="button" aria-pressed={on} onClick={() => set(g === 'countries' ? { geo: g, countries: spec.countries?.length ? spec.countries : ['US'] } : { geo: g })}
+                    className={`rounded-2xl px-4 py-3 text-left ring-1 ring-inset transition ${on ? 'bg-gradient-to-br from-sky-500 to-indigo-500 text-white shadow ring-transparent' : 'bg-white text-ink ring-black/[0.08] hover:ring-sky-300'}`}>
+                    <span className="block text-sm font-semibold">{label}</span>
+                    <span className={`block text-xs ${on ? 'text-white/85' : 'text-stone'}`}>{hint}</span>
+                  </button>
+                )
+              })}
+            </div>
+            {spec.geo === 'countries' ? (
+              <>
+                <p className="text-sm font-medium">Countries <span className="font-normal text-stone">(people who live there)</span></p>
+                <div className="flex flex-wrap gap-2">
+                  {COUNTRIES.map(([code, name, flag]) => {
+                    const list = spec.countries ?? []
+                    const on = list.includes(code)
+                    return (
+                      <button key={code} type="button" aria-pressed={on} onClick={() => set({ countries: on ? list.filter((x) => x !== code) : [...list, code] })}
+                        className={`rounded-full px-3 py-1.5 text-sm font-medium ring-1 ring-inset transition hover:-translate-y-px ${on ? 'bg-indigo-600 text-white ring-indigo-600 shadow' : 'bg-indigo-50 text-indigo-800 ring-indigo-200'}`}>
+                        {on ? '✓ ' : ''}{flag} {name}
+                      </button>
+                    )
+                  })}
+                </div>
+              </>
+            ) : (<>
             <p className="text-sm font-medium">Areas</p>
             <div className="flex flex-wrap gap-2">
               {AREA_PRESETS.map((a) => {
@@ -175,6 +204,9 @@ export default function CampaignEditor() {
                 </label>
               </div>
             ))}
+            </>)}
+            <TargetPicker targets={spec.targets ?? []} nri={spec.geo === 'countries'} onChange={(targets) => set({ targets })} />
+            <ReachEstimate spec={spec} />
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="rounded-2xl bg-neutral-50 p-4">
                 <p className="text-sm font-medium">Ages <strong className="ml-1 text-indigo-700">{spec.ageMin}–{spec.ageMax}</strong></p>
@@ -372,7 +404,8 @@ export default function CampaignEditor() {
             ) : <p className="rounded-2xl bg-emerald-50 p-4 text-sm font-medium text-emerald-900">Everything is ready. Sending creates the campaign on Meta, paused. It spends nothing until a super admin approves it.</p>}
             <dl className="grid gap-2 text-sm sm:grid-cols-2 lg:grid-cols-4">
               {[
-                ['Areas', spec.areas.map((a) => `${a.name} (${a.radiusKm} km)`).join(', ') || '—'],
+                [spec.geo === 'countries' ? 'Countries' : 'Areas', whereText(spec)],
+                ...((spec.targets ?? []).length ? [['Only people', (spec.targets ?? []).map((t) => `${TARGET_LABEL[t.kind]}: ${t.name}`).join(' · ')] as [string, string]] : []),
                 ['People', `Ages ${spec.ageMin}–${spec.ageMax} · ${[spec.facebook && 'Facebook', spec.instagram && 'Instagram'].filter(Boolean).join(' + ')}`],
                 ['Budget', `${inr(spec.budgetInr)} total · about ${inr(Math.round(perDay))}/day`],
                 ['Dates', `${new Date(spec.startAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })} – ${new Date(spec.endAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}`],
@@ -430,7 +463,7 @@ const Next = ({ onClick }: { onClick: () => void }) => (
 /** Same checks as the server (functions/src/metaCore.ts validateSpec), so problems show while editing. */
 /** True when a step still has something to finish (drives the amber "!" in the step bar). */
 function stepTodo(id: Step, s: Spec): boolean {
-  if (id === 'audience') return !s.areas.length || (!s.facebook && !s.instagram)
+  if (id === 'audience') return !hasWhere(s) || (!s.facebook && !s.instagram)
   if (id === 'budget') return !(s.budgetInr >= 100) || !(s.endAt > s.startAt) || s.endAt - s.startAt > 92 * 86400000 || s.endAt < Date.now()
   if (id === 'ads') return !s.creatives.length || s.creatives.some((c) => !hasPicture(c) || !c.primaryText.trim() || !c.headline.trim())
   if (id === 'form') return s.destination === 'whatsapp' ? !(s.waPrefill ?? '').trim() : !s.leadFormId
@@ -440,7 +473,7 @@ function stepTodo(id: Step, s: Spec): boolean {
 function check(s: Spec): string[] {
   const p: string[] = []
   if (!s.name.trim()) p.push('Give the campaign a name.')
-  if (!s.areas.length) p.push('Choose at least one area.')
+  if (!hasWhere(s)) p.push(s.geo === 'countries' ? 'Choose at least one country.' : 'Choose at least one area.')
   if (!s.facebook && !s.instagram) p.push('Show the ads on Facebook, Instagram or both.')
   if (!(s.budgetInr >= 100)) p.push('The budget must be at least ₹100.')
   if (!(s.endAt > s.startAt)) p.push('The end date must be after the start date.')
@@ -455,6 +488,92 @@ function check(s: Spec): string[] {
   if (s.destination === 'whatsapp') { if (!(s.waPrefill ?? '').trim()) p.push('Write the WhatsApp message typed in for people.') }
   else if (!s.leadFormId) p.push('Choose the lead form.')
   return p
+}
+
+const hasWhere = (s: Spec) => (s.geo === 'countries' ? Boolean(s.countries?.length) : s.areas.length > 0)
+
+const fmtPeople = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)} M` : n >= 1e3 ? `${Math.round(n / 1e3)} K` : String(n))
+
+/** Pick behaviours, interests and languages from Meta's own search. Within a kind any one matches; across kinds people must match each. */
+function TargetPicker({ targets, nri, onChange }: { targets: Target[]; nri: boolean; onChange: (t: Target[]) => void }) {
+  const toast = useToast()
+  const [kind, setKind] = useState<TargetKind>('behaviors')
+  const [q, setQ] = useState('')
+  const [hits, setHits] = useState<TargetOption[] | null>(null)
+  const [busy, setBusy] = useState(false)
+  const search = async (k: TargetKind, text: string) => {
+    setKind(k); setQ(text); setBusy(true)
+    try { setHits((await api.targetSearch(k, text)).options) } catch (e) { toast(errorText(e), 'error'); setHits(null) } finally { setBusy(false) }
+  }
+  const has = (t: Target) => targets.some((x) => x.kind === t.kind && x.id === t.id)
+  const toggle = (t: Target) => onChange(has(t) ? targets.filter((x) => !(x.kind === t.kind && x.id === t.id)) : [...targets, { kind: t.kind, id: t.id, name: t.name }])
+  const tone: Record<TargetKind, string> = { behaviors: 'bg-amber-50 text-amber-900 ring-amber-200', interests: 'bg-fuchsia-50 text-fuchsia-900 ring-fuchsia-200', locales: 'bg-emerald-50 text-emerald-900 ring-emerald-200' }
+  return (
+    <div className="rounded-2xl bg-neutral-50 p-4">
+      <p className="text-sm font-medium">Only people who… <span className="font-normal text-stone">(optional)</span></p>
+      <p className="mt-0.5 text-[0.72rem] text-stone">Options come from Meta's own list. People must match every kind you pick (behaviour, interest, language); within a kind, any one is enough.</p>
+      {targets.length > 0 && (
+        <div className="mt-3 flex flex-wrap gap-2">
+          {targets.map((t) => (
+            <button key={`${t.kind}-${t.id}`} type="button" onClick={() => toggle(t)} title="Remove"
+              className={`rounded-full px-3 py-1.5 text-sm font-medium ring-1 ring-inset ${tone[t.kind]}`}>
+              <span className="mr-1 text-[0.7rem] uppercase tracking-wide opacity-70">{TARGET_LABEL[t.kind]}</span>{t.name} ✕
+            </button>
+          ))}
+        </div>
+      )}
+      {nri && (
+        <div className="mt-3 flex flex-wrap gap-2">
+          {NRI_SUGGESTIONS.map((x) => (
+            <button key={x.label} type="button" onClick={() => search(x.kind, x.q)}
+              className="rounded-full bg-white px-3 py-1.5 text-xs font-medium text-indigo-700 ring-1 ring-inset ring-indigo-200 hover:bg-indigo-50">🔎 {x.label}</button>
+          ))}
+        </div>
+      )}
+      <form className="mt-3 flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); if (q.trim()) search(kind, q.trim()) }}>
+        <select aria-label="Kind" value={kind} onChange={(e) => setKind(e.target.value as TargetKind)} className="a-input w-auto">
+          {(Object.keys(TARGET_LABEL) as TargetKind[]).map((k) => <option key={k} value={k}>{TARGET_LABEL[k]}</option>)}
+        </select>
+        <input aria-label="Search Meta's list" value={q} onChange={(e) => setQ(e.target.value)} placeholder={kind === 'locales' ? 'e.g. Telugu' : kind === 'behaviors' ? 'e.g. lived in India' : 'e.g. real estate'} className="a-input min-w-[12rem] flex-1" />
+        <button type="submit" className="a-btn" disabled={busy}>{busy ? <Spinner /> : 'Search'}</button>
+      </form>
+      {hits && (
+        <ul className="mt-3 max-h-64 space-y-1 overflow-y-auto">
+          {hits.length === 0 && <li className="text-sm text-stone">Nothing found in Meta's list. Try other words.</li>}
+          {hits.map((h) => (
+            <li key={`${h.kind}-${h.id}`}>
+              <button type="button" onClick={() => toggle(h)} aria-pressed={has(h)}
+                className={`flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-sm ring-1 ring-inset transition ${has(h) ? 'bg-indigo-600 text-white ring-indigo-600' : 'bg-white ring-black/[0.06] hover:ring-indigo-300'}`}>
+                <span className="flex-1"><span className="font-medium">{has(h) ? '✓ ' : '+ '}{h.name}</span>{h.path && <span className={`block text-[0.7rem] ${has(h) ? 'text-white/80' : 'text-stone'}`}>{h.path}</span>}</span>
+                {h.size != null && <span className={`text-xs ${has(h) ? 'text-white/85' : 'text-stone'}`}>up to {fmtPeople(h.size)}</span>}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  )
+}
+
+/** Meta's estimate of how many people the audience covers (worldwide numbers come from Meta, never guessed). */
+function ReachEstimate({ spec }: { spec: Spec }) {
+  const toast = useToast()
+  const [r, setR] = useState<{ lower: number | null; upper: number | null; key: string } | null>(null)
+  const [busy, setBusy] = useState(false)
+  const key = JSON.stringify([spec.geo, spec.areas, spec.countries, spec.targets, spec.ageMin, spec.ageMax, spec.facebook, spec.instagram])
+  const run = async () => {
+    setBusy(true)
+    try { setR({ ...(await api.reach(spec)), key }) } catch (e) { toast(errorText(e), 'error') } finally { setBusy(false) }
+  }
+  const fresh = r && r.key === key
+  return (
+    <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-gradient-to-r from-sky-50 to-indigo-50 px-4 py-3">
+      <span className="text-sm">👥 Audience size:{' '}
+        <strong className="text-indigo-800">{fresh ? (r.lower != null && r.upper != null ? `${fmtPeople(r.lower)} – ${fmtPeople(r.upper)} people` : 'Meta gave no estimate') : '—'}</strong>
+      </span>
+      <button type="button" className="a-btn ml-auto" onClick={run} disabled={busy}>{busy ? <Spinner /> : fresh ? 'Check again' : 'Ask Meta'}</button>
+    </div>
+  )
 }
 
 /** An image ad needs its uploaded image; a video ad needs a cover (uploaded, or the one Meta picked). */

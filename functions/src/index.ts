@@ -84,7 +84,7 @@ export const marketingOnBudgetsWritten = onDocumentWritten('marketingSettings/bu
 export { marketingLeadFromEnquiry, marketingLeadAttribution, marketingLeadReminders } from './leads.js'
 export {
   marketingMetaSaveSettings, marketingMetaTest, marketingMetaSync, marketingMetaGuard, marketingMetaSaveDraft, marketingMetaDuplicate,
-  marketingMetaPush, marketingMetaApprove, marketingMetaPause, marketingMetaArchive, marketingMetaUploadImage, marketingMetaUploadVideo, marketingMetaLeadForms,
+  marketingMetaPush, marketingMetaApprove, marketingMetaPause, marketingMetaArchive, marketingMetaUploadImage, marketingMetaUploadVideo, marketingMetaTargeting, marketingMetaLeadForms,
   marketingMetaPreview, marketingMetaLeadsNow, marketingMetaLeadsPoll,
 } from './meta.js'
 export { marketingAssistantChat, marketingIdeaDecide, marketingLeadQualify, marketingLeadQualifyOnCreate, marketingClaudeTest } from './assistant.js'

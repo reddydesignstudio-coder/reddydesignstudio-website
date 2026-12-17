@@ -242,7 +242,12 @@ test('enquiry thank-you is off by default, and when on sends one utility message
   assert.equal(sent.length, n + 1)
   assert.equal(sent.at(-1).to, '919876543211')
   assert.equal(sent.at(-1).template.components[0].parameters[0].text, 'Lakshmi')
-  const acts = await list('marketingLeads/PRDS-L-9102/activities')
+  // The note is written after Meta answers, so it can land a moment after the fake server counts the message.
+  let acts = []
+  for (let i = 0; i < 20 && !acts.some((a) => /thank-you sent/.test(a.text)); i++) {
+    acts = await list('marketingLeads/PRDS-L-9102/activities')
+    if (!acts.some((a) => /thank-you sent/.test(a.text))) await new Promise((r) => setTimeout(r, 250))
+  }
   assert.ok(acts.some((a) => /thank-you sent/.test(a.text)))
   await call('marketingWaSaveSettings', { enquiryThanks: { enabled: false } })
 })

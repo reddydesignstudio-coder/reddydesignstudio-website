@@ -8,13 +8,36 @@ export type Cta = 'GET_QUOTE' | 'SIGN_UP' | 'LEARN_MORE' | 'CONTACT_US' | 'APPLY
 export const CTA_LABEL: Record<Cta, string> = { GET_QUOTE: 'Get quote', SIGN_UP: 'Sign up', LEARN_MORE: 'Learn more', CONTACT_US: 'Contact us', APPLY_NOW: 'Apply now' }
 
 export interface Area { name: string; latitude: number; longitude: number; radiusKm: number }
+/** Whole countries for NRI campaigns (Indians who live abroad). Same list as the server. */
+export const COUNTRIES = [
+  ['US', 'United States', '🇺🇸'], ['CA', 'Canada', '🇨🇦'], ['GB', 'United Kingdom', '🇬🇧'], ['AE', 'UAE', '🇦🇪'], ['SA', 'Saudi Arabia', '🇸🇦'],
+  ['QA', 'Qatar', '🇶🇦'], ['KW', 'Kuwait', '🇰🇼'], ['OM', 'Oman', '🇴🇲'], ['BH', 'Bahrain', '🇧🇭'], ['AU', 'Australia', '🇦🇺'], ['NZ', 'New Zealand', '🇳🇿'],
+  ['SG', 'Singapore', '🇸🇬'], ['MY', 'Malaysia', '🇲🇾'], ['DE', 'Germany', '🇩🇪'], ['IE', 'Ireland', '🇮🇪'], ['NL', 'Netherlands', '🇳🇱'],
+] as const
+export type Country = (typeof COUNTRIES)[number][0]
+export type TargetKind = 'behaviors' | 'interests' | 'locales'
+export interface Target { kind: TargetKind; id: string; name: string }
+export interface TargetOption extends Target { size: number | null; path: string | null }
+export const TARGET_LABEL: Record<TargetKind, string> = { behaviors: 'Behaviour', interests: 'Interest', locales: 'Language' }
+/** Quick searches for NRI campaigns: what to type into Meta's search for each kind. */
+export const NRI_SUGGESTIONS: { kind: TargetKind; q: string; label: string }[] = [
+  { kind: 'behaviors', q: 'lived in india', label: 'Lived in India (NRIs)' },
+  { kind: 'locales', q: 'telugu', label: 'Speaks Telugu' },
+  { kind: 'interests', q: 'hyderabad', label: 'Interested in Hyderabad' },
+  { kind: 'interests', q: 'real estate', label: 'Interested in real estate' },
+]
+
 export interface Creative { name: string; imageHash: string; imageUrl: string; videoId?: string; videoUrl?: string; primaryText: string; headline: string; description: string; cta: Cta }
 export type Destination = 'form' | 'whatsapp'
 export const WA_DEFAULT_GREETING = 'Hi! Thanks for contacting Prashanth Reddy Design Studio. Tell us your plot size and area, and our architect will reply soon.'
 export const WA_DEFAULT_PREFILL = "Hi, I'd like to discuss my house plan"
 export interface Spec {
   name: string
+  /** Older drafts have no geo: they target areas around Hyderabad. */
+  geo?: 'areas' | 'countries'
   areas: Area[]
+  countries?: Country[]
+  targets?: Target[]
   ageMin: number
   ageMax: number
   facebook: boolean
@@ -102,7 +125,15 @@ export const api = {
   uploadVideo: (url: string) => callServer<{ url: string }, { videoId: string; ready: boolean; thumbnailUrl: string }>('marketingMetaUploadVideo', { url }),
   forms: (create = false) => callServer<{ create: boolean }, { forms: LeadForm[] }>('marketingMetaLeadForms', { create }),
   preview: (args: { id?: string; spec?: Spec; index: number; format: string }) => callServer<typeof args, { src: string }>('marketingMetaPreview', args),
+  targetSearch: (kind: TargetKind, q: string) => callServer<{ kind: TargetKind; q: string }, { options: TargetOption[] }>('marketingMetaTargeting', { kind, q }),
+  reach: (spec: Spec) => callServer<{ action: 'reach'; spec: Spec }, { lower: number | null; upper: number | null }>('marketingMetaTargeting', { action: 'reach', spec }),
   leadsNow: () => callServer<void, { added: number; forms: number }>('marketingMetaLeadsNow'),
+}
+
+/** Short "where" line for lists and the review step. */
+export function whereText(s: Spec, short = false): string {
+  if (s.geo === 'countries') return (s.countries ?? []).map((c) => COUNTRIES.find((x) => x[0] === c)?.[1] ?? c).join(', ') || '—'
+  return s.areas.map((a) => (short ? a.name.split(' ·')[0] : `${a.name} (${a.radiusKm} km)`)).join(', ') || '—'
 }
 
 /** Areas to choose from (centre and a sensible radius). Radius can be changed per campaign. */
