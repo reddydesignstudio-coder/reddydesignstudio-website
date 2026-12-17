@@ -47,7 +47,7 @@ test('everything is created paused, with the budget in paise and exact targeting
   assert.equal(a.targeting.age_max, 60)
   assert.equal(a.targeting.targeting_automation.advantage_audience, 0)
   assert.deepEqual(a.targeting.publisher_platforms, ['facebook', 'instagram'])
-  assert.equal(a.targeting.geo_locations.custom_locations[0].radius, 30)
+  assert.equal(a.targeting.geo_locations.custom_locations?.[0]?.radius, 30)
 })
 
 test('creative links the lead form and Instagram account', () => {
@@ -137,4 +137,37 @@ test('WhatsApp chats started count as leads', () => {
   assert.equal(s.chats, 6)
   assert.equal(s.leads, 6)
   assert.equal(s.costPerLeadInr, 50)
+})
+
+test('an NRI campaign targets whole countries, a behaviour, interests and a language', () => {
+  const { spec, problems } = validateSpec({
+    ...good, geo: 'countries', countries: ['us', 'XX', 'US'],
+    targets: [
+      { kind: 'behaviors', id: '6016916298983', name: 'Lived in India' },
+      { kind: 'interests', id: '6003107902433', name: 'Real estate' },
+      { kind: 'interests', id: '6003107902433', name: 'dup' },
+      { kind: 'locales', id: '47', name: 'Telugu' },
+      { kind: 'hobbies', id: '1', name: 'bad' },
+      { kind: 'interests', id: 'abc', name: 'bad id' },
+    ],
+  }, now)
+  assert.deepEqual(problems, [])
+  assert.deepEqual(spec.countries, ['US'])
+  assert.deepEqual(spec.areas, [])
+  assert.equal(spec.targets.length, 3)
+  const t = adSetPayload(spec, 'c1', ids).targeting as Record<string, unknown>
+  assert.deepEqual(t.geo_locations, { countries: ['US'], location_types: ['home'] })
+  assert.deepEqual(t.flexible_spec, [
+    { behaviors: [{ id: '6016916298983', name: 'Lived in India' }] },
+    { interests: [{ id: '6003107902433', name: 'Real estate' }] },
+  ])
+  assert.deepEqual(t.locales, [47])
+})
+
+test('a country campaign needs a country; area campaigns are unchanged', () => {
+  assert.ok(validateSpec({ ...good, geo: 'countries', countries: [] }, now).problems.includes('Choose at least one country to show the ads in.'))
+  const t = adSetPayload(validateSpec(good, now).spec, 'c1', ids).targeting as Record<string, unknown>
+  assert.equal('flexible_spec' in t, false)
+  assert.equal('locales' in t, false)
+  assert.deepEqual((t.geo_locations as { location_types: string[] }).location_types, ['home', 'recent'])
 })

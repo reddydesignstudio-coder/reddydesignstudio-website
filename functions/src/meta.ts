@@ -20,7 +20,7 @@ import { leadCode } from './leadsCore.js'
 import { jobOn, recordRun } from './jobs.js'
 import {
   GRAPH_VERSION, LIVE_STATUSES, adPayload, adSetPayload, campaignPayload, canActivate, creativePayload, fromMinor, guardAction,
-  isCloudinaryVideo, leadFormPayload, leadFromMeta, parseInsights, validateSpec, type CampaignSpec, type MetaIds, type MetaLead,
+  isCloudinaryVideo, leadFormPayload, targetingPart, TARGET_KINDS, type TargetKind, leadFromMeta, parseInsights, validateSpec, type CampaignSpec, type MetaIds, type MetaLead,
 } from './metaCore.js'
 
 const TOKEN = defineSecret('META_SYSTEM_USER_TOKEN')
@@ -435,6 +435,52 @@ export const marketingMetaUploadVideo = onCall({ secrets, timeoutSeconds: 180 },
     const v = await videoReady(id)
     await audit('meta.video.uploaded', { id, url, ready: v.ready }, uid)
     return { videoId: id, ready: v.ready, thumbnailUrl: v.thumbnailUrl }
+  } catch (e) { fail(e) }
+})
+
+/**
+ * Meta's own targeting search, so the Audience step can only offer options Meta really has:
+ * behaviours (such as "Lived in India"), interests and languages. With action "reach" it returns Meta's
+ * estimate of how many people the current audience covers.
+ */
+export const marketingMetaTargeting = onCall({ secrets }, async (request) => {
+  await requireRole(request, TEAM)
+  const d = (request.data ?? {}) as { action?: string; kind?: string; q?: string; spec?: unknown }
+  try {
+    if (d.action === 'reach') {
+      const ids = await loadIds()
+      const { spec } = validateSpec(d.spec)
+      const platforms = [spec.facebook && 'facebook', spec.instagram && 'instagram'].filter(Boolean)
+      const targeting = { age_min: spec.ageMin, age_max: spec.ageMax, ...targetingPart(spec), publisher_platforms: platforms }
+      const r = await graph<{ data: { users_lower_bound?: number; users_upper_bound?: number } | { users_lower_bound?: number; users_upper_bound?: number }[] }>(
+        'GET', `${ids.adAccountId}/reachestimate`, { targeting_spec: JSON.stringify(targeting) })
+      const e = Array.isArray(r.data) ? r.data[0] : r.data
+      return { lower: e?.users_lower_bound ?? null, upper: e?.users_upper_bound ?? null }
+    }
+    const kind = String(d.kind) as TargetKind
+    if (!(TARGET_KINDS as readonly string[]).includes(kind)) throw new HttpsError('invalid-argument', 'Unknown kind of targeting.')
+    const q = String(d.q ?? '').trim().slice(0, 60)
+    type Hit = { id: string | number; name: string; key?: number; audience_size_lower_bound?: number; audience_size_upper_bound?: number; path?: string[]; description?: string }
+    let hits: Hit[]
+    if (kind === 'behaviors') {
+      // Behaviours are a fixed list: fetch it and filter by the words typed.
+      const r = await graph<{ data: Hit[] }>('GET', 'search', { type: 'adTargetingCategory', class: 'behaviors', limit: 1000 })
+      const words = q.toLowerCase().split(/\s+/).filter(Boolean)
+      hits = r.data.filter((h) => words.every((w) => `${h.name} ${(h.path ?? []).join(' ')}`.toLowerCase().includes(w)))
+    } else {
+      if (q.length < 2) return { options: [] }
+      const r = await graph<{ data: Hit[] }>('GET', 'search', { type: kind === 'locales' ? 'adlocale' : 'adinterest', q, limit: 25 })
+      hits = r.data
+    }
+    return {
+      options: hits.slice(0, 25).map((h) => ({
+        kind,
+        id: String(kind === 'locales' ? h.key ?? h.id : h.id),
+        name: h.name,
+        size: h.audience_size_upper_bound ?? null,
+        path: (h.path ?? []).join(' › ') || null,
+      })),
+    }
   } catch (e) { fail(e) }
 })
 

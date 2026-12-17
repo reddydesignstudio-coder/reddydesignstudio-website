@@ -7,7 +7,7 @@ import { PageTitle, Spinner, errorText, useConfirm, useToast } from '../../compo
 import { inr } from '../format'
 import { serverMissing } from '../server'
 import { Glyph, ICON } from '../leads/look'
-import { api, getSummary, listCampaigns, type Campaign, type State, type Summary } from './data'
+import { api, getSummary, whereText, listCampaigns, type Campaign, type State, type Summary } from './data'
 import CostCheck from '../credits/CostCheck'
 
 const STATE: Record<State | 'EXTERNAL', { label: string; cls: string; dot: string }> = {
@@ -190,7 +190,7 @@ export default function AdsPage({ instagram = false }: { instagram?: boolean }) 
                     </span>
                     <h3 className="mt-2 truncate font-semibold">{c.external ? c.name : <Link to={`/admin/marketing/facebook-ads/${c.id}`} className="hover:underline">{c.name}</Link>}</h3>
                     <p className="text-xs text-stone">
-                      {s ? `${day(s.startAt)} – ${day(s.endAt)} · ${s.areas.map((a) => a.name.split(' ·')[0]).join(', ')} · ages ${s.ageMin}–${s.ageMax}` : `${day(c.startAt)} – ${day(c.endAt)}`}
+                      {s ? `${day(s.startAt)} – ${day(s.endAt)} · ${whereText(s, true)} · ages ${s.ageMin}–${s.ageMax}` : `${day(c.startAt)} – ${day(c.endAt)}`}
                     </p>
                   </div>
                   {s && (
