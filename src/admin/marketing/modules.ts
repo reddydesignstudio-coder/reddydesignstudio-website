@@ -33,6 +33,8 @@ export const MARKETING_MODULES: MarketingModule[] = [
   { slug: 'images', label: 'AI image studio', icon: 'image', phase: 6, status: 'available', roles: TEAM,
     summary: 'Photorealistic architecture, interiors, landscaping and furniture images in 1:1, 4:5, 9:16 and 16:9, with optional PRDS logo and tagline.',
     needs: ['Gemini API key with billing (Nano Banana 2.1)'] },
+  { slug: 'dna', label: 'PRDS DNA', icon: 'spark', phase: 6, status: 'available', roles: [...TEAM, 'viewer'],
+    summary: 'The studio’s signature look, materials, colours and “never” list. Added to every interior and exterior prompt the builder writes, and kept when the prompt is copied to another AI app.', needs: [] },
   { slug: 'video', label: 'AI reel & video studio', icon: 'video', phase: 8, status: 'available', roles: TEAM,
     summary: 'Script, storyboard, AI video clips, voiceover, subtitles, music and branding, assembled into 1080 × 1920 reels. Cost shown before any paid clip.',
     needs: ['Kling API credits', 'Sarvam voiceover account', 'Licensed royalty-free music'] },
