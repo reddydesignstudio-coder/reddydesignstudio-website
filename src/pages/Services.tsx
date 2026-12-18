@@ -9,6 +9,7 @@ import { Reveal } from '../components/ui/Reveal'
 import { SmartImage } from '../components/ui/SmartImage'
 import { frameAspect } from '../lib/images'
 import { EnquiryCta } from '../components/home/EnquiryCta'
+import { EstimateButton, EstimateSection, estimateFor } from '../components/estimate/Estimate'
 
 export default function Services() {
   const { site, isSetUp } = useSite()
@@ -47,11 +48,17 @@ export default function Services() {
                     Learn more <span className="sr-only">about {s.title}</span> <Arrow />
                   </Link>
                 </Reveal>
+                {estimateFor(s) && (
+                  <Reveal delay={240}>
+                    <EstimateButton kind={estimateFor(s)!} className="mt-8 flex w-full sm:inline-flex sm:w-auto" />
+                  </Reveal>
+                )}
               </div>
             </article>
           ))}
         </section>
       )}
+      <EstimateSection />
       <EnquiryCta heading="Not sure which service you need?" body="Describe your project and we will suggest the right scope." />
     </>
   )
