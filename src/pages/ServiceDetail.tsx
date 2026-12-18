@@ -11,6 +11,7 @@ import { Reveal } from '../components/ui/Reveal'
 import { SmartImage } from '../components/ui/SmartImage'
 import { frameAspect } from '../lib/images'
 import { EnquiryCta } from '../components/home/EnquiryCta'
+import { EstimateButton, estimateFor } from '../components/estimate/Estimate'
 import NotFound from './NotFound'
 
 export default function ServiceDetail() {
@@ -27,6 +28,7 @@ export default function ServiceDetail() {
   })
   if (loading) return <Loading />
   if (!service || (!service.visible && !isAdmin)) return <NotFound />
+  const estimate = estimateFor(service)
   const others = (all.data ?? []).filter((s) => s.id !== service.id)
 
   return (
@@ -50,15 +52,26 @@ export default function ServiceDetail() {
             </Reveal>
           ))}
         </div>
-        {service.highlights?.length > 0 && (
+        {(service.highlights?.length > 0 || estimate) && (
           <aside className="md:col-span-4 md:col-start-9">
-            <p className="eyebrow mb-5">What it can include</p>
-            <ul className="divide-y divide-ink/10 border-y border-ink/10">
-              {service.highlights.map((h) => (
-                <li key={h} className="py-4 text-[0.95rem]">{h}</li>
-              ))}
-            </ul>
-            <p className="mt-5 text-xs leading-relaxed text-stone">The scope of every project is agreed with the client.</p>
+            {service.highlights?.length > 0 && (
+              <>
+                <p className="eyebrow mb-5">What it can include</p>
+                <ul className="divide-y divide-ink/10 border-y border-ink/10">
+                  {service.highlights.map((h) => (
+                    <li key={h} className="py-4 text-[0.95rem]">{h}</li>
+                  ))}
+                </ul>
+                <p className="mt-5 text-xs leading-relaxed text-stone">The scope of every project is agreed with the client.</p>
+              </>
+            )}
+            {estimate && (
+              <div className="mt-10">
+                <p className="eyebrow mb-4">Know your budget</p>
+                <EstimateButton kind={estimate} className="w-full !px-5" />
+                <p className="mt-3 text-xs leading-relaxed text-stone">An indicative range in a few minutes. Your final quote follows a site visit and detailed drawings.</p>
+              </div>
+            )}
           </aside>
         )}
       </section>

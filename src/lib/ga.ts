@@ -35,3 +35,9 @@ export function gaEnquirySent(): void {
   if (!start()) return
   window.gtag!('event', 'generate_lead', { method: 'contact_form' })
 }
+
+/** A visitor opened one of the cost estimators (no personal details are included). */
+export function gaEstimateClick(kind: 'interiors' | 'construction'): void {
+  if (!start()) return
+  window.gtag!('event', 'estimate_click', { estimate_type: kind })
+}

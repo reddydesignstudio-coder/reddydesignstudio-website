@@ -11,6 +11,7 @@ import { PHONE_PATH, WHATSAPP_PATH } from '../components/ui/SocialIcons'
 import { handCircle } from '../lib/handDrawn'
 import { SocialIcons, activeSocial } from '../components/ui/SocialIcons'
 import { LocationCard, telHref, waHref } from '../components/contact/LocationCard'
+import { EstimateLines } from '../components/estimate/Estimate'
 import { StartProjectForm } from '../components/contact/StartProjectForm'
 
 const RING = handCircle(50, 50, 49, 9, { overlap: 0.07, wobble: 0.012, drift: 0.03 })
@@ -110,6 +111,11 @@ export default function Contact() {
       )}
 
       <section id="enquiry" aria-label="Start a project" className="scroll-mt-20 border-t border-ink/10 bg-bone">
+        <div className="wrap py-14 md:py-20">
+          <p className="eyebrow mb-4">Want a rough number first?</p>
+          <EstimateLines />
+          <p className="mt-3 text-xs leading-relaxed text-stone">Estimates are indicative; your final quote follows a site visit and detailed drawings.</p>
+        </div>
         <StartProjectForm />
         {activeSocial(social).length > 0 && (
           <div className="wrap flex flex-wrap items-center gap-5 border-t border-ink/10 py-10">
